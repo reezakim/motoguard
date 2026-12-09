@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MotoGuard;
 
 use MotoGuard\Auth\Auth;
+use MotoGuard\Controllers\ApiLiveController;
 use MotoGuard\Controllers\AuthController;
 use MotoGuard\Controllers\HealthController;
 use MotoGuard\Controllers\PageController;
@@ -99,6 +100,7 @@ final class App
         $r->post('/logout', [AuthController::class, 'logout'], $sessionPost);
 
         $r->get('/', [PageController::class, 'home'], $session);
+        $r->get('/api/live', [ApiLiveController::class, 'live'], $session);
 
         return $r;
     }
