@@ -1,0 +1,89 @@
+// Panel detail unit kanan: status, kecepatan, baterai, sinyal terakhir, zona + biaya R4 berjalan, sewa + sisa waktu.
+import { esc, fmt, icon, parseUtc, pill } from './app.js';
+
+/** R4: ceil(menit/15) × 0,25 × tarif per jam (sama dengan Domain/Fees). */
+export const zoneFee = (minutes, perHour) => (minutes <= 0 ? 0 : Math.ceil(minutes / 15) * 0.25 * perHour);
+
+export function createDetail(root, { config, onClose, actions = [] }) {
+  let unit = null;
+
+  root.addEventListener('click', (ev) => {
+    if (ev.target.closest('[data-close]')) { onClose(); return; }
+    const b = ev.target.closest('[data-action-key]');
+    if (b && unit) actions.find((a) => a.key === b.dataset.actionKey)?.run(unit, b);
+  });
+  root.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') onClose(); });
+
+  function render() {
+    if (!unit) { root.hidden = true; root.innerHTML = ''; return; }
+    const u = unit;
+    const state = u.status === 'perawatan' || u.status === 'nonaktif' ? u.status : (u.live_state ?? 'parkir');
+    const outSince = parseUtc(u.out_since);
+    const rentalEnd = parseUtc(u.rental_end_at);
+    const acts = actions.filter((a) => a.visible(u));
+    root.innerHTML = `
+      <header class="detail__head">
+        <span class="plate">${esc(u.plate)}</span>
+        <div><div>${esc(u.model)}</div><div class="muted">${esc(u.code)} · ${esc(u.device_id ?? 'tanpa perangkat')}</div></div>
+        <button class="btn btn--icon btn--text close" type="button" data-close title="Tutup (Esc)">${icon('x')}<span class="sr-only">Tutup</span></button>
+      </header>
+      <section class="detail__sec">
+        <div>${pill(state)}</div>
+        <div class="metrics">
+          <div class="metric"><b>${u.speed_kmh ?? 0} <small>km/j</small></b><span>Kecepatan</span></div>
+          <div class="metric"><b>${u.battery ?? '—'}${u.battery != null ? ' <small>%</small>' : ''}</b><span>Baterai alat</span></div>
+          <div class="metric"><b data-ago="${esc(u.recorded_at ?? '')}">—</b><span>Sinyal terakhir</span></div>
+        </div>
+      </section>
+      <section class="detail__sec">
+        <h3>Zona</h3>
+        ${u.in_zone === false && outSince
+          ? `<p>${pill('luar_zona')} sejak <span class="mono">${fmt.time(outSince)}</span> WIB · <span data-out-dur></span></p>
+             <div><div class="fee-live" data-fee>${fmt.rp(0)}</div><div class="muted">Biaya luar zona berjalan (R4: ${fmt.rp(config.feePerHour)}/jam, per 15 mnt)</div></div>`
+          : `<p>${icon('shield-check')} Di dalam zona kesepakatan</p>`}
+      </section>
+      <section class="detail__sec">
+        <h3>Sewa</h3>
+        ${u.rental_code ? `<dl class="dl">
+            <dt>Transaksi</dt><dd class="mono">${esc(u.rental_code)}</dd>
+            <dt>Penyewa</dt><dd>${esc(u.renter_name)} <span class="muted mono">${esc(u.renter_phone ?? '')}</span></dd>
+            <dt>Periode</dt><dd>${fmt.dateTime(parseUtc(u.rental_start_at))} – ${fmt.dateTime(rentalEnd)}</dd>
+            <dt>Sisa waktu</dt><dd data-remaining>—</dd>
+          </dl>` : `<p class="muted">Tidak sedang disewa.</p>`}
+      </section>
+      ${acts.length ? `<section class="detail__sec"><h3>Tindakan</h3><div class="btn-row">${acts.map((a) => a.button(u)).join('')}</div><div data-action-slot></div></section>` : ''}`;
+    root.hidden = false;
+    tick();
+  }
+
+  function tick() {
+    if (!unit) return;
+    const now = Date.now();
+    const ago = root.querySelector('[data-ago]');
+    const rec = parseUtc(unit.recorded_at);
+    if (ago) ago.textContent = rec ? fmt.ago(now - rec.getTime()) : 'belum ada';
+    const out = parseUtc(unit.out_since);
+    if (out && unit.in_zone === false) {
+      const min = (now - out.getTime()) / 60000;
+      const dur = root.querySelector('[data-out-dur]');
+      if (dur) dur.textContent = fmt.duration(now - out.getTime());
+      const fee = root.querySelector('[data-fee]');
+      if (fee) fee.textContent = fmt.rp(zoneFee(min, config.feePerHour));
+    }
+    const rem = root.querySelector('[data-remaining]');
+    const end = parseUtc(unit.rental_end_at);
+    if (rem && end) {
+      const left = end.getTime() - now;
+      rem.textContent = fmt.duration(left);
+      rem.className = left < 0 ? 'bad' : '';
+    }
+  }
+  setInterval(tick, 1000);
+
+  return {
+    show(u) { const changed = unit?.id !== u?.id; unit = u; render(); if (changed) root.querySelector('[data-close]')?.focus({ preventScroll: true }); },
+    update(u) { if (unit && u.id === unit.id) { unit = u; render(); } },
+    hide() { unit = null; render(); },
+    get unit() { return unit; },
+  };
+}
