@@ -13,6 +13,7 @@ use MotoGuard\Controllers\AvailabilityController;
 use MotoGuard\Controllers\HealthController;
 use MotoGuard\Controllers\IngestController;
 use MotoGuard\Controllers\PageController;
+use MotoGuard\Controllers\RekapController;
 use MotoGuard\Controllers\RentalController;
 use MotoGuard\Controllers\RenterController;
 use MotoGuard\Http\Csrf;
@@ -133,6 +134,8 @@ final class App
         $r->get('/api/rentals/{id:\d+}/return-preview', [RentalController::class, 'returnPreview'], $session);
         $r->post('/api/rentals/{id:\d+}/return', [RentalController::class, 'return'], $sessionPost);
         $r->get('/ketersediaan', [AvailabilityController::class, 'page'], $session);
+        $r->get('/rekap', [RekapController::class, 'page'], $session);
+        $r->get('/api/rekap', [RekapController::class, 'api'], $session);
         $r->get('/api/availability', [AvailabilityController::class, 'api'], $session);
         $r->post('/api/renters/check', [RenterController::class, 'check'], $sessionPost);
         $r->post('/api/renters', [RenterController::class, 'create'], $sessionPost);
