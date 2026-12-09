@@ -75,4 +75,60 @@ final class RentalRepo
 
         return $out;
     }
+
+    public const FILTERS = ['berjalan' => 'Berjalan', 'telat' => 'Telat', 'dipesan' => 'Dipesan', 'selesai' => 'Selesai', 'batal' => 'Batal', 'semua' => 'Semua'];
+
+    private const SELECT = 'SELECT x.*, u.code AS unit_code, u.plate, u.model, r.code AS renter_code, r.name AS renter_name,
+            r.phone_masked, r.verification, r.blacklisted, z.name AS zone_name
+        FROM rentals x JOIN units u ON u.id = x.unit_id JOIN renters r ON r.id = x.renter_id LEFT JOIN zones z ON z.id = x.zone_id';
+
+    /** @return list<array<string, mixed>> */
+    public function list(string $filter, string $q, \DateTimeImmutable $now, int $limit = 200): array
+    {
+        $nowS = $now->format('Y-m-d H:i:s.v');
+        [$where, $args] = match ($filter) {
+            'berjalan' => ["x.status IN ('aktif', 'dipesan')", []],
+            'telat' => ["x.status = 'aktif' AND x.end_at < ?", [$nowS]],
+            'dipesan', 'selesai', 'batal' => ['x.status = ?', [$filter]],
+            default => ['1 = 1', []],
+        };
+        if ($q !== '') {
+            $where .= ' AND (x.code LIKE ? OR r.name LIKE ? OR u.plate LIKE ?)';
+            array_push($args, "%{$q}%", "%{$q}%", "%{$q}%");
+        }
+        $order = in_array($filter, ['berjalan', 'telat', 'dipesan'], true) ? 'x.end_at ASC' : 'x.start_at DESC';
+        $st = $this->db->prepare(self::SELECT . " WHERE {$where} ORDER BY {$order} LIMIT {$limit}");
+        $st->execute($args);
+
+        return $st->fetchAll();
+    }
+
+    /** @return array<string, int> */
+    public function counts(\DateTimeImmutable $now): array
+    {
+        $st = $this->db->prepare(
+            "SELECT SUM(status IN ('aktif','dipesan')) berjalan, SUM(status = 'aktif' AND end_at < ?) telat,
+                    SUM(status = 'dipesan') dipesan, SUM(status = 'selesai') selesai, SUM(status = 'batal') batal, COUNT(*) semua FROM rentals",
+        );
+        $st->execute([$now->format('Y-m-d H:i:s.v')]);
+
+        return array_map('intval', $st->fetch() ?: []);
+    }
+
+    /** @return array<string, mixed>|null */
+    public function find(int $id): ?array
+    {
+        $st = $this->db->prepare(self::SELECT . ' WHERE x.id = ?');
+        $st->execute([$id]);
+        $r = $st->fetch();
+
+        return $r === false ? null : $r;
+    }
+
+    public function nextCode(\DateTimeImmutable $now): string
+    {
+        $max = (int) $this->db->query("SELECT COALESCE(MAX(CAST(SUBSTRING_INDEX(code, '-', -1) AS UNSIGNED)), 0) FROM rentals")->fetchColumn();
+
+        return sprintf('TRX-%s-%04d', $now->format('Y'), $max + 1);
+    }
 }
