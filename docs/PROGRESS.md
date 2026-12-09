@@ -1,5 +1,5 @@
 # PROGRESS
-Sprint aktif: **S4** · Task berikut: **S4-07**
+Sprint aktif: **S5** · Task berikut: **S5-01**
 (Perbarui 2 baris di atas setiap selesai task. Centang task di file sprint-nya, bukan di sini.)
 
 ## Ringkasan per sprint (≤8 baris per sprint: jadi, ditunda, cara coba)
@@ -29,6 +29,12 @@ Sprint aktif: **S4** · Task berikut: **S4-07**
 - Test: 133 lulus, lint bersih, smoke hijau.
 - Catatan: poin R6 + saran blacklist sudah ada (src/Rules/RiskScore.php); S4-07 tinggal melengkapi tampilan/tes.
 
+### S4 — Aturan & alert (selesai 2026-12-09)
+- Jadi: aturan per paket (keluar/kembali zona + R4 berjalan, ngebut 3 paket, aki dicabut, sinyal kembali), worker 5 dtk (sinyal hilang 60 dtk, telat, curiga dicuri, eskalasi 10 mnt, pruning), `/insiden` (filter, ack + catatan, eskalasi, log WA), matikan/hidupkan mesin (ketik plat), replay rute (warna kecepatan, titik kejadian, 1×/4×/16×), R6 lengkap.
+- Verifikasi nyata: skenario ngebut → 1 alert; luar zona → alert "dekat Cimahi"; simulator mati 75 dtk → 5 alert sinyal hilang ±61 dtk lalu sinyal kembali; matikan mesin → perintah done 0,4 dtk, motor 0 km/j ±5 dtk; replay insiden menampilkan titik keluar.
+- Test: 162 lulus, lint bersih, smoke hijau.
+- Coba: panel unit → "Matikan mesin" / "Replay 30 mnt"; `/insiden` → pilih baris → peta mini + replay.
+
 ## Blocker
 _tidak ada_
 
@@ -39,3 +45,4 @@ _tidak ada_
 - Tile CARTO kini wajib API key (tile bertanda "API KEY REQUIRED") → default OSM standar diredam CSS (grayscale); `MAP_TILE_URL` opsional untuk CARTO ber-key; CSP mengikuti host tile.
 - /api/live `alerts` = daftar alert terbuka (bukan "baru sejak since"); klien membandingkan id → alert baru muncul, yang di-ack hilang.
 - S3: R1 gagal → penyewa tidak disimpan; R3 cocok blacklist → disimpan `ditolak`; sewa aktif yang telat memblok ketersediaan sampai dikembalikan; serah terima ≤ 2 jam lebih awal gratis; denda telat dibulatkan per Rp 100 (detail di DECISIONS.md).
+- S4: alert info langsung ter-ack; eskalasi menaikkan severity 1 tingkat + log alert_actions; replay insiden −20/+10 mnt; nomor WA demo dari `WA_DEMO_NUMBER`.
