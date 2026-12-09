@@ -35,3 +35,4 @@
 - 2026-12-09 — R4 saat kembali: menit luar zona dari pasangan alert `geofence_exit`→`geofence_return` milik transaksi; keluar tanpa kembali dihitung sampai waktu kembali.
 - 2026-12-09 — R6 poin di `src/Rules/RiskScore.php` (ambang blacklist 50); skor penyewa = SUM(risk_events). Seed menulis risk_events dari riwayat (idempoten) agar skor konsisten.
 - 2026-12-09 — Pengembalian menutup (ack) alert terbuka milik transaksi itu; simulator mengantar motor ke garasi lalu parkir.
+- 2026-12-09 — Rekap: transaksi menurut tanggal mulai, pendapatan = total transaksi selesai menurut tanggal kembali (WIB), pelanggaran = risk_events di periode. Chart satu seri: tanpa legenda, label langsung + tooltip `<title>` + tabel.

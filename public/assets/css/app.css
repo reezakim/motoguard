@@ -122,3 +122,20 @@ fieldset.field > legend { padding: 0; margin-bottom: var(--sp-1); }
 .return { border-top: 1px solid var(--line); padding-top: var(--sp-4); }
 .risk { display: grid; gap: var(--sp-2); }
 .risk p { margin: 0; }
+
+/* Rekap */
+.grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-4); align-items: start; }
+@media (max-width: 900px) { .grid-2 { grid-template-columns: 1fr; } }
+.colchart { display: block; width: 100%; max-width: 1000px; height: auto; font-family: var(--font-mono); }
+.colchart .grid { stroke: var(--line); stroke-width: 1; }
+.colchart .base { stroke: var(--line-strong); stroke-width: 1; }
+.colchart .axis { fill: var(--ink-3); font-size: 12px; }
+.colchart .val { fill: var(--ink); font-size: 12px; font-weight: 600; }
+.colchart .col__hit { fill: transparent; }
+.colchart .col__bar { fill: var(--st-move); }
+.colchart .col:hover .col__bar { fill: var(--ink); }
+.bar { fill: var(--ink-2); }
+.bar--bad { fill: var(--st-danger); }
+.tableview { margin-top: var(--sp-3); font-size: var(--fs-sm); }
+.tableview summary { cursor: pointer; color: var(--ink-2); }
+.bars__row .r { text-align: right; }
