@@ -109,12 +109,22 @@ function frame(t) {
 }
 if (!reduced) requestAnimationFrame(frame);
 
+// Unit terpilih via URL (#unit-3) — dipakai dari halaman lain; dipilih setelah data pertama tiba.
+const hashSel = location.hash.match(/^#unit-(\d+)$/);
+let pendingSelect = hashSel ? Number(hashSel[1]) : null;
+window.addEventListener('hashchange', () => {
+  const h = location.hash.match(/^#unit-(\d+)$/);
+  if (!h) return;
+  if (units.has(Number(h[1]))) select(Number(h[1]), true); else pendingSelect = Number(h[1]);
+});
+
 let failures = 0;
 async function poll() {
   try {
     const data = await api(`/api/live?since=${since}`);
     since = data.now;
     apply(data);
+    if (pendingSelect !== null && units.has(pendingSelect)) { select(pendingSelect, true); pendingSelect = null; }
     failures = 0;
     statusEl.hidden = units.size > 0 && [...units.values()].some((s) => s.disp);
     if (!statusEl.hidden) statusEl.textContent = 'Menunggu sinyal pertama…';
@@ -131,6 +141,3 @@ async function poll() {
 document.addEventListener('visibilitychange', () => { if (!document.hidden) lastPoll = performance.now(); });
 poll();
 
-// Unit terpilih via URL (#unit-3) — dipakai dari halaman lain.
-const m = location.hash.match(/^#unit-(\d+)$/);
-if (m) setTimeout(() => select(Number(m[1]), true), 600);

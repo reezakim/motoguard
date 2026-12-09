@@ -10,6 +10,7 @@ use MotoGuard\Controllers\ApiLiveController;
 use MotoGuard\Controllers\ArmadaController;
 use MotoGuard\Controllers\AuthController;
 use MotoGuard\Controllers\AvailabilityController;
+use MotoGuard\Controllers\EngineController;
 use MotoGuard\Controllers\HealthController;
 use MotoGuard\Controllers\IngestController;
 use MotoGuard\Controllers\PageController;
@@ -129,6 +130,8 @@ final class App
         $r->add('PUT', '/api/units/{id:\d+}', [ArmadaController::class, 'update'], $sessionPost);
         $r->add('DELETE', '/api/units/{id:\d+}', [ArmadaController::class, 'delete'], $sessionPost);
         $r->post('/api/units/{id:\d+}/delete', [ArmadaController::class, 'delete'], $sessionPost);
+        $r->post('/api/units/{id:\d+}/engine', [EngineController::class, 'command'], $sessionPost);
+        $r->get('/api/commands/{id:\d+}', [EngineController::class, 'show'], $session);
         $r->get('/penyewa', [RenterController::class, 'page'], $session);
         $r->get('/sewa', [RentalController::class, 'page'], $session);
         $r->get('/api/rentals', [RentalController::class, 'index'], $session);

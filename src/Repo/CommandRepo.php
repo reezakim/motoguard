@@ -53,7 +53,7 @@ final class CommandRepo
     /**
      * Ack dari perangkat pemilik perintah. Mengembalikan baris perintah atau null bila tidak cocok.
      *
-     * @return array{id: int, device_id: string, type: string, status: string}|null
+     * @return array{id: int, device_id: string, type: string, status: string, changed: bool}|null
      */
     public function ack(int $id, string $deviceId, bool $ok, \DateTimeImmutable $now): ?array
     {
@@ -61,6 +61,7 @@ final class CommandRepo
             "UPDATE commands SET status = ?, done_at = ? WHERE id = ? AND device_id = ? AND status IN ('pending', 'sent')",
         );
         $st->execute([$ok ? 'done' : 'failed', $now->format('Y-m-d H:i:s.v'), $id, $deviceId]);
+        $changed = $st->rowCount() > 0;
         $get = $this->db->prepare('SELECT id, device_id, type, status FROM commands WHERE id = ? AND device_id = ?');
         $get->execute([$id, $deviceId]);
         $row = $get->fetch();
@@ -68,6 +69,6 @@ final class CommandRepo
             return null;
         }
 
-        return ['id' => (int) $row['id'], 'device_id' => (string) $row['device_id'], 'type' => (string) $row['type'], 'status' => (string) $row['status']];
+        return ['id' => (int) $row['id'], 'device_id' => (string) $row['device_id'], 'type' => (string) $row['type'], 'status' => (string) $row['status'], 'changed' => $changed];
     }
 }
