@@ -1,0 +1,78 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MotoGuard\Repo;
+
+use MotoGuard\Domain\Availability;
+use PDO;
+
+final class RentalRepo
+{
+    public function __construct(private PDO $db) {}
+
+    private static function utc(string $s): \DateTimeImmutable
+    {
+        return new \DateTimeImmutable($s, new \DateTimeZone('UTC'));
+    }
+
+    /**
+     * Sewa yang memblok (dipesan/aktif) dan mungkin menyentuh [start, end).
+     *
+     * @return list<array{id: int, code: string, unit_id: int, renter: string, status: string, start_at: \DateTimeImmutable, end_at: \DateTimeImmutable}>
+     */
+    public function blocking(\DateTimeImmutable $start, \DateTimeImmutable $end, ?int $unitId = null, ?int $exceptRental = null): array
+    {
+        $sql = "SELECT x.id, x.code, x.unit_id, r.name AS renter, x.status, x.start_at, x.end_at
+                FROM rentals x JOIN renters r ON r.id = x.renter_id
+                WHERE x.status IN ('dipesan', 'aktif') AND x.start_at < ? AND (x.end_at > ? OR x.status = 'aktif')";
+        $args = [$end->format('Y-m-d H:i:s.v'), $start->format('Y-m-d H:i:s.v')];
+        if ($unitId !== null) {
+            $sql .= ' AND x.unit_id = ?';
+            $args[] = $unitId;
+        }
+        if ($exceptRental !== null) {
+            $sql .= ' AND x.id <> ?';
+            $args[] = $exceptRental;
+        }
+        $st = $this->db->prepare($sql . ' ORDER BY x.start_at');
+        $st->execute($args);
+
+        return array_map(static fn(array $r): array => [
+            'id' => (int) $r['id'], 'code' => (string) $r['code'], 'unit_id' => (int) $r['unit_id'], 'renter' => (string) $r['renter'],
+            'status' => (string) $r['status'], 'start_at' => self::utc($r['start_at']), 'end_at' => self::utc($r['end_at']),
+        ], $st->fetchAll());
+    }
+
+    /**
+     * Ketersediaan semua unit aktif untuk [start, end).
+     *
+     * @return list<array{id: int, code: string, plate: string, model: string, daily_rate: int, status: string, available: bool, reason: ?string, conflicts: list<array{code: string, renter: string, status: string, start_at: string, end_at: string, late: bool}>}>
+     */
+    public function availability(\DateTimeImmutable $start, \DateTimeImmutable $end, \DateTimeImmutable $now): array
+    {
+        $byUnit = [];
+        foreach ($this->blocking($start, $end) as $r) {
+            $byUnit[$r['unit_id']][] = $r;
+        }
+        $units = $this->db->query("SELECT id, code, plate, model, daily_rate, status FROM units WHERE status <> 'nonaktif' ORDER BY code")->fetchAll();
+        $out = [];
+        foreach ($units as $u) {
+            $c = Availability::conflicts($byUnit[(int) $u['id']] ?? [], $start, $end, $now);
+            $reason = $u['status'] === 'perawatan' ? 'perawatan' : ($c !== [] ? 'bentrok' : null);
+            $out[] = [
+                'id' => (int) $u['id'], 'code' => (string) $u['code'], 'plate' => (string) $u['plate'], 'model' => (string) $u['model'],
+                'daily_rate' => (int) $u['daily_rate'], 'status' => (string) $u['status'],
+                'available' => $reason === null, 'reason' => $reason,
+                'conflicts' => array_map(static fn(array $r): array => [
+                    'code' => $r['code'], 'renter' => $r['renter'], 'status' => $r['status'],
+                    'start_at' => $r['start_at']->format('Y-m-d\TH:i:s\Z'),
+                    'end_at' => $r['end_at']->format('Y-m-d\TH:i:s\Z'),
+                    'late' => Availability::isLate($r['status'], $r['end_at'], $now),
+                ], $c),
+            ];
+        }
+
+        return $out;
+    }
+}

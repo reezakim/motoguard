@@ -28,3 +28,4 @@
 - 2026-12-09 — R1 gagal → penyewa tidak disimpan (422 + pesan per field); R3 cocok blacklist → tetap disimpan berstatus `ditolak` sebagai jejak; R2 → `perlu_cek_manual`, diloloskan petugas dengan alasan wajib.
 - 2026-12-09 — Duplikat R2/R3 = HMAC NIK **atau** HMAC no HP sama dengan penyewa lain; kecocokan dengan penyewa blacklist dihitung R3, bukan R2.
 - 2026-12-09 — Tes memakai APP_KEY tetap (`tests/bootstrap.php`) agar HMAC deterministik.
+- 2026-12-09 — Ketersediaan: sewa `aktif` yang lewat jadwal (telat) memblok tanpa batas sampai dikembalikan; `dipesan` yang lewat jadwal tidak. Input waktu = WIB (datetime-local), DB = UTC.
