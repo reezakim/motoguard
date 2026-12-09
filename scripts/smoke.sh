@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+# Smoke test end-to-end terhadap app yang sedang jalan.
+# Pakai: scripts/smoke.sh [BASE_URL]   (default http://localhost:8080)
+# Kredensial: SMOKE_EMAIL + SMOKE_PASSWORD bila diberikan. Jika tidak, script membuat user
+# sementara (sandi acak) lewat container app dan menghapusnya di akhir — tidak membaca .env.
+set -euo pipefail
+BASE="${1:-${BASE_URL:-http://localhost:8080}}"
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+COMPOSE=(docker compose -f "$ROOT/compose.yaml" -f "$ROOT/compose.dev.yaml")
+# Di VPS (tanpa compose.dev): COMPOSE_FILES="-f compose.yaml" scripts/smoke.sh https://...
+[[ -n "${COMPOSE_FILES:-}" ]] && read -r -a COMPOSE <<<"docker compose $COMPOSE_FILES"
+EMAIL="${SMOKE_EMAIL:-}"
+PASS="${SMOKE_PASSWORD:-}"
+JAR="$(mktemp)"
+TEMP_USER=""
+cleanup() {
+  rm -f "$JAR"
+  if [[ -n "$TEMP_USER" ]]; then
+    "${COMPOSE[@]}" exec -T app php bin/create-user.php --email="$TEMP_USER" --delete >/dev/null || true
+  fi
+}
+trap cleanup EXIT
+
+if [[ -z "$EMAIL" || -z "$PASS" ]]; then
+  EMAIL="smoke-$(date +%s)@motoguard.test"
+  PASS="$(head -c 18 /dev/urandom | base64 | tr -d '/+=')"
+  "${COMPOSE[@]}" exec -T -e NEW_USER_PASSWORD="$PASS" app \
+    php bin/create-user.php --email="$EMAIL" --name="Smoke test" --role=petugas >/dev/null
+  TEMP_USER="$EMAIL"
+fi
+
+fail=0
+ok()   { printf '  ok    %s\n' "$1"; }
+bad()  { printf '  GAGAL %s\n' "$1"; fail=1; }
+check() { # nama, kode_harap, kode_nyata
+  if [[ "$3" == "$2" ]]; then ok "$1 ($3)"; else bad "$1 (harap $2, dapat $3)"; fi
+}
+
+echo "Smoke → $BASE"
+body="$(curl -s -w '\n%{http_code}' "$BASE/healthz")"
+check "GET /healthz" 200 "${body##*$'\n'}"
+if [[ "${body%$'\n'*}" == '{"ok":true,"db":true}' ]]; then ok "healthz db=true"; else bad "healthz body: ${body%$'\n'*}"; fi
+
+check "GET /api/live tanpa sesi → 401" 401 "$(curl -s -o /dev/null -w '%{http_code}' "$BASE/api/live")"
+
+csrf="$(curl -s -c "$JAR" "$BASE/login" | grep -o 'name="_csrf" value="[^"]*"' | sed 's/.*value="//;s/"$//' || true)"
+if [[ -n "$csrf" ]]; then ok "token CSRF di /login"; else bad "token CSRF tidak ditemukan"; fi
+
+check "POST /login tanpa CSRF → 403" 403 "$(curl -s -o /dev/null -w '%{http_code}' -b "$JAR" \
+  --data-urlencode "email=$EMAIL" --data-urlencode "password=$PASS" "$BASE/login")"
+
+check "POST /login → 303" 303 "$(curl -s -o /dev/null -w '%{http_code}' -b "$JAR" -c "$JAR" \
+  --data-urlencode "email=$EMAIL" --data-urlencode "password=$PASS" --data-urlencode "_csrf=$csrf" "$BASE/login")"
+
+live="$(curl -s -w '\n%{http_code}' -b "$JAR" "$BASE/api/live?since=0")"
+check "GET /api/live dengan sesi" 200 "${live##*$'\n'}"
+if grep -q '"units":\[{' <<<"${live%$'\n'*}"; then ok "/api/live berisi unit"; else bad "/api/live tanpa unit"; fi
+
+check "GET / dengan sesi" 200 "$(curl -s -o /dev/null -w '%{http_code}' -b "$JAR" "$BASE/")"
+
+if [[ $fail -ne 0 ]]; then echo "SMOKE GAGAL"; exit 1; fi
+echo "SMOKE HIJAU"
