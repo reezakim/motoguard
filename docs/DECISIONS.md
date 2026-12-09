@@ -41,3 +41,6 @@
 - 2026-12-09 — live_state diturunkan di Rules/LiveState dengan prioritas: mesin_mati_paksa > sinyal_hilang > luar_zona > ngebut > telat > bergerak/parkir.
 - 2026-12-09 — Aki dicabut = `charge=false` dan baterai turun ≥ 30 poin dari paket sebelumnya → alert `battery_cut` (bahaya).
 - 2026-12-09 — R4 berjalan = Fees::zone(total menit transaksi) dengan `rentals.zone_minutes` (episode selesai) + episode sekarang (`out_since`).
+- 2026-12-09 — Worker tick 5 dtk (`WORKER_INTERVAL_SEC`), eskalasi `ESCALATE_SEC`=600; alert `info` tidak dieskalasi. Alert sinyal hilang/telat/pelarian hanya untuk unit disewa; unit lain cukup status `sinyal_hilang`.
+- 2026-12-09 — Pola pelarian: syarat waktu = ≤ 2 jam ke jatuh tempo / lewat **atau** aki dicabut ≤ 30 mnt terakhir (skenario `curi_cabut_aki`). "Menjauh" = jarak ke garasi naik ≥ 300 m dalam 2 mnt terakhir.
+- 2026-12-09 — Tabel `alert_actions` (migrasi 005) dibuat di S4-03 karena eskalasi otomatis dicatat; S4-04 memakainya untuk log tindakan petugas.
