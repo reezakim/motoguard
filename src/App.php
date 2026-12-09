@@ -4,40 +4,101 @@ declare(strict_types=1);
 
 namespace MotoGuard;
 
+use MotoGuard\Auth\Auth;
+use MotoGuard\Controllers\AuthController;
 use MotoGuard\Controllers\HealthController;
+use MotoGuard\Controllers\PageController;
+use MotoGuard\Http\Csrf;
 use MotoGuard\Http\Kernel;
 use MotoGuard\Http\Router;
+use MotoGuard\Http\Session\PhpSession;
+use MotoGuard\Http\Session\SessionStore;
+use MotoGuard\Http\View;
+use MotoGuard\Support\Clock;
 use MotoGuard\Support\Db;
 use MotoGuard\Support\Env;
+use MotoGuard\Support\SystemClock;
 use PDO;
 
-/** Merakit router + dependensi. Satu tempat daftar rute. */
+/** Kontainer kecil + daftar rute. Satu instance per request. */
 final class App
 {
     /** @var \Closure(): PDO */
-    private \Closure $db;
+    private \Closure $dbFactory;
+    private ?PDO $pdo = null;
+    private SessionStore $session;
+    private Clock $clock;
+    private ?Auth $auth = null;
+    private ?Csrf $csrf = null;
 
     /** @param (\Closure(): PDO)|null $db */
-    public function __construct(?\Closure $db = null)
+    public function __construct(?\Closure $db = null, ?SessionStore $session = null, ?Clock $clock = null)
     {
-        $this->db = $db ?? static fn(): PDO => Db::shared();
+        $this->dbFactory = $db ?? static fn(): PDO => Db::shared();
+        $this->session = $session ?? new PhpSession(self::https());
+        $this->clock = $clock ?? new SystemClock();
+    }
+
+    public static function https(): bool
+    {
+        return str_starts_with((string) Env::get('APP_URL', ''), 'https://');
+    }
+
+    public static function isProd(): bool
+    {
+        return Env::get('APP_ENV', 'prod') === 'prod';
+    }
+
+    public function db(): PDO
+    {
+        return $this->pdo ??= ($this->dbFactory)();
+    }
+
+    public function session(): SessionStore
+    {
+        return $this->session;
+    }
+
+    public function clock(): Clock
+    {
+        return $this->clock;
+    }
+
+    public function auth(): Auth
+    {
+        return $this->auth ??= new Auth($this->db(), $this->session, $this->clock);
+    }
+
+    public function csrf(): Csrf
+    {
+        return $this->csrf ??= new Csrf($this->session);
+    }
+
+    public function view(): View
+    {
+        return new View(dirname(__DIR__) . '/templates');
     }
 
     public function kernel(): Kernel
     {
-        return new Kernel(
-            $this->router(),
-            Env::get('APP_ENV', 'prod') !== 'prod',
-            str_starts_with((string) Env::get('APP_URL', ''), 'https://'),
-        );
+        return new Kernel($this->router(), !self::isProd(), self::https());
     }
 
     public function router(): Router
     {
-        $db = $this->db;
-        $r = new Router(static fn(string $class): object => new $class($db));
+        $r = new Router(fn(string $class): object => new $class($this));
+        $auth = fn(): \Closure => $this->auth()->middleware();
+        $csrf = fn(): \Closure => $this->csrf()->middleware();
+        $lazy = static fn(\Closure $make): \Closure => static fn($req, $next) => $make()($req, $next);
+        $session = [$lazy($auth)];
+        $sessionPost = [$lazy($auth), $lazy($csrf)];
 
         $r->get('/healthz', [HealthController::class, 'healthz']);
+        $r->get('/login', [AuthController::class, 'form']);
+        $r->post('/login', [AuthController::class, 'login'], [$lazy($csrf)]);
+        $r->post('/logout', [AuthController::class, 'logout'], $sessionPost);
+
+        $r->get('/', [PageController::class, 'home'], $session);
 
         return $r;
     }
