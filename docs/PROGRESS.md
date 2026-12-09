@@ -1,5 +1,5 @@
 # PROGRESS
-Sprint aktif: **S2** · Task berikut: **S2-03**
+Sprint aktif: **S3** · Task berikut: **S3-01**
 (Perbarui 2 baris di atas setiap selesai task. Centang task di file sprint-nya, bukan di sini.)
 
 ## Ringkasan per sprint (≤8 baris per sprint: jadi, ditunda, cara coba)
@@ -17,6 +17,11 @@ Sprint aktif: **S2** · Task berikut: **S2-03**
 - Coba: `docker compose -f compose.yaml -f compose.dev.yaml logs -f simulator` (ringkasan tiap menit); `curl "localhost:8080/ingest/osmand?id=sim-08&lat=-6.89&lon=107.61"`.
 - Catatan: AC S1-01 "2,2 km" tidak cocok koordinat (2,5 km) → DECISIONS. Skenario `telat` butuh endpoint demo (S5). Penghubung antar rute = garis lurus.
 - Belum: pruning `positions` (S4), mesin aturan/alert (S4), peta (S2).
+
+### S2 — Peta live + design system (selesai 2026-12-09)
+- Jadi: token + Plex self-host + sprite Tabler + komponen (`/_ui` dev), layout top bar/nav/jam WIB, peta Leaflet (OSM diredam; CARTO butuh key), marker SVG status+heading, interpolasi rAF, jejak 60 dtk, rail armada (filter/cari), panel detail, ticker + ack, strip kritis.
+- Verifikasi Playwright 1366×768: 8 marker, console bersih; gerak marker maks 1 px/frame (tanpa loncat); alert tampil 0,42 dtk setelah dibuat.
+- Coba: buka `/`, klik baris armada → peta terbang + panel detail.
 
 ## Blocker
 _tidak ada_
