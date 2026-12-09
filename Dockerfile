@@ -11,7 +11,7 @@ RUN composer install --no-scripts --no-autoloader --no-interaction --prefer-dist
 
 FROM php:8.5-apache AS runtime
 ENV TRUSTED_PROXY_CIDR=172.16.0.0/12
-RUN docker-php-ext-install pdo_mysql \
+RUN docker-php-ext-install pdo_mysql pcntl \
  && a2enmod rewrite headers remoteip \
  && mv "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini" \
  && printf "expose_php=Off\nsession.use_strict_mode=1\nsession.cookie_httponly=1\nsession.cookie_samesite=Lax\ndate.timezone=UTC\nopcache.enable=1\nopcache.enable_cli=0\n" \

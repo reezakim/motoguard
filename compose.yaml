@@ -43,6 +43,7 @@ services:
   worker:
     <<: *app
     command: ["php", "bin/worker.php"]
+    stop_signal: SIGTERM   # image dasar php:apache memakai SIGWINCH (graceful Apache)
     healthcheck: { disable: true }
     read_only: true
     tmpfs: [/tmp]
@@ -53,6 +54,7 @@ services:
   simulator:
     <<: *app
     command: ["php", "bin/simulator.php"]
+    stop_signal: SIGTERM
     environment:
       DB_HOST: db
       INGEST_URL: http://app/ingest/osmand
