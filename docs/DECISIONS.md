@@ -16,3 +16,4 @@
 - 2026-12-09 — Ingest balas 200 untuk paket yang di-rate-limit/basi/outlier (status di JSON) — tracker asli mengulang kirim bila non-200, memperparah banjir.
 - 2026-12-09 — Outlier: >200 km/j antar titik hanya bila lompatan ≥100 m (jitter tidak memicu); paket lebih tua dari unit_live = `stale`, disimpan tanpa memundurkan unit_live.
 - 2026-12-09 — live_state dari ingest hanya parkir/bergerak (≥3 km/j) dan hanya menimpa parkir/bergerak/sinyal_hilang; status lain milik mesin aturan S4.
+- 2026-12-09 — Perintah hanya dikirim ke klien yang minta JSON; `sent` tanpa ack dikirim ulang setelah 30 dtk (kolom `sent_at`, migrasi 003); ack wajib menyertakan `device` pemilik perintah.
