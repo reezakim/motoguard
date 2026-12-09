@@ -44,7 +44,8 @@ final class Ingestor
             $lastAt = new \DateTimeImmutable((string) $current['recorded_at'], new \DateTimeZone('UTC'));
             if ($p->recordedAt <= $lastAt) {
                 $status = IngestResult::STALE;
-            } elseif (Outlier::isOutlier((float) $current['lat'], (float) $current['lng'], $lastAt, $p)) {
+            } elseif (Outlier::isOutlier((float) $current['lat'], (float) $current['lng'], $lastAt, $p)
+                && !$this->confirmsPreviousJump($p)) {
                 $status = IngestResult::OUTLIER;
                 $p = $p->withAttrs(['outlier' => true]);
             }
@@ -55,7 +56,7 @@ final class Ingestor
             $id = $this->positions->insert($p, $unitId, $now);
             $this->devices->touch($p->deviceId, $now);
             if ($unitId !== null && $status === IngestResult::STORED) {
-                $this->live->applyPacket($unitId, $p, $current === null ? null : (string) $current['live_state']);
+                $this->live->applyPacket($unitId, $p, $current === null ? null : (string) $current['live_state'], $now);
             }
             $this->db->commit();
         } catch (\Throwable $e) {
@@ -64,5 +65,20 @@ final class Ingestor
         }
 
         return new IngestResult($status, $p->deviceId, $unitId, $id);
+    }
+
+    /**
+     * Lompatan dianggap nyata (perangkat pindah saat mati/senyap) bila paket sebelumnya juga outlier
+     * dan paket ini konsisten dengannya.
+     */
+    private function confirmsPreviousJump(Packet $p): bool
+    {
+        $prev = $this->positions->last($p->deviceId);
+        if ($prev === null || !$prev['outlier']) {
+            return false;
+        }
+
+        return !Outlier::isOutlier($prev['lat'], $prev['lng'], $prev['recorded_at'], $p)
+            && Outlier::impliedKmh($prev['lat'], $prev['lng'], $prev['recorded_at'], $p) !== null;
     }
 }

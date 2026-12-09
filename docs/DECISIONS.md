@@ -21,3 +21,6 @@
 - 2026-12-09 — Simulator menulis hanya `sim_control.status` (pending→running→done); selain itu DB read-only, posisi tetap lewat HTTP. Skenario `telat` di simulator no-op; `end_at` diubah endpoint demo app (S5).
 - 2026-12-09 — SIM_TIME_SCALE hanya mempercepat pengurasan baterai; waktu sewa mengikuti jam nyata (telat didemokan lewat skenario `telat`).
 - 2026-12-09 — Kirim tiap SIM_INTERVAL_SEC saat bergerak / ≤10 dtk setelah berhenti, selain itu heartbeat 30 dtk; worker & simulator `stop_signal: SIGTERM` (image php:apache default SIGWINCH).
+- 2026-12-09 — /api/live?since: unit dengan unit_live.updated_at > since−2 dtk (tumpang agar commit terlambat tidak hilang); updated_at diisi dari Clock app, bukan CURRENT_TIMESTAMP, agar konsisten dengan `now`.
+- 2026-12-09 — Outlier dikonfirmasi: lompatan diterima bila paket berikutnya konsisten dengan paket outlier sebelumnya (perangkat dipindah saat mati / sinyal kembali); simulator melanjutkan motor dari titik rute terdekat posisi terakhir.
+- 2026-12-09 — live_state `bergerak` juga saat diam dengan ignition=true (lampu merah); `parkir` = mesin mati.

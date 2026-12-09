@@ -58,6 +58,28 @@ final class Route
         return $this->line[count($this->line) - 1];
     }
 
+    /** Jarak sepanjang rute ke titik rute terdekat dari (lat, lng). */
+    public function nearestDistance(float $lat, float $lng): float
+    {
+        $best = INF;
+        $bestDist = 0.0;
+        $n = count($this->line);
+        for ($i = 0; $i < $n - 1; ++$i) {
+            [$aLat, $aLng] = $this->line[$i];
+            [$bLat, $bLng] = $this->line[$i + 1];
+            $d = Geo::distanceToSegment($lat, $lng, $aLat, $aLng, $bLat, $bLng);
+            if ($d < $best) {
+                $best = $d;
+                $seg = $this->cum[$i + 1] - $this->cum[$i];
+                $toA = Geo::haversine($aLat, $aLng, $lat, $lng);
+                $along = $seg > 0 ? min($seg, sqrt(max(0.0, $toA ** 2 - $d ** 2))) : 0.0;
+                $bestDist = $this->cum[$i] + $along;
+            }
+        }
+
+        return $bestDist;
+    }
+
     /** Perubahan arah maksimum (derajat) dari titik $dist sampai $ahead meter ke depan. */
     public function turnAhead(float $dist, float $ahead): float
     {

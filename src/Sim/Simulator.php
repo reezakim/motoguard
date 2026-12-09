@@ -110,7 +110,7 @@ final class Simulator
         $rows = $this->db->query(
             "SELECT d.id AS device_id, u.id AS unit_id,
                     EXISTS(SELECT 1 FROM rentals r WHERE r.unit_id = u.id AND r.status = 'aktif') AS rented,
-                    l.engine_cut
+                    l.engine_cut, l.lat, l.lng
              FROM devices d JOIN units u ON u.id = d.unit_id
              LEFT JOIN unit_live l ON l.unit_id = u.id
              WHERE d.kind = 'sim' AND u.status <> 'nonaktif'
@@ -131,8 +131,11 @@ final class Simulator
                     $bike->cutEngine();
                 }
                 if ($rented && $loop !== null) {
-                    // Mulai di titik acak agar peta langsung ramai.
-                    $bike->startLoop($this->rng->nextFloat() * $loop->length);
+                    // Lanjut dari posisi terakhir yang diketahui (restart mulus); tanpa posisi → titik acak.
+                    $at = $row['lat'] !== null
+                        ? $loop->nearestDistance((float) $row['lat'], (float) $row['lng'])
+                        : $this->rng->nextFloat() * $loop->length;
+                    $bike->startLoop($at);
                 }
                 continue;
             }

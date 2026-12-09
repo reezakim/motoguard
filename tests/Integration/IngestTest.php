@@ -122,6 +122,28 @@ final class IngestTest extends DbTestCase
         self::assertSame(['outlier' => true], json_decode((string) $attrs, true));
     }
 
+    public function testJumpConfirmedBySecondPacketIsAccepted(): void
+    {
+        $h = ['accept' => 'application/json'];
+        $this->ingest(['id' => 'sim-01', 'lat' => '-6.9218', 'lon' => '107.607', 'timestamp' => $this->ts()], [], $h);
+        $this->clock->advance('+2 seconds');
+        $first = $this->ingest(['id' => 'sim-01', 'lat' => '-6.8430', 'lon' => '107.476', 'timestamp' => $this->ts()], [], $h);
+        self::assertSame('outlier', $first->jsonBody()['status']);
+        $this->clock->advance('+2 seconds');
+        $second = $this->ingest(['id' => 'sim-01', 'lat' => '-6.8431', 'lon' => '107.4762', 'timestamp' => $this->ts()], [], $h);
+        self::assertSame('stored', $second->jsonBody()['status']);
+        self::assertSame('-6.843100', (string) $this->live()['lat']);
+    }
+
+    public function testStoppedWithIgnitionOnStaysMoving(): void
+    {
+        $this->ingest(['id' => 'sim-01', 'lat' => '-6.9218', 'lon' => '107.607', 'speed' => '0', 'ignition' => 'true']);
+        self::assertSame('bergerak', $this->live()['live_state']);
+        $this->clock->advance('+2 seconds');
+        $this->ingest(['id' => 'sim-01', 'lat' => '-6.9218', 'lon' => '107.607', 'speed' => '0', 'ignition' => 'false', 'timestamp' => $this->ts()]);
+        self::assertSame('parkir', $this->live()['live_state']);
+    }
+
     public function testStalePacketDoesNotRewindLive(): void
     {
         $h = ['accept' => 'application/json'];
