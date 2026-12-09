@@ -51,6 +51,47 @@ abstract class DbTestCase extends TestCase
         return new App(static fn(): PDO => self::pdo(), $this->session, $this->clock);
     }
 
+    /** Masuk sebagai user (dibuat bila perlu) tanpa hashing lambat. */
+    protected function login(string $role = 'admin'): int
+    {
+        self::pdo()->exec("INSERT IGNORE INTO users (id, email, name, password_hash, role) VALUES (1, 'uji@motoguard.test', 'Petugas Uji', 'x', '{$role}')");
+        $this->session->set('user_id', 1);
+
+        return 1;
+    }
+
+    /**
+     * Panggil API JSON dengan sesi + CSRF.
+     *
+     * @param array<string, mixed> $body
+     *
+     * @return array{0: int, 1: mixed}
+     */
+    protected function api(string $method, string $path, array $body = []): array
+    {
+        $query = [];
+        if (str_contains($path, '?')) {
+            [$path, $qs] = explode('?', $path, 2);
+            parse_str($qs, $query);
+        }
+        $res = $this->app()->kernel()->handle(new Request($method, $path, $query, $body, [
+            'accept' => 'application/json', 'x-csrf-token' => $this->app()->csrf()->token(),
+        ]));
+
+        return [$res->status, $res->jsonBody()];
+    }
+
+    /** Unit + device + unit_live minimal. */
+    protected function unit(int $id, string $status = 'tersedia', int $rate = 100000): void
+    {
+        $db = self::pdo();
+        $db->prepare('INSERT INTO units (id, code, plate, model, daily_rate, status) VALUES (?, ?, ?, ?, ?, ?)')
+            ->execute([$id, sprintf('MTR-%03d', $id), sprintf('D %d AB', 1000 + $id), 'Honda Uji', $rate, $status]);
+        $db->prepare("INSERT INTO devices (id, unit_id, kind) VALUES (?, ?, 'sim')")->execute([sprintf('sim-%02d', $id), $id]);
+        $db->prepare("INSERT INTO unit_live (unit_id, lat, lng, live_state, recorded_at) VALUES (?, -6.8915, 107.617, 'parkir', ?)")
+            ->execute([$id, $this->clock->now()->format('Y-m-d H:i:s.v')]);
+    }
+
     /**
      * @param array<string, mixed> $body
      * @param array<string, string> $headers
