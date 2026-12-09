@@ -83,13 +83,13 @@ final class PacketRules
                 $g = Geofence::evaluate($inZone, $p->lat, $p->lng, $zone['geometry']);
                 if ($g['event'] === 'exit') {
                     $outSince = $at->format('Y-m-d H:i:s.v');
-                    $km = number_format($g['distance_m'] / 1000, 1, ',', '.');
+                    $km = $g['distance_m'] < 1000 ? round($g['distance_m']) . ' m' : number_format($g['distance_m'] / 1000, 1, ',', '.') . ' km';
                     $this->alerts->create(
                         $unitId,
                         $rentalId,
                         'geofence_exit',
                         'bahaya',
-                        "{$plate} keluar zona {$zone['name']} {$where} ({$km} km dari batas).",
+                        "{$plate} keluar zona {$zone['name']} {$where} ({$km} dari batas).",
                         $pos + ['distance_m' => round($g['distance_m'])],
                         $at,
                     );

@@ -36,4 +36,21 @@ final class AlertRepo
 
         return $st->fetchColumn() !== false;
     }
+
+    public function existsForRental(int $rentalId, string $type): bool
+    {
+        $st = $this->db->prepare('SELECT 1 FROM alerts WHERE rental_id = ? AND type = ? LIMIT 1');
+        $st->execute([$rentalId, $type]);
+
+        return $st->fetchColumn() !== false;
+    }
+
+    public function lastAtForRental(int $rentalId, string $type): ?\DateTimeImmutable
+    {
+        $st = $this->db->prepare('SELECT MAX(created_at) FROM alerts WHERE rental_id = ? AND type = ?');
+        $st->execute([$rentalId, $type]);
+        $v = $st->fetchColumn();
+
+        return is_string($v) ? new \DateTimeImmutable($v, new \DateTimeZone('UTC')) : null;
+    }
 }
