@@ -6,3 +6,6 @@
 - 2026-12-09 — Tile CARTO Positron/Dark Matter — gratis untuk demo non-komersial, label kalem sehingga warna status menonjol.
 - 2026-12-09 — bin/worker.php & bin/simulator.php placeholder idle sampai S1/S4 — agar compose up S0 tidak restart-loop.
 - 2026-12-09 — Rate limit login: kunci jika ≥5 gagal dalam 15 mnt per email ATAU per IP; percobaan saat terkunci tidak memperpanjang kunci — sederhana, cukup untuk 1–3 akun.
+- 2026-12-09 — Seed: 5 sewa aktif dengan 4 penyewa layak (PNY-001 sewa 2 unit) — 1 blacklist + 1 perlu_cek_manual tidak boleh menyewa (R2/R3).
+- 2026-12-09 — Seed dijalankan entrypoint app bila DEMO_MODE=true (idempoten); admin = admin@motoguard.test / DEMO_PASSWORD — supaya `compose up` langsung bisa login.
+- 2026-12-09 — Zona default dari data/geo/zone-bandung.geojson bila ada, jika tidak poligon fallback SIMULATOR.md — fetch-geo baru di S1.
