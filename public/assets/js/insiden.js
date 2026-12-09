@@ -1,6 +1,7 @@
 // Detail insiden: peta mini posisi kejadian + log "WA dikirim".
 import { api, toast } from './app.js';
 import { createMap } from './map.js';
+import { createReplay } from './replay.js';
 
 const el = document.getElementById('incident-map');
 if (el && window.L) {
@@ -8,7 +9,11 @@ if (el && window.L) {
   const lat = Number(el.dataset.lat);
   const lng = Number(el.dataset.lng);
   const m = createMap(el, boot, { center: [lat, lng], zoom: 14 });
-  window.L.circleMarker([lat, lng], { radius: 7, color: getComputedStyle(document.documentElement).getPropertyValue('--st-danger').trim(), weight: 3, fillOpacity: 0.2 }).addTo(m.map);
+  // Replay 30 mnt sekitar kejadian (20 mnt sebelum, 10 mnt sesudah).
+  const at = Date.parse(`${el.dataset.at.replace(' ', 'T').slice(0, 19)}Z`);
+  const to = new Date(Math.min(at + 10 * 60_000, Date.now())).toISOString().slice(0, 19) + 'Z';
+  const slot = document.querySelector('[data-replay]');
+  if (slot) createReplay(m.map, slot, { unitId: Number(el.dataset.unit), to, mins: 30, focus: at, fit: false });
 }
 
 document.addEventListener('click', (ev) => {

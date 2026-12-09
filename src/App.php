@@ -17,6 +17,7 @@ use MotoGuard\Controllers\PageController;
 use MotoGuard\Controllers\RekapController;
 use MotoGuard\Controllers\RentalController;
 use MotoGuard\Controllers\RenterController;
+use MotoGuard\Controllers\ReplayController;
 use MotoGuard\Http\Csrf;
 use MotoGuard\Http\Kernel;
 use MotoGuard\Http\Router;
@@ -132,6 +133,8 @@ final class App
         $r->post('/api/units/{id:\d+}/delete', [ArmadaController::class, 'delete'], $sessionPost);
         $r->post('/api/units/{id:\d+}/engine', [EngineController::class, 'command'], $sessionPost);
         $r->get('/api/commands/{id:\d+}', [EngineController::class, 'show'], $session);
+        $r->get('/api/units/{id:\d+}/track', [ReplayController::class, 'track'], $session);
+        $r->get('/replay', [ReplayController::class, 'page'], $session);
         $r->get('/penyewa', [RenterController::class, 'page'], $session);
         $r->get('/sewa', [RentalController::class, 'page'], $session);
         $r->get('/api/rentals', [RentalController::class, 'index'], $session);
