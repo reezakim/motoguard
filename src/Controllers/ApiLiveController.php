@@ -32,7 +32,7 @@ final class ApiLiveController
                     l.lat, l.lng, l.speed_kmh, l.heading, l.battery, l.ignition, l.recorded_at,
                     l.in_zone, l.out_since, l.live_state, l.engine_cut, l.updated_at,
                     r.id AS rental_id, r.code AS rental_code, r.start_at AS rental_start_at,
-                    r.end_at AS rental_end_at, r.daily_rate AS rental_daily_rate,
+                    r.end_at AS rental_end_at, r.daily_rate AS rental_daily_rate, r.zone_minutes AS rental_zone_minutes,
                     p.id AS renter_id, p.name AS renter_name, p.phone_masked AS renter_phone,
                     d.id AS device_id
              FROM units u
@@ -75,7 +75,7 @@ final class ApiLiveController
      */
     private static function castUnit(array $u): array
     {
-        foreach (['lat', 'lng'] as $k) {
+        foreach (['lat', 'lng', 'rental_zone_minutes'] as $k) {
             $u[$k] = $u[$k] === null ? null : (float) $u[$k];
         }
         foreach (['in_zone', 'engine_cut', 'ignition'] as $k) {

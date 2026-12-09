@@ -79,8 +79,10 @@ final class RentalRepo
     public const FILTERS = ['berjalan' => 'Berjalan', 'telat' => 'Telat', 'dipesan' => 'Dipesan', 'selesai' => 'Selesai', 'batal' => 'Batal', 'semua' => 'Semua'];
 
     private const SELECT = 'SELECT x.*, u.code AS unit_code, u.plate, u.model, r.code AS renter_code, r.name AS renter_name,
-            r.phone_masked, r.verification, r.blacklisted, z.name AS zone_name
-        FROM rentals x JOIN units u ON u.id = x.unit_id JOIN renters r ON r.id = x.renter_id LEFT JOIN zones z ON z.id = x.zone_id';
+            r.phone_masked, r.verification, r.blacklisted, z.name AS zone_name,
+            CASE WHEN x.status = \'aktif\' AND l.in_zone = 0 THEN l.out_since END AS out_since
+        FROM rentals x JOIN units u ON u.id = x.unit_id JOIN renters r ON r.id = x.renter_id LEFT JOIN zones z ON z.id = x.zone_id
+        LEFT JOIN unit_live l ON l.unit_id = x.unit_id';
 
     /** @return list<array<string, mixed>> */
     public function list(string $filter, string $q, \DateTimeImmutable $now, int $limit = 200): array

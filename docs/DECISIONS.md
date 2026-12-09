@@ -36,3 +36,8 @@
 - 2026-12-09 — R6 poin di `src/Rules/RiskScore.php` (ambang blacklist 50); skor penyewa = SUM(risk_events). Seed menulis risk_events dari riwayat (idempoten) agar skor konsisten.
 - 2026-12-09 — Pengembalian menutup (ack) alert terbuka milik transaksi itu; simulator mengantar motor ke garasi lalu parkir.
 - 2026-12-09 — Rekap: transaksi menurut tanggal mulai, pendapatan = total transaksi selesai menurut tanggal kembali (WIB), pelanggaran = risk_events di periode. Chart satu seri: tanpa legenda, label langsung + tooltip `<title>` + tabel.
+- 2026-12-09 — S4-01+S4-02 satu commit: keduanya mengubah PacketRules (akumulasi menit luar zona ditulis saat event kembali).
+- 2026-12-09 — Aturan sewa (geofence, ngebut, aki dicabut) hanya berlaku untuk unit dengan sewa aktif; zona = zona transaksi. Keluar zona dihitung jika ≥ 30 m di luar batas.
+- 2026-12-09 — live_state diturunkan di Rules/LiveState dengan prioritas: mesin_mati_paksa > sinyal_hilang > luar_zona > ngebut > telat > bergerak/parkir.
+- 2026-12-09 — Aki dicabut = `charge=false` dan baterai turun ≥ 30 poin dari paket sebelumnya → alert `battery_cut` (bahaya).
+- 2026-12-09 — R4 berjalan = Fees::zone(total menit transaksi) dengan `rentals.zone_minutes` (episode selesai) + episode sekarang (`out_since`).
