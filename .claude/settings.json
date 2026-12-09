@@ -1,0 +1,30 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(docker compose:*)",
+      "Bash(docker exec:*)",
+      "Bash(composer:*)",
+      "Bash(php:*)",
+      "Bash(git add:*)",
+      "Bash(git commit:*)",
+      "Bash(git status:*)",
+      "Bash(git diff:*)",
+      "Bash(git log:*)",
+      "Bash(curl:*)",
+      "Bash(./scripts/smoke.sh:*)",
+      "Bash(scripts/smoke.sh:*)",
+      "Bash(grep:*)",
+      "Bash(ls:*)",
+      "Bash(mkdir:*)"
+    ],
+    "deny": [
+      "Read(./legacy/ref/**)",
+      "Read(./vendor/**)",
+      "Read(./public/assets/vendor/**)",
+      "Read(./public/assets/fonts/**)",
+      "Read(./data/geo/routes/**)",
+      "Read(./.env)",
+      "Bash(git push:*)"
+    ]
+  }
+}

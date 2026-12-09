@@ -1,0 +1,9 @@
+vendor/
+.env
+.env.*
+!.env.example
+backups/
+*.log
+.phpunit.cache/
+.php-cs-fixer.cache
+.DS_Store
