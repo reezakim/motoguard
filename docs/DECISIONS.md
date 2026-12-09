@@ -24,3 +24,4 @@
 - 2026-12-09 — /api/live?since: unit dengan unit_live.updated_at > since−2 dtk (tumpang agar commit terlambat tidak hilang); updated_at diisi dari Clock app, bukan CURRENT_TIMESTAMP, agar konsisten dengan `now`.
 - 2026-12-09 — Outlier dikonfirmasi: lompatan diterima bila paket berikutnya konsisten dengan paket outlier sebelumnya (perangkat dipindah saat mati / sinyal kembali); simulator melanjutkan motor dari titik rute terdekat posisi terakhir.
 - 2026-12-09 — live_state `bergerak` juga saat diam dengan ignition=true (lampu merah); `parkir` = mesin mati.
+- 2026-12-09 — Tile default OSM standar (CARTO butuh API key sejak 2026); MAP_TILE_URL opsional.

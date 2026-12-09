@@ -11,6 +11,7 @@ $present ??= false;
 $active ??= '';
 $styles ??= [];
 $scripts ??= [];
+$classicScripts ??= [];
 $bodyClass ??= '';
 $sprite = (string) file_get_contents(dirname(__DIR__) . '/public/assets/icons/sprite.svg');
 ?>
@@ -26,6 +27,9 @@ $sprite = (string) file_get_contents(dirname(__DIR__) . '/public/assets/icons/sp
   <link rel="stylesheet" href="/assets/css/fonts.css">
   <link rel="stylesheet" href="/assets/css/base.css">
   <link rel="stylesheet" href="/assets/css/app.css">
+<?php foreach ($classicScripts as $src) { ?>
+  <script src="<?= e($src) ?>" defer></script>
+<?php } ?>
 <?php foreach ($styles as $href) { ?>
   <link rel="stylesheet" href="<?= e($href) ?>">
 <?php } ?>
@@ -45,7 +49,7 @@ $sprite = (string) file_get_contents(dirname(__DIR__) . '/public/assets/icons/sp
     <?php foreach ($nav as $key => [$href, $ico, $label]) { ?>
       <a href="<?= e($href) ?>" title="<?= e($label) ?>"<?= $key === $active ? ' aria-current="page"' : '' ?>>
         <?= icon($ico) ?><span class="label"><?= e($label) ?></span>
-        <?php if ($key === 'insiden' && ($openAlerts ?? 0) > 0) { ?><span class="count" data-open-alerts><?= (int) $openAlerts ?></span><?php } ?>
+        <?php if ($key === 'insiden') { ?><span class="count" data-open-alerts><?= ($openAlerts ?? 0) > 0 ? (int) $openAlerts : '' ?></span><?php } ?>
       </a>
     <?php } ?>
   </nav>
