@@ -1,5 +1,5 @@
 # PROGRESS
-Sprint aktif: **S1** · Task berikut: **S1-06**
+Sprint aktif: **S2** · Task berikut: **S2-01**
 (Perbarui 2 baris di atas setiap selesai task. Centang task di file sprint-nya, bukan di sini.)
 
 ## Ringkasan per sprint (≤8 baris per sprint: jadi, ditunda, cara coba)
@@ -10,6 +10,13 @@ Sprint aktif: **S1** · Task berikut: **S1-06**
 - Smoke tidak membaca .env: membuat user sementara (sandi acak) lalu menghapusnya.
 - Placeholder: `bin/worker.php` & `bin/simulator.php` idle (S1/S4); halaman `/` sementara (S2). `/api/live` belum filter "hanya berubah" (S1-06).
 - Font IBM Plex belum di-vendor (fallback system-ui) → S2.
+
+### S1 — Ingest + simulator (selesai 2026-12-09)
+- Jadi: `Domain/Geo`, zona Bandung (Nominatim) + 7 rute OSRM di `data/geo/`, `/ingest/osmand` (query & JSON, validasi, rate limit 2/dtk, outlier terkonfirmasi), antrian perintah + ack, simulator 8 motor (skenario siap dipicu via `sim_control`), `/api/live?since=` delta.
+- Test: 82 lulus, lint bersih, smoke hijau. AC nyata: 5 unit disewa bergerak 98–262 m/30 dtk, 0 outlier, `/api/live` ±6 ms.
+- Coba: `docker compose -f compose.yaml -f compose.dev.yaml logs -f simulator` (ringkasan tiap menit); `curl "localhost:8080/ingest/osmand?id=sim-08&lat=-6.89&lon=107.61"`.
+- Catatan: AC S1-01 "2,2 km" tidak cocok koordinat (2,5 km) → DECISIONS. Skenario `telat` butuh endpoint demo (S5). Penghubung antar rute = garis lurus.
+- Belum: pruning `positions` (S4), mesin aturan/alert (S4), peta (S2).
 
 ## Blocker
 _tidak ada_
