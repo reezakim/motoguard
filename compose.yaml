@@ -64,11 +64,23 @@ services:
     networks: [internal]
 
   cloudflared:
-    image: cloudflare/cloudflared:latest   # pin versi setelah deploy pertama
+    # Cloudflare Tunnel: satu-satunya pintu masuk dari internet (tanpa port terbuka di VPS).
+    # Public hostname di dashboard Zero Trust → Service http://app:80
+    image: cloudflare/cloudflared:2026.11.2
     restart: unless-stopped
-    command: tunnel --no-autoupdate run
+    command: ["tunnel", "--no-autoupdate", "run"]
     environment:
-      TUNNEL_TOKEN: ${TUNNEL_TOKEN}
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
+      TUNNEL_METRICS: 127.0.0.1:20241     # /ready untuk healthcheck, tidak diekspos
+      TUNNEL_TRANSPORT_PROTOCOL: auto     # QUIC, jatuh ke HTTP/2 bila UDP diblok
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD", "cloudflared", "tunnel", "ready"]
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
     depends_on:
       app: { condition: service_healthy }
     networks: [edge]
