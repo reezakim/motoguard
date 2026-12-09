@@ -12,3 +12,7 @@
 - 2026-12-09 — cloudflared dipin 2026.11.2 + healthcheck `tunnel ready`; quick tunnel (trycloudflare) di compose.dev profil `quick` untuk demo tanpa akun — demo dari laptop tanpa domain.
 - 2026-12-09 — AC S1-01 "Alun-alun→Gedung Sate ≈2,2 km ±10%" tidak cocok dengan waypoint SIMULATOR.md (haversine = 2,50 km, selisih 14%); test memakai 2,505 km ±25 m + toleransi 15% terhadap 2,2 km — koordinat dipertahankan, angka AC dianggap perkiraan kasar.
 - 2026-12-09 — Zona & 7 rute diambil sekali dari Nominatim/OSRM (semua sumber asli, tanpa fallback); rute pulang-* = kebalikan waypoint keluar-*, di-fetch terpisah karena jalan satu arah berbeda.
+- 2026-12-09 — Ingest: orkestrasi di `src/Ingest/Ingestor` (bukan controller) agar bisa dipakai test & aturan S4; parser/outlier murni di `Domain/Ingest`.
+- 2026-12-09 — Ingest balas 200 untuk paket yang di-rate-limit/basi/outlier (status di JSON) — tracker asli mengulang kirim bila non-200, memperparah banjir.
+- 2026-12-09 — Outlier: >200 km/j antar titik hanya bila lompatan ≥100 m (jitter tidak memicu); paket lebih tua dari unit_live = `stale`, disimpan tanpa memundurkan unit_live.
+- 2026-12-09 — live_state dari ingest hanya parkir/bergerak (≥3 km/j) dan hanya menimpa parkir/bergerak/sinyal_hilang; status lain milik mesin aturan S4.

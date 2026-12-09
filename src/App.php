@@ -8,6 +8,7 @@ use MotoGuard\Auth\Auth;
 use MotoGuard\Controllers\ApiLiveController;
 use MotoGuard\Controllers\AuthController;
 use MotoGuard\Controllers\HealthController;
+use MotoGuard\Controllers\IngestController;
 use MotoGuard\Controllers\PageController;
 use MotoGuard\Http\Csrf;
 use MotoGuard\Http\Kernel;
@@ -95,6 +96,7 @@ final class App
         $sessionPost = [$lazy($auth), $lazy($csrf)];
 
         $r->get('/healthz', [HealthController::class, 'healthz']);
+        $r->add('GET|POST', '/ingest/osmand', [IngestController::class, 'osmand']);
         $r->get('/login', [AuthController::class, 'form']);
         $r->post('/login', [AuthController::class, 'login'], [$lazy($csrf)]);
         $r->post('/logout', [AuthController::class, 'logout'], $sessionPost);
