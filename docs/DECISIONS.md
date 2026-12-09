@@ -17,3 +17,7 @@
 - 2026-12-09 — Outlier: >200 km/j antar titik hanya bila lompatan ≥100 m (jitter tidak memicu); paket lebih tua dari unit_live = `stale`, disimpan tanpa memundurkan unit_live.
 - 2026-12-09 — live_state dari ingest hanya parkir/bergerak (≥3 km/j) dan hanya menimpa parkir/bergerak/sinyal_hilang; status lain milik mesin aturan S4.
 - 2026-12-09 — Perintah hanya dikirim ke klien yang minta JSON; `sent` tanpa ack dikirim ulang setelah 30 dtk (kolom `sent_at`, migrasi 003); ack wajib menyertakan `device` pemilik perintah.
+- 2026-12-09 — Simulator: perpindahan antar rute (mis. ke awal `keluar-padalarang`, pulang ke garasi) memakai garis lurus penghubung — tanpa fetch rute saat runtime; terlihat memotong blok di peta, dapat diterima untuk demo.
+- 2026-12-09 — Simulator menulis hanya `sim_control.status` (pending→running→done); selain itu DB read-only, posisi tetap lewat HTTP. Skenario `telat` di simulator no-op; `end_at` diubah endpoint demo app (S5).
+- 2026-12-09 — SIM_TIME_SCALE hanya mempercepat pengurasan baterai; waktu sewa mengikuti jam nyata (telat didemokan lewat skenario `telat`).
+- 2026-12-09 — Kirim tiap SIM_INTERVAL_SEC saat bergerak / ≤10 dtk setelah berhenti, selain itu heartbeat 30 dtk; worker & simulator `stop_signal: SIGTERM` (image php:apache default SIGWINCH).
