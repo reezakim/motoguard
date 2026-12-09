@@ -1,0 +1,181 @@
+<?php
+
+declare(strict_types=1);
+
+use MotoGuard\Controllers\RentalController;
+use MotoGuard\Repo\RentalRepo;
+
+/**
+ * @var list<array<string, mixed>> $rentals
+ * @var array<string, int> $counts
+ * @var string $filter
+ * @var string $q
+ * @var DateTimeImmutable $now
+ * @var bool $isNew
+ * @var array<string, mixed>|null $detail
+ * @var array{base: int, zone: int, late: int, late_hours: int, total: int, final: bool} $estimate
+ * @var array<string, mixed> $form
+ * @var list<array<string, mixed>> $renters
+ * @var list<array<string, mixed>> $units
+ * @var list<array<string, mixed>> $zones
+ * @var string|null $returnPanel
+ */
+$utc = static fn(string $s): DateTimeImmutable => RentalController::utc($s);
+$statusPill = static function (array $r) use ($now, $utc): string {
+    if ($r['status'] === 'aktif' && $utc($r['end_at']) < $now) {
+        return '<span class="pill pill--danger">' . icon('clock', 'icon--sm') . 'Telat</span>';
+    }
+
+    return match ($r['status']) {
+        'aktif' => '<span class="pill pill--move">Aktif</span>',
+        'dipesan' => '<span class="pill pill--off">Dipesan</span>',
+        'selesai' => '<span class="pill pill--ok">Selesai</span>',
+        default => '<span class="pill pill--off">Batal</span>',
+    };
+};
+$payPill = ['belum' => 'warn', 'sebagian' => 'warn', 'lunas' => 'ok'];
+$showPanel = $isNew || $detail !== null;
+$link = static fn(array $over): string => '/sewa?' . http_build_query(array_filter($over + ['f' => $filter, 'q' => $q], static fn($v) => $v !== '' && $v !== 'berjalan'));
+$dur = static function (DateTimeImmutable $a, DateTimeImmutable $b): string {
+    $m = intdiv(max(0, $b->getTimestamp() - $a->getTimestamp()), 60);
+    $d = intdiv($m, 1440);
+    $h = intdiv($m % 1440, 60);
+
+    return ($d > 0 ? $d . ' hr ' : '') . $h . ' j' . ($d === 0 ? ' ' . ($m % 60) . ' m' : '');
+};
+?>
+<main class="page" id="main">
+  <div class="page-head">
+    <h1>Sewa</h1>
+    <a class="btn btn--primary" href="/sewa?baru=1"><?= icon('plus') ?>Buat sewa</a>
+    <p class="sub">Penyewa harus lolos R1–R3 dan unit tidak bentrok. Mengaktifkan sewa membuat unit berstatus disewa dan mulai dipantau di peta.</p>
+  </div>
+  <form class="filters" method="get" action="/sewa">
+    <nav class="chips" aria-label="Filter status">
+      <?php foreach (RentalRepo::FILTERS as $k => $label) { ?>
+        <a class="chip<?= $k === 'telat' && ($counts['telat'] ?? 0) > 0 ? ' chip--bad' : '' ?>" href="<?= e($link(['f' => $k])) ?>"<?= $filter === $k ? ' aria-current="page"' : '' ?>><?= e($label) ?> <b><?= (int) ($counts[$k] ?? 0) ?></b></a>
+      <?php } ?>
+    </nav>
+    <?php if ($filter !== 'berjalan') { ?><input type="hidden" name="f" value="<?= e($filter) ?>"><?php } ?>
+    <label class="search"><span class="sr-only">Cari transaksi</span><?= icon('search', 'icon--sm') ?>
+      <input class="input" type="search" name="q" value="<?= e($q) ?>" placeholder="Kode, nama, atau plat"></label>
+  </form>
+
+  <div class="<?= $showPanel ? 'split' : '' ?>">
+    <div class="table-wrap">
+      <?php if ($rentals === []) { ?>
+        <div class="empty"><?= icon('receipt') ?><?= $q !== '' ? 'Tidak ada transaksi yang cocok.' : 'Tidak ada transaksi di kategori ini.' ?></div>
+      <?php } else { ?>
+      <table class="table">
+        <thead><tr><th>Kode</th><th>Unit</th><th>Penyewa</th><th>Mulai</th><th>Kembali</th><th>Status</th><th class="r hide-split">Total</th><th class="hide-split">Bayar</th><th></th></tr></thead>
+        <tbody>
+        <?php foreach ($rentals as $r) {
+            $late = $r['status'] === 'aktif' && $utc($r['end_at']) < $now; ?>
+          <tr<?= $detail !== null && (int) $detail['id'] === (int) $r['id'] ? ' aria-current="true"' : '' ?>>
+            <td class="mono"><?= e($r['code']) ?></td>
+            <td><span class="plate"><?= e($r['plate']) ?></span></td>
+            <td><?= e($r['renter_name']) ?></td>
+            <td class="mono muted"><?= e(wib($r['start_at'], 'd/m H:i')) ?></td>
+            <td class="mono<?= $late ? ' bad' : ' muted' ?>"><?= e(wib($r['returned_at'] ?? $r['end_at'], 'd/m H:i')) ?></td>
+            <td><?= $statusPill($r) ?></td>
+            <td class="r num hide-split"><?= rupiah((int) $r['total']) ?></td>
+            <td class="hide-split"><span class="pill pill--<?= $payPill[$r['payment']] ?? 'off' ?>"><?= e(RentalController::PAYMENTS[$r['payment']] ?? $r['payment']) ?></span></td>
+            <td class="actions"><a class="btn btn--sm" href="<?= e($link(['id' => (int) $r['id']])) ?>">Detail</a></td>
+          </tr>
+        <?php } ?>
+        </tbody>
+      </table>
+      <?php } ?>
+    </div>
+
+    <?php if ($isNew) { ?>
+    <section class="panel">
+      <div class="panel__head"><h2>Buat sewa</h2></div>
+      <form class="panel__body form" id="rental-form" data-api="/api/rentals" data-method="POST" data-redirect="/sewa?id={id}" data-toast="Sewa tersimpan" novalidate>
+        <p class="notice notice--danger" data-form-error hidden role="alert"></p>
+        <div class="form-grid">
+          <label class="field span-2"><span class="field__label">Penyewa</span>
+            <select class="select" name="renter_id" required>
+              <option value="">Pilih penyewa…</option>
+              <?php foreach ($renters as $r) { ?>
+                <option value="<?= (int) $r['id'] ?>"<?= $r['block'] !== null ? ' disabled' : '' ?><?= (int) $form['renter_id'] === (int) $r['id'] && $r['block'] === null ? ' selected' : '' ?>><?= e($r['code'] . ' · ' . $r['name'] . ($r['block'] !== null ? ' — ' . $r['block'] : '')) ?></option>
+              <?php } ?>
+            </select>
+            <span class="field__hint">Penyewa yang gagal R1–R3 tidak bisa dipilih. <a href="/penyewa?baru=1">Daftarkan penyewa baru</a>.</span>
+            <span class="field__error" data-error-for="renter_id" hidden></span></label>
+          <label class="field"><span class="field__label">Mulai</span>
+            <input class="input" type="datetime-local" name="start" value="<?= e($form['start']) ?>" step="900" required>
+            <span class="field__error" data-error-for="start" hidden></span></label>
+          <label class="field"><span class="field__label">Kembali</span>
+            <input class="input" type="datetime-local" name="end" value="<?= e($form['end']) ?>" step="900" required>
+            <span class="field__error" data-error-for="end" hidden></span></label>
+          <label class="field span-2"><span class="field__label">Unit</span>
+            <select class="select" name="unit_id" required data-units>
+              <option value="">Pilih unit…</option>
+              <?php foreach ($units as $u) { ?>
+                <option value="<?= (int) $u['id'] ?>" data-rate="<?= (int) $u['daily_rate'] ?>"<?= !$u['available'] ? ' disabled' : '' ?><?= (int) $form['unit_id'] === $u['id'] && $u['available'] ? ' selected' : '' ?>><?= e($u['plate'] . ' · ' . $u['model'] . ' · ' . rupiah($u['daily_rate']) . '/hari' . (!$u['available'] ? ' — ' . ($u['reason'] === 'perawatan' ? 'perawatan' : 'bentrok') : '')) ?></option>
+              <?php } ?>
+            </select>
+            <span class="field__hint" data-units-hint><?= count(array_filter($units, static fn($u) => $u['available'])) ?> unit tersedia di rentang ini.</span>
+            <span class="field__error" data-error-for="unit_id" hidden></span></label>
+          <label class="field"><span class="field__label">Zona sewa (R4)</span>
+            <select class="select" name="zone_id">
+              <?php foreach ($zones as $z) { ?><option value="<?= (int) $z['id'] ?>"><?= e($z['name']) ?></option><?php } ?>
+            </select>
+            <span class="field__error" data-error-for="zone_id" hidden></span></label>
+          <label class="field"><span class="field__label">Pembayaran awal</span>
+            <select class="select" name="payment">
+              <?php foreach (RentalController::PAYMENTS as $k => $label) { ?><option value="<?= e($k) ?>"><?= e($label) ?></option><?php } ?>
+            </select></label>
+          <div class="field span-2"><label class="check"><input type="checkbox" name="activate" checked>Serahkan unit sekarang (langsung aktif)</label></div>
+        </div>
+        <div class="estimate" data-estimate aria-live="polite">
+          <span class="muted">Estimasi</span> <b class="num" data-est-total>—</b> <span class="muted" data-est-detail></span>
+        </div>
+        <p class="field__hint">Di luar zona dikenai R4: Rp 20.000/jam per blok 15 menit. Telat: tarif harian/24 per jam.</p>
+        <div class="btn-row">
+          <button class="btn btn--primary" type="submit">Simpan sewa</button>
+          <a class="btn btn--text" href="/sewa">Batal</a>
+        </div>
+      </form>
+    </section>
+    <?php } elseif ($detail !== null) {
+        $d = $detail;
+        $est = $estimate;
+        $late = $d['status'] === 'aktif' && $utc($d['end_at']) < $now; ?>
+    <section class="panel">
+      <div class="panel__head"><h2 class="mono"><?= e($d['code']) ?></h2><?= $statusPill($d) ?>
+        <a class="btn btn--text btn--sm push" href="<?= e($link([])) ?>" aria-label="Tutup detail"><?= icon('x', 'icon--sm') ?></a></div>
+      <div class="panel__body form">
+        <dl class="dl">
+          <dt>Unit</dt><dd><span class="plate"><?= e($d['plate']) ?></span> <span class="muted"><?= e($d['model']) ?></span></dd>
+          <dt>Penyewa</dt><dd><a href="/penyewa?id=<?= (int) $d['renter_id'] ?>"><?= e($d['renter_name']) ?></a> <span class="mono muted"><?= e($d['phone_masked']) ?></span></dd>
+          <dt>Mulai</dt><dd class="mono"><?= e(wib($d['start_at'], 'd/m/Y H:i')) ?></dd>
+          <dt>Jadwal kembali</dt><dd class="mono<?= $late ? ' bad' : '' ?>"><?= e(wib($d['end_at'], 'd/m/Y H:i')) ?><?= $late ? ' · telat ' . e($dur($utc($d['end_at']), $now)) : '' ?></dd>
+          <?php if ($d['returned_at'] !== null) { ?><dt>Dikembalikan</dt><dd class="mono"><?= e(wib($d['returned_at'], 'd/m/Y H:i')) ?></dd><?php } ?>
+          <dt>Zona</dt><dd><?= e($d['zone_name'] ?? '—') ?></dd>
+          <dt>Pembayaran</dt><dd><span class="pill pill--<?= $payPill[$d['payment']] ?? 'off' ?>"><?= e(RentalController::PAYMENTS[$d['payment']] ?? $d['payment']) ?></span></dd>
+        </dl>
+        <table class="table table--compact fees">
+          <tbody>
+            <tr><td>Sewa <?= (int) round($est['base'] / max(1, (int) $d['daily_rate'])) ?> hari × <?= rupiah((int) $d['daily_rate']) ?></td><td class="r num"><?= rupiah($est['base']) ?></td></tr>
+            <tr><td>Biaya luar zona (R4)</td><td class="r num"><?= rupiah($est['zone']) ?></td></tr>
+            <tr><td>Denda telat<?= $est['late_hours'] > 0 ? ' ' . $est['late_hours'] . ' jam' : '' ?></td><td class="r num<?= $est['late'] > 0 ? ' bad' : '' ?>"><?= rupiah($est['late']) ?></td></tr>
+            <tr class="fees__total"><td><?= $est['final'] ? 'Total' : 'Total sementara' ?></td><td class="r num"><?= rupiah($est['total']) ?></td></tr>
+          </tbody>
+        </table>
+        <div class="btn-row">
+          <?php if ($d['status'] === 'dipesan') { ?>
+            <button class="btn btn--primary" type="button" data-action="/api/rentals/<?= (int) $d['id'] ?>/activate" data-redirect="reload" data-toast="Sewa aktif, unit mulai dipantau"><?= icon('player-play') ?>Serahkan unit</button>
+            <button class="btn" type="button" data-action="/api/rentals/<?= (int) $d['id'] ?>/cancel" data-confirm="Batalkan <?= e($d['code']) ?>?" data-redirect="reload" data-toast="Transaksi dibatalkan">Batalkan</button>
+          <?php } elseif ($d['status'] === 'aktif') { ?>
+            <a class="btn btn--primary" href="<?= e($link(['id' => (int) $d['id'], 'kembali' => 1])) ?>"><?= icon('flag') ?>Tandai kembali</a>
+            <a class="btn" href="/#unit-<?= (int) $d['unit_id'] ?>"><?= icon('map-pin') ?>Lihat di peta</a>
+          <?php } ?>
+        </div>
+        <?= $returnPanel ?? '' ?>
+      </div>
+    </section>
+    <?php } ?>
+  </div>
+</main>

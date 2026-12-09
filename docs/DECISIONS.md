@@ -29,3 +29,5 @@
 - 2026-12-09 — Duplikat R2/R3 = HMAC NIK **atau** HMAC no HP sama dengan penyewa lain; kecocokan dengan penyewa blacklist dihitung R3, bukan R2.
 - 2026-12-09 — Tes memakai APP_KEY tetap (`tests/bootstrap.php`) agar HMAC deterministik.
 - 2026-12-09 — Ketersediaan: sewa `aktif` yang lewat jadwal (telat) memblok tanpa batas sampai dikembalikan; `dipesan` yang lewat jadwal tidak. Input waktu = WIB (datetime-local), DB = UTC.
+- 2026-12-09 — Sewa: serah terima lebih awal (≤ 2 jam sebelum jadwal) gratis, `start_at` = waktu serah, `base_fee` tetap dari jadwal. Sewa `aktif` tidak bisa dibatalkan (harus pengembalian). Maks 30 hari per transaksi.
+- 2026-12-09 — Domain/Fees dibuat di S3-05 (base, R4 zone, late) karena dibutuhkan estimasi; S4-02 menambah akumulasi menit luar zona live.

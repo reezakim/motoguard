@@ -1,0 +1,241 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MotoGuard\Controllers;
+
+use MotoGuard\App;
+use MotoGuard\Domain\Availability;
+use MotoGuard\Domain\Fees;
+use MotoGuard\Http\HttpException;
+use MotoGuard\Http\Page;
+use MotoGuard\Http\Request;
+use MotoGuard\Http\Response;
+use MotoGuard\Repo\RentalRepo;
+use MotoGuard\Repo\RenterRepo;
+
+/** /sewa — transaksi: buat, aktifkan, batal (pengembalian di ReturnController). */
+final class RentalController
+{
+    public const MAX_DAYS = 30;
+    public const PAYMENTS = ['belum' => 'Belum bayar', 'sebagian' => 'DP / sebagian', 'lunas' => 'Lunas'];
+
+    public function __construct(private App $app) {}
+
+    private function repo(): RentalRepo
+    {
+        return new RentalRepo($this->app->db());
+    }
+
+    /**
+     * R1–R3: alasan penyewa tidak boleh menyewa, atau null jika boleh.
+     *
+     * @param array<string, mixed> $renter
+     */
+    public static function blockReason(array $renter): ?string
+    {
+        return match (true) {
+            (bool) $renter['blacklisted'] => 'Ditolak R3: penyewa ada di blacklist.',
+            $renter['verification'] === 'ditolak' => 'Ditolak R1: identitas penyewa tidak valid.',
+            $renter['verification'] === 'perlu_cek_manual' => 'Diblok R2: identitas ganda. Loloskan dulu di halaman Penyewa.',
+            $renter['verification'] !== 'lolos' => 'Penyewa belum diverifikasi.',
+            default => null,
+        };
+    }
+
+    public function page(Request $req): Response
+    {
+        $now = $this->app->clock()->now();
+        $filter = (string) ($req->query['f'] ?? 'berjalan');
+        $filter = isset(RentalRepo::FILTERS[$filter]) ? $filter : 'berjalan';
+        $q = trim((string) ($req->query['q'] ?? ''));
+        $id = (int) ($req->query['id'] ?? 0);
+        $isNew = ($req->query['baru'] ?? '') === '1';
+        $db = $this->app->db();
+
+        $vars = [
+            'rentals' => $this->repo()->list($filter, $q, $now),
+            'counts' => $this->repo()->counts($now),
+            'filter' => $filter, 'q' => $q, 'now' => $now, 'isNew' => $isNew,
+            'detail' => $id > 0 ? $this->repo()->find($id) : null,
+            'scripts' => ['/assets/js/sewa.js'],
+        ];
+        if ($vars['detail'] !== null) {
+            $vars['estimate'] = self::estimate($vars['detail'], $now);
+        }
+        if ($isNew) {
+            $start = Availability::fromLocal((string) ($req->query['start'] ?? '')) ?? $now->setTimestamp(intdiv($now->getTimestamp(), 900) * 900);
+            $end = Availability::fromLocal((string) ($req->query['end'] ?? '')) ?? $start->modify('+1 day');
+            $vars += [
+                'form' => [
+                    'renter_id' => (int) ($req->query['renter'] ?? 0), 'unit_id' => (int) ($req->query['unit'] ?? 0),
+                    'start' => Availability::toLocal($start), 'end' => Availability::toLocal($end),
+                ],
+                'renters' => array_map(static fn(array $r): array => $r + ['block' => self::blockReason($r)], (new RenterRepo($db))->all()),
+                'units' => $this->repo()->availability($start, $end > $start ? $end : $start->modify('+1 day'), $now),
+                'zones' => $db->query("SELECT id, name, is_default FROM zones WHERE kind = 'izin' ORDER BY is_default DESC, name")->fetchAll(),
+            ];
+        }
+
+        return (new Page($this->app))->render($req, 'pages/sewa', 'Sewa', 'sewa', $vars);
+    }
+
+    public function index(Request $req): Response
+    {
+        $f = (string) ($req->query['f'] ?? 'berjalan');
+
+        return Response::json(['rentals' => $this->repo()->list(isset(RentalRepo::FILTERS[$f]) ? $f : 'berjalan', '', $this->app->clock()->now())]);
+    }
+
+    public function create(Request $req): Response
+    {
+        $now = $this->app->clock()->now();
+        $db = $this->app->db();
+        $err = [];
+        $start = Availability::fromLocal($req->str('start'));
+        $end = Availability::fromLocal($req->str('end'));
+        if ($start === null) {
+            $err['start'] = 'Isi waktu mulai.';
+        } elseif ($start < $now->modify('-15 minutes')) {
+            $err['start'] = 'Waktu mulai sudah lewat. Pakai waktu sekarang atau nanti.';
+        }
+        if ($end === null) {
+            $err['end'] = 'Isi waktu kembali.';
+        } elseif ($start !== null && $end <= $start) {
+            $err['end'] = 'Waktu kembali harus setelah waktu mulai.';
+        } elseif ($start !== null && Fees::days($start, $end) > self::MAX_DAYS) {
+            $err['end'] = 'Maksimal ' . self::MAX_DAYS . ' hari per transaksi.';
+        }
+
+        $renter = (new RenterRepo($db))->find((int) $req->input('renter_id', 0));
+        if ($renter === null) {
+            $err['renter_id'] = 'Pilih penyewa.';
+        } elseif (($why = self::blockReason($renter)) !== null) {
+            $err['renter_id'] = $why;
+        }
+
+        $st = $db->prepare('SELECT * FROM units WHERE id = ?');
+        $st->execute([(int) $req->input('unit_id', 0)]);
+        $unit = $st->fetch() ?: null;
+        if ($unit === null) {
+            $err['unit_id'] = 'Pilih unit.';
+        } elseif (in_array($unit['status'], ['perawatan', 'nonaktif'], true)) {
+            $err['unit_id'] = "Unit {$unit['plate']} sedang {$unit['status']}.";
+        } elseif ($start !== null && $end !== null && $end > $start) {
+            $c = Availability::conflicts($this->repo()->blocking($start, $end, (int) $unit['id']), $start, $end, $now);
+            if ($c !== []) {
+                $err['unit_id'] = "Bentrok dengan {$c[0]['code']} ({$c[0]['renter']}). Pilih unit atau waktu lain.";
+            }
+        }
+        $zoneId = (int) $req->input('zone_id', 0);
+        $zone = $db->prepare("SELECT id FROM zones WHERE id = ? AND kind = 'izin'");
+        $zone->execute([$zoneId]);
+        if ($zone->fetchColumn() === false) {
+            $err['zone_id'] = 'Pilih zona sewa.';
+        }
+        $payment = $req->str('payment', 'belum');
+        if (!isset(self::PAYMENTS[$payment])) {
+            $err['payment'] = 'Pilih status pembayaran.';
+        }
+        if ($err !== []) {
+            throw HttpException::validation($err, 'Sewa belum bisa disimpan. Periksa isian yang ditandai.');
+        }
+        \assert($start !== null && $end !== null && $unit !== null && $renter !== null);
+
+        $base = Fees::base($start, $end, (int) $unit['daily_rate']);
+        $code = $this->repo()->nextCode($now);
+        $db->prepare(
+            'INSERT INTO rentals (code, unit_id, renter_id, zone_id, start_at, end_at, status, payment, daily_rate, base_fee, total, created_by, created_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        )->execute([
+            $code, $unit['id'], $renter['id'], $zoneId, self::ts($start), self::ts($end), 'dipesan', $payment,
+            $unit['daily_rate'], $base, $base, $this->app->auth()->user()['id'] ?? null, self::ts($now),
+        ]);
+        $id = (int) $db->lastInsertId();
+        if (filter_var($req->input('activate', false), FILTER_VALIDATE_BOOL)) {
+            $this->doActivate($id);
+        }
+
+        return Response::json(['ok' => true, 'id' => $id, 'code' => $code, 'base_fee' => $base], 201);
+    }
+
+    public function activate(Request $req): Response
+    {
+        $this->doActivate((int) $req->param('id'));
+
+        return Response::json(['ok' => true, 'id' => (int) $req->param('id')]);
+    }
+
+    public function cancel(Request $req): Response
+    {
+        $r = $this->repo()->find((int) $req->param('id')) ?? throw HttpException::notFound('Transaksi tidak ditemukan');
+        if ($r['status'] !== 'dipesan') {
+            throw HttpException::conflict($r['status'] === 'aktif' ? 'Sewa sudah berjalan. Gunakan pengembalian.' : 'Transaksi sudah ' . $r['status'] . '.');
+        }
+        $this->app->db()->prepare("UPDATE rentals SET status = 'batal', base_fee = 0, total = 0 WHERE id = ?")->execute([$r['id']]);
+
+        return Response::json(['ok' => true, 'id' => (int) $r['id']]);
+    }
+
+    /** dipesan → aktif; unit → disewa (simulator mulai menjalankan motor pada sinkron berikutnya, ≤ 5 dtk). */
+    private function doActivate(int $id): void
+    {
+        $db = $this->app->db();
+        $now = $this->app->clock()->now();
+        $r = $this->repo()->find($id) ?? throw HttpException::notFound('Transaksi tidak ditemukan');
+        if ($r['status'] !== 'dipesan') {
+            throw HttpException::conflict('Hanya transaksi berstatus dipesan yang bisa diaktifkan.');
+        }
+        if (($why = self::blockReason($r)) !== null) {
+            throw HttpException::conflict($why);
+        }
+        if (self::utc($r['start_at']) > $now->modify('+2 hours')) {
+            throw HttpException::conflict('Sewa baru bisa diaktifkan paling cepat 2 jam sebelum jadwal mulai.');
+        }
+        $busy = $db->prepare("SELECT code FROM rentals WHERE unit_id = ? AND status = 'aktif' AND id <> ?");
+        $busy->execute([$r['unit_id'], $id]);
+        if (($other = $busy->fetchColumn()) !== false) {
+            throw HttpException::conflict("Unit {$r['plate']} masih dipakai {$other}. Selesaikan pengembalian dulu.");
+        }
+        // Serah terima lebih awal (≤ 2 jam) gratis: hari sewa tetap dihitung dari jadwal.
+        $start = min(self::utc($r['start_at']), $now);
+        $db->beginTransaction();
+        $db->prepare("UPDATE rentals SET status = 'aktif', start_at = ? WHERE id = ?")->execute([self::ts($start), $id]);
+        $db->prepare("UPDATE units SET status = 'disewa' WHERE id = ?")->execute([$r['unit_id']]);
+        $db->prepare('UPDATE unit_live SET in_zone = 1, out_since = NULL, overspeed_count = 0 WHERE unit_id = ?')->execute([$r['unit_id']]);
+        $db->commit();
+    }
+
+    /**
+     * Estimasi biaya berjalan untuk transaksi aktif (atau final untuk yang selesai).
+     *
+     * @param array<string, mixed> $r
+     *
+     * @return array{base: int, zone: int, late: int, late_hours: int, total: int, final: bool}
+     */
+    public static function estimate(array $r, \DateTimeImmutable $now): array
+    {
+        if ($r['status'] === 'selesai' || $r['status'] === 'batal') {
+            return ['base' => (int) $r['base_fee'], 'zone' => (int) $r['zone_fee'], 'late' => (int) $r['late_fee'],
+                'late_hours' => $r['returned_at'] !== null ? Fees::lateHours(self::utc($r['end_at']), self::utc($r['returned_at'])) : 0,
+                'total' => (int) $r['total'], 'final' => true];
+        }
+        $base = (int) $r['base_fee'];
+        $late = $r['status'] === 'aktif' ? Fees::late(self::utc($r['end_at']), $now, (int) $r['daily_rate']) : 0;
+        $zone = (int) $r['zone_fee'];
+
+        return ['base' => $base, 'zone' => $zone, 'late' => $late,
+            'late_hours' => $r['status'] === 'aktif' ? Fees::lateHours(self::utc($r['end_at']), $now) : 0,
+            'total' => $base + $zone + $late, 'final' => false];
+    }
+
+    public static function utc(string $s): \DateTimeImmutable
+    {
+        return new \DateTimeImmutable($s, new \DateTimeZone('UTC'));
+    }
+
+    private static function ts(\DateTimeImmutable $t): string
+    {
+        return $t->format('Y-m-d H:i:s.v');
+    }
+}
