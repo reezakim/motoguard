@@ -7,6 +7,8 @@ namespace MotoGuard\Support;
 /** Log JSON satu baris ke stdout/stderr. */
 final class Log
 {
+    public static bool $muted = false;
+
     /** @param array<string, mixed> $ctx */
     public static function info(string $msg, array $ctx = []): void
     {
@@ -28,6 +30,9 @@ final class Log
     /** @param array<string, mixed> $ctx */
     private static function write(string $level, string $msg, array $ctx): void
     {
+        if (self::$muted) {
+            return;
+        }
         $line = json_encode(
             ['ts' => gmdate('Y-m-d\TH:i:s\Z'), 'level' => $level, 'msg' => $msg] + $ctx,
             JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE,

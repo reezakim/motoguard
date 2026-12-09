@@ -1,0 +1,60 @@
+/* Dasar MotoGuard: reset ringan + komponen inti. Nilai mentah hanya di tokens.css. */
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: var(--fs-md);
+  line-height: var(--lh);
+}
+:focus-visible { outline: none; box-shadow: var(--focus); }
+a { color: var(--ink); }
+.muted { color: var(--ink-3); }
+
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--sp-2);
+  height: var(--row-h); padding: 0 var(--sp-4);
+  border: 1px solid var(--line-strong); border-radius: var(--r-ctl);
+  background: var(--surface); color: var(--ink);
+  font: inherit; font-weight: 500; cursor: pointer;
+  transition: background var(--dur-1) var(--ease);
+}
+.btn:hover { background: var(--surface-sunk); }
+.btn--primary { background: var(--ink); border-color: var(--ink); color: var(--on-ink); }
+.btn--primary:hover { background: var(--ink-2); }
+.btn--text { border-color: transparent; background: transparent; padding: 0 var(--sp-2); }
+
+.field { display: grid; gap: var(--sp-1); }
+.field__label { font-size: var(--fs-sm); color: var(--ink-2); font-weight: 500; }
+.input {
+  height: var(--row-h); padding: 0 var(--sp-3);
+  border: 1px solid var(--line-strong); border-radius: var(--r-ctl);
+  background: var(--surface); color: var(--ink); font: inherit;
+}
+
+.notice { margin: 0; padding: var(--sp-2) var(--sp-3); border-left: 3px solid var(--ink-3); background: var(--surface-sunk); }
+.notice--danger {
+  border-left-color: var(--st-danger);
+  background: color-mix(in srgb, var(--st-danger) var(--tint), transparent);
+}
+
+.login { min-height: 100vh; display: grid; place-items: center; padding: var(--sp-5); }
+.login__form {
+  width: 100%; max-width: 360px; display: grid; gap: var(--sp-4);
+  padding: var(--sp-6); background: var(--surface);
+  border: 1px solid var(--line); border-radius: var(--r-panel);
+}
+.login__brand { margin: 0; font-family: var(--font-cond); font-size: var(--fs-2xl); font-weight: 600; }
+.login__lead { margin: 0; color: var(--ink-2); }
+.login__foot { margin: 0; font-size: var(--fs-xs); color: var(--ink-3); }
+
+.topbar {
+  height: var(--topbar-h); display: flex; align-items: center; gap: var(--sp-3);
+  padding: 0 var(--sp-4); background: var(--surface); border-bottom: 1px solid var(--line);
+}
+.topbar__brand { font-family: var(--font-cond); font-size: var(--fs-xl); font-weight: 600; }
+.topbar__spacer { flex: 1; }
+.topbar__user { color: var(--ink-2); }
+.page { padding: var(--sp-5); }
