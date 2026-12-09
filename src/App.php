@@ -12,6 +12,7 @@ use MotoGuard\Controllers\AuthController;
 use MotoGuard\Controllers\HealthController;
 use MotoGuard\Controllers\IngestController;
 use MotoGuard\Controllers\PageController;
+use MotoGuard\Controllers\RenterController;
 use MotoGuard\Http\Csrf;
 use MotoGuard\Http\Kernel;
 use MotoGuard\Http\Router;
@@ -51,6 +52,12 @@ final class App
     public static function isProd(): bool
     {
         return Env::get('APP_ENV', 'prod') === 'prod';
+    }
+
+    /** Kunci HMAC NIK/HP (hex). */
+    public function appKey(): string
+    {
+        return Env::require('APP_KEY');
     }
 
     public function db(): PDO
@@ -115,6 +122,11 @@ final class App
         $r->add('PUT', '/api/units/{id:\d+}', [ArmadaController::class, 'update'], $sessionPost);
         $r->add('DELETE', '/api/units/{id:\d+}', [ArmadaController::class, 'delete'], $sessionPost);
         $r->post('/api/units/{id:\d+}/delete', [ArmadaController::class, 'delete'], $sessionPost);
+        $r->get('/penyewa', [RenterController::class, 'page'], $session);
+        $r->post('/api/renters/check', [RenterController::class, 'check'], $sessionPost);
+        $r->post('/api/renters', [RenterController::class, 'create'], $sessionPost);
+        $r->post('/api/renters/{id:\d+}/approve', [RenterController::class, 'approve'], $sessionPost);
+        $r->post('/api/renters/{id:\d+}/blacklist', [RenterController::class, 'blacklist'], $sessionPost);
 
         return $r;
     }

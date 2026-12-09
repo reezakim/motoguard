@@ -1,5 +1,5 @@
 # PROGRESS
-Sprint aktif: **S3** · Task berikut: **S3-03**
+Sprint aktif: **S3** · Task berikut: **S3-04**
 (Perbarui 2 baris di atas setiap selesai task. Centang task di file sprint-nya, bukan di sini.)
 
 ## Ringkasan per sprint (≤8 baris per sprint: jadi, ditunda, cara coba)

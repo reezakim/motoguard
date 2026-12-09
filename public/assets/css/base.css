@@ -138,3 +138,16 @@ a:hover { color: var(--ink-2); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 1ms !important; transition-duration: 1ms !important; }
 }
+
+/* Chip filter */
+.chips { display: flex; gap: 4px; flex-wrap: wrap; }
+.chip {
+  display: inline-flex; align-items: center; gap: 4px; text-decoration: none;
+  height: 26px; padding: 0 var(--sp-2); border: 1px solid var(--line); border-radius: 999px; background: var(--surface);
+  font: inherit; font-size: var(--fs-xs); color: var(--ink-2); cursor: pointer;
+}
+.chip b { font-family: var(--font-mono); font-weight: 600; }
+.chip[aria-pressed="true"], .chip[aria-current="page"] { background: var(--ink); border-color: var(--ink); color: var(--on-ink); }
+.chip--bad b { color: var(--st-danger); }
+.chip--bad[aria-pressed="true"] b, .chip--bad[aria-current="page"] b { color: var(--on-ink); }
+a.chip:hover { border-color: var(--line-strong); color: var(--ink); }
