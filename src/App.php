@@ -103,6 +103,7 @@ final class App
         $r->post('/logout', [AuthController::class, 'logout'], $sessionPost);
 
         $r->get('/', [PageController::class, 'home'], $session);
+        $r->get('/_ui', [PageController::class, 'ui'], $session);
         $r->get('/api/live', [ApiLiveController::class, 'live'], $session);
 
         return $r;

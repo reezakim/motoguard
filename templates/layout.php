@@ -7,6 +7,12 @@ declare(strict_types=1);
  * @var string $csrf
  */
 $bare ??= false;
+$present ??= false;
+$active ??= '';
+$styles ??= [];
+$scripts ??= [];
+$bodyClass ??= '';
+$sprite = (string) file_get_contents(dirname(__DIR__) . '/public/assets/icons/sprite.svg');
 ?>
 <!doctype html>
 <html lang="id">
@@ -15,10 +21,55 @@ $bare ??= false;
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="csrf-token" content="<?= e($csrf) ?>">
   <title><?= e($title) ?> — MotoGuard</title>
+  <link rel="preload" href="/assets/fonts/ibm-plex-sans-400.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/assets/css/tokens.css">
+  <link rel="stylesheet" href="/assets/css/fonts.css">
   <link rel="stylesheet" href="/assets/css/base.css">
+  <link rel="stylesheet" href="/assets/css/app.css">
+<?php foreach ($styles as $href) { ?>
+  <link rel="stylesheet" href="<?= e($href) ?>">
+<?php } ?>
 </head>
-<body class="<?= $bare ? 'is-bare' : '' ?>">
+<body class="<?= e(trim(($bare ? 'is-bare ' : '') . ($present ? 'is-present ' : '') . $bodyClass)) ?>">
+<div class="sprite" aria-hidden="true"><?= str_replace('<svg ', '<svg class="sprite" ', $sprite) ?></div>
+<?php if (!$bare) {
+    /** @var array<string, array{0: string, 1: string, 2: string}> $nav */
+    /** @var array{tersedia: int, disewa: int, bermasalah: int} $summary */
+    /** @var array<string, mixed> $user */
+    ?>
+<?php if (($openCritical ?? 0) > 0) { ?><div class="critical-strip" data-critical-strip></div><?php } ?>
+<a class="sr-only" href="#main">Lewati ke konten</a>
+<header class="topbar">
+  <a class="brand" href="/">MotoGuard</a>
+  <nav class="nav" aria-label="Navigasi utama">
+    <?php foreach ($nav as $key => [$href, $ico, $label]) { ?>
+      <a href="<?= e($href) ?>" title="<?= e($label) ?>"<?= $key === $active ? ' aria-current="page"' : '' ?>>
+        <?= icon($ico) ?><span class="label"><?= e($label) ?></span>
+        <?php if ($key === 'insiden' && ($openAlerts ?? 0) > 0) { ?><span class="count" data-open-alerts><?= (int) $openAlerts ?></span><?php } ?>
+      </a>
+    <?php } ?>
+  </nav>
+  <span class="topbar__spacer"></span>
+  <div class="summary" aria-label="Ringkasan armada" data-summary>
+    <span>Tersedia <b data-sum="tersedia"><?= $summary['tersedia'] ?></b></span>
+    <span>Disewa <b data-sum="disewa"><?= $summary['disewa'] ?></b></span>
+    <span class="<?= $summary['bermasalah'] > 0 ? 'is-bad' : '' ?>" data-sum-wrap="bermasalah">Bermasalah <b data-sum="bermasalah"><?= $summary['bermasalah'] ?></b></span>
+  </div>
+  <span class="clock" data-clock aria-label="Jam WIB">--:--:-- WIB</span>
+  <div class="user">
+    <span class="name"><?= e($user['name'] ?? '') ?></span>
+    <form method="post" action="/logout">
+      <input type="hidden" name="_csrf" value="<?= e($csrf) ?>">
+      <button class="btn btn--text btn--sm" type="submit" title="Keluar"><?= icon('logout') ?><span class="sr-only">Keluar</span></button>
+    </form>
+  </div>
+</header>
+<?php } ?>
 <?= $content ?>
+<div class="toasts" data-toasts role="status" aria-live="polite"></div>
+<script type="module" src="/assets/js/app.js"></script>
+<?php foreach ($scripts as $src) { ?>
+<script type="module" src="<?= e($src) ?>"></script>
+<?php } ?>
 </body>
 </html>

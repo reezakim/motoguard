@@ -1,5 +1,5 @@
 # PROGRESS
-Sprint aktif: **S2** · Task berikut: **S2-01**
+Sprint aktif: **S2** · Task berikut: **S2-03**
 (Perbarui 2 baris di atas setiap selesai task. Centang task di file sprint-nya, bukan di sini.)
 
 ## Ringkasan per sprint (≤8 baris per sprint: jadi, ditunda, cara coba)
@@ -20,3 +20,8 @@ Sprint aktif: **S2** · Task berikut: **S2-01**
 
 ## Blocker
 _tidak ada_
+
+## Keputusan otonom S2–S5 (1 baris per keputusan)
+- Ikon: sprite Tabler di-inline di layout (bukan `<use href="file.svg#">` eksternal) — stroke ikut CSS `.icon`, tanpa masalah lintas-dokumen.
+- Navigasi: label teks tampil ≥1260 px (laptop 1366 muat), di bawahnya ikon saja + `title`.
+- Pindah stack prod↔dev memakai image tag yang sama → wajib `up -d --build -V` agar vendor dev (PHPUnit dll) kembali.
