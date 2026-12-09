@@ -1,5 +1,5 @@
 # PROGRESS
-Sprint aktif: **S3** · Task berikut: **S3-07**
+Sprint aktif: **S4** · Task berikut: **S4-01**
 (Perbarui 2 baris di atas setiap selesai task. Centang task di file sprint-nya, bukan di sini.)
 
 ## Ringkasan per sprint (≤8 baris per sprint: jadi, ditunda, cara coba)
@@ -23,6 +23,12 @@ Sprint aktif: **S3** · Task berikut: **S3-07**
 - Verifikasi Playwright 1366×768: 8 marker, console bersih; gerak marker maks 1 px/frame (tanpa loncat); alert tampil 0,42 dtk setelah dibuat.
 - Coba: buka `/`, klik baris armada → peta terbang + panel detail.
 
+### S3 — Operasional sewa (selesai 2026-12-09)
+- Jadi: `/armada` CRUD + pasang perangkat; `/penyewa` daftar + verifikasi live R1–R3, loloskan cek manual (alasan wajib), blacklist; `/ketersediaan` + timeline 7 hari; `/sewa` buat/aktifkan/batal + estimasi; pengembalian (base, R4 dari alert, telat per Rp 100, risk_events R6, saran blacklist ≥ 50); `/rekap` periode + chart SVG.
+- Verifikasi nyata: sewa diaktifkan via browser → simulator menggerakkan motor ≤ 1 dtk; pengembalian TRX-0023 → selesai, unit tersedia, skor 35→45; angka rekap = query manual (test).
+- Test: 133 lulus, lint bersih, smoke hijau.
+- Catatan: poin R6 + saran blacklist sudah ada (src/Rules/RiskScore.php); S4-07 tinggal melengkapi tampilan/tes.
+
 ## Blocker
 _tidak ada_
 
@@ -32,3 +38,4 @@ _tidak ada_
 - Pindah stack prod↔dev memakai image tag yang sama → wajib `up -d --build -V` agar vendor dev (PHPUnit dll) kembali.
 - Tile CARTO kini wajib API key (tile bertanda "API KEY REQUIRED") → default OSM standar diredam CSS (grayscale); `MAP_TILE_URL` opsional untuk CARTO ber-key; CSP mengikuti host tile.
 - /api/live `alerts` = daftar alert terbuka (bukan "baru sejak since"); klien membandingkan id → alert baru muncul, yang di-ack hilang.
+- S3: R1 gagal → penyewa tidak disimpan; R3 cocok blacklist → disimpan `ditolak`; sewa aktif yang telat memblok ketersediaan sampai dikembalikan; serah terima ≤ 2 jam lebih awal gratis; denda telat dibulatkan per Rp 100 (detail di DECISIONS.md).
