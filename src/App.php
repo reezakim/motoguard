@@ -7,6 +7,7 @@ namespace MotoGuard;
 use MotoGuard\Auth\Auth;
 use MotoGuard\Controllers\ApiAlertController;
 use MotoGuard\Controllers\ApiLiveController;
+use MotoGuard\Controllers\ArmadaController;
 use MotoGuard\Controllers\AuthController;
 use MotoGuard\Controllers\HealthController;
 use MotoGuard\Controllers\IngestController;
@@ -107,6 +108,13 @@ final class App
         $r->get('/_ui', [PageController::class, 'ui'], $session);
         $r->get('/api/live', [ApiLiveController::class, 'live'], $session);
         $r->post('/api/alerts/{id:\d+}/ack', [ApiAlertController::class, 'ack'], $sessionPost);
+
+        $r->get('/armada', [ArmadaController::class, 'page'], $session);
+        $r->get('/api/units', [ArmadaController::class, 'index'], $session);
+        $r->post('/api/units', [ArmadaController::class, 'create'], $sessionPost);
+        $r->add('PUT', '/api/units/{id:\d+}', [ArmadaController::class, 'update'], $sessionPost);
+        $r->add('DELETE', '/api/units/{id:\d+}', [ArmadaController::class, 'delete'], $sessionPost);
+        $r->post('/api/units/{id:\d+}/delete', [ArmadaController::class, 'delete'], $sessionPost);
 
         return $r;
     }

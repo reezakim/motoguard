@@ -36,7 +36,12 @@ if (!function_exists('wib')) {
             ? \DateTimeImmutable::createFromInterface($t)
             : new \DateTimeImmutable($t, new \DateTimeZone('UTC'));
 
-        return $dt->setTimezone(new \DateTimeZone('Asia/Jakarta'))->format($format);
+        $out = $dt->setTimezone(new \DateTimeZone('Asia/Jakarta'))->format($format);
+
+        // Nama bulan Indonesia (format 'M').
+        return str_contains($format, 'M')
+            ? strtr($out, ['May' => 'Mei', 'Aug' => 'Agu', 'Oct' => 'Okt', 'Dec' => 'Des'])
+            : $out;
     }
 }
 
