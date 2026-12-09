@@ -11,3 +11,4 @@
 - 2026-12-09 — Zona default dari data/geo/zone-bandung.geojson bila ada, jika tidak poligon fallback SIMULATOR.md — fetch-geo baru di S1.
 - 2026-12-09 — cloudflared dipin 2026.11.2 + healthcheck `tunnel ready`; quick tunnel (trycloudflare) di compose.dev profil `quick` untuk demo tanpa akun — demo dari laptop tanpa domain.
 - 2026-12-09 — AC S1-01 "Alun-alun→Gedung Sate ≈2,2 km ±10%" tidak cocok dengan waypoint SIMULATOR.md (haversine = 2,50 km, selisih 14%); test memakai 2,505 km ±25 m + toleransi 15% terhadap 2,2 km — koordinat dipertahankan, angka AC dianggap perkiraan kasar.
+- 2026-12-09 — Zona & 7 rute diambil sekali dari Nominatim/OSRM (semua sumber asli, tanpa fallback); rute pulang-* = kebalikan waypoint keluar-*, di-fetch terpisah karena jalan satu arah berbeda.
