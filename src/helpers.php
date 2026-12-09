@@ -9,3 +9,41 @@ if (!function_exists('e')) {
         return htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5, 'UTF-8');
     }
 }
+
+if (!function_exists('icon')) {
+    /** Ikon dari sprite Tabler: <svg><use href="#i-nama">. */
+    function icon(string $name, string $class = ''): string
+    {
+        return '<svg class="icon ' . e($class) . '" aria-hidden="true"><use href="#i-' . e($name) . '"></use></svg>';
+    }
+}
+
+if (!function_exists('rupiah')) {
+    function rupiah(int|float|null $n): string
+    {
+        return 'Rp ' . number_format((float) ($n ?? 0), 0, ',', '.');
+    }
+}
+
+if (!function_exists('wib')) {
+    /** Waktu UTC (string DB / DateTime) → tampilan WIB. */
+    function wib(string|\DateTimeInterface|null $t, string $format = 'd M Y H:i'): string
+    {
+        if ($t === null || $t === '') {
+            return '—';
+        }
+        $dt = $t instanceof \DateTimeInterface
+            ? \DateTimeImmutable::createFromInterface($t)
+            : new \DateTimeImmutable($t, new \DateTimeZone('UTC'));
+
+        return $dt->setTimezone(new \DateTimeZone('Asia/Jakarta'))->format($format);
+    }
+}
+
+if (!function_exists('json_script')) {
+    /** JSON aman untuk <script type="application/json">. */
+    function json_script(mixed $data): string
+    {
+        return (string) json_encode($data, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE);
+    }
+}
