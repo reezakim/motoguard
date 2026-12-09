@@ -1,0 +1,187 @@
+<?php
+
+declare(strict_types=1);
+/**
+ * @var list<array<string, mixed>> $renters
+ * @var array<string, int> $counts
+ * @var string $filter
+ * @var string $q
+ * @var bool $isNew
+ * @var array<string, mixed>|null $detail
+ * @var list<array<string, mixed>> $history
+ * @var list<array<string, mixed>> $risk
+ */
+$verif = [
+    'lolos' => ['ok', 'Lolos'], 'perlu_cek_manual' => ['warn', 'Perlu cek manual'],
+    'ditolak' => ['danger', 'Ditolak'], 'belum' => ['off', 'Belum dicek'],
+];
+$rentalPill = ['dipesan' => 'off', 'aktif' => 'move', 'selesai' => 'ok', 'batal' => 'off'];
+$showPanel = $isNew || $detail !== null;
+$link = static fn(array $over): string => '/penyewa?' . http_build_query(array_filter($over + ['f' => $filter, 'q' => $q], static fn($v) => $v !== '' && $v !== 'semua'));
+?>
+<main class="page" id="main">
+  <div class="page-head">
+    <h1>Penyewa</h1>
+    <a class="btn btn--primary" href="/penyewa?baru=1"><?= icon('plus') ?>Daftarkan penyewa</a>
+    <p class="sub">Penyewa baru diverifikasi R1 (NIK + selfie), R2 (identitas ganda), dan R3 (blacklist) sebelum boleh menyewa.</p>
+  </div>
+  <form class="filters" method="get" action="/penyewa">
+    <nav class="chips" aria-label="Filter verifikasi">
+      <?php foreach (\MotoGuard\Controllers\RenterController::FILTERS as $k => $label) { ?>
+        <a class="chip<?= in_array($k, ['cek', 'blacklist', 'ditolak'], true) && ($counts[$k] ?? 0) > 0 ? ' chip--bad' : '' ?>" href="<?= e($link(['f' => $k])) ?>"<?= $filter === $k ? ' aria-current="page"' : '' ?>><?= e($label) ?> <b><?= (int) ($counts[$k] ?? 0) ?></b></a>
+      <?php } ?>
+    </nav>
+    <?php if ($filter !== 'semua') { ?><input type="hidden" name="f" value="<?= e($filter) ?>"><?php } ?>
+    <label class="search"><span class="sr-only">Cari penyewa</span><?= icon('search', 'icon--sm') ?>
+      <input class="input" type="search" name="q" value="<?= e($q) ?>" placeholder="Cari nama atau kode"></label>
+  </form>
+  <div class="<?= $showPanel ? 'split' : '' ?>">
+    <div class="table-wrap">
+      <?php if ($renters === []) { ?>
+        <div class="empty"><?= icon('users') ?><?= $q !== '' || $filter !== 'semua' ? 'Tidak ada penyewa yang cocok dengan filter ini.' : 'Belum ada penyewa. Daftarkan penyewa pertama.' ?></div>
+      <?php } else { ?>
+      <table class="table">
+        <thead><tr><th>Kode</th><th>Nama</th><th class="hide-split">NIK</th><th class="hide-split">No HP</th><th>Verifikasi</th><th class="r">Sewa</th><th class="r">Skor risiko</th><th></th></tr></thead>
+        <tbody>
+        <?php foreach ($renters as $r) {
+            [$pc, $pl] = $verif[$r['verification']] ?? ['off', $r['verification']]; ?>
+          <tr<?= $detail !== null && (int) $detail['id'] === (int) $r['id'] ? ' aria-current="true"' : '' ?>>
+            <td class="mono"><?= e($r['code']) ?></td>
+            <td><?= e($r['name']) ?></td>
+            <td class="mono muted hide-split"><?= e($r['nik_masked']) ?></td>
+            <td class="mono muted hide-split"><?= e($r['phone_masked']) ?></td>
+            <td>
+              <?php if ((bool) $r['blacklisted']) { ?><span class="pill pill--critical"><?= icon('ban', 'icon--sm') ?>Blacklist</span>
+              <?php } else { ?><span class="pill pill--<?= $pc ?>"><?= e($pl) ?></span><?php } ?>
+            </td>
+            <td class="r num"><?= (int) $r['rentals'] ?><?= (int) $r['active'] > 0 ? ' <small class="muted">· ' . (int) $r['active'] . ' aktif</small>' : '' ?></td>
+            <td class="r num<?= (int) $r['risk_score'] >= 50 ? ' bad' : '' ?>"><?= (int) $r['risk_score'] ?></td>
+            <td class="actions"><a class="btn btn--sm" href="<?= e($link(['id' => (int) $r['id']])) ?>">Detail</a></td>
+          </tr>
+        <?php } ?>
+        </tbody>
+      </table>
+      <?php } ?>
+    </div>
+
+    <?php if ($isNew) { ?>
+    <section class="panel">
+      <div class="panel__head"><h2>Daftarkan penyewa</h2></div>
+      <form class="panel__body form" id="renter-form" data-api="/api/renters" data-method="POST" data-redirect="/penyewa?id={id}" data-toast="Penyewa terdaftar" novalidate>
+        <p class="notice notice--danger" data-form-error hidden role="alert"></p>
+        <div class="form-grid">
+          <label class="field span-2"><span class="field__label">Nama lengkap (sesuai KTP)</span>
+            <input class="input" name="name" autocomplete="off" required autofocus>
+            <span class="field__error" data-error-for="name" hidden></span></label>
+          <label class="field span-2"><span class="field__label">NIK</span>
+            <input class="input input--mono" name="nik" inputmode="numeric" maxlength="20" autocomplete="off" placeholder="16 digit" required>
+            <span class="field__hint">Tidak disimpan utuh: hanya sidik HMAC dan versi tersamar.</span>
+            <span class="field__error" data-error-for="nik" hidden></span></label>
+          <label class="field"><span class="field__label">Tanggal lahir</span>
+            <input class="input" type="date" name="birth_date" required>
+            <span class="field__error" data-error-for="birth_date" hidden></span></label>
+          <fieldset class="field"><legend class="field__label">Jenis kelamin</legend>
+            <div class="btn-row">
+              <label class="check"><input type="radio" name="gender" value="L" required>Laki-laki</label>
+              <label class="check"><input type="radio" name="gender" value="P">Perempuan</label>
+            </div>
+            <span class="field__error" data-error-for="gender" hidden></span></fieldset>
+          <label class="field"><span class="field__label">No HP / WhatsApp</span>
+            <input class="input input--mono" name="phone" inputmode="tel" autocomplete="off" placeholder="0812…" required>
+            <span class="field__error" data-error-for="phone" hidden></span></label>
+          <label class="field"><span class="field__label">SIM C berlaku s.d.</span>
+            <input class="input" type="date" name="sim_valid_until">
+            <span class="field__error" data-error-for="sim_valid_until" hidden></span></label>
+          <div class="field span-2">
+            <label class="check"><input type="checkbox" name="selfie">Foto selfie penyewa cocok dengan foto di KTP (dicek petugas).</label>
+            <span class="field__error" data-error-for="selfie" hidden></span>
+          </div>
+        </div>
+
+        <section class="verify" aria-live="polite" data-verify>
+          <div class="verify__result"><h3>Hasil verifikasi</h3><span class="pill pill--off" data-verify-result>Belum lengkap</span></div>
+          <div data-verify-rules><p class="muted">Isi NIK, tanggal lahir, jenis kelamin, dan no HP. Cek R1–R3 berjalan otomatis.</p></div>
+        </section>
+
+        <div class="btn-row">
+          <button class="btn btn--primary" type="submit">Simpan penyewa</button>
+          <a class="btn btn--text" href="/penyewa">Batal</a>
+        </div>
+      </form>
+    </section>
+    <?php } elseif ($detail !== null) {
+        $d = $detail;
+        [$pc, $pl] = $verif[$d['verification']] ?? ['off', $d['verification']]; ?>
+    <section class="panel">
+      <div class="panel__head"><h2><?= e($d['name']) ?></h2><span class="mono muted"><?= e($d['code']) ?></span>
+        <a class="btn btn--text btn--sm push" href="<?= e($link([])) ?>" aria-label="Tutup detail"><?= icon('x', 'icon--sm') ?></a></div>
+      <div class="panel__body form">
+        <div class="btn-row">
+          <?php if ((bool) $d['blacklisted']) { ?><span class="pill pill--critical"><?= icon('ban', 'icon--sm') ?>Blacklist</span><?php } ?>
+          <span class="pill pill--<?= $pc ?>"><?= e($pl) ?></span>
+          <span class="muted">Skor risiko <b class="num<?= (int) $d['risk_score'] >= 50 ? ' bad' : '' ?>"><?= (int) $d['risk_score'] ?></b></span>
+        </div>
+        <?php if (($d['verification_note'] ?? '') !== '') { ?>
+          <p class="notice<?= (bool) $d['blacklisted'] || $d['verification'] === 'ditolak' ? ' notice--danger' : ($d['verification'] === 'perlu_cek_manual' ? ' notice--warn' : '') ?>"><?= e($d['verification_note']) ?></p>
+        <?php } ?>
+        <dl class="dl">
+          <dt>NIK</dt><dd class="mono"><?= e($d['nik_masked']) ?></dd>
+          <dt>No HP</dt><dd class="mono"><?= e($d['phone_masked']) ?></dd>
+          <dt>Lahir</dt><dd><?= e((new DateTimeImmutable($d['birth_date']))->format('d/m/Y')) ?> · <?= $d['gender'] === 'P' ? 'Perempuan' : 'Laki-laki' ?></dd>
+          <dt>SIM C</dt><dd><?= $d['sim_valid_until'] !== null ? 's.d. ' . e((new DateTimeImmutable($d['sim_valid_until']))->format('d/m/Y')) : '<span class="muted">—</span>' ?></dd>
+          <dt>Terdaftar</dt><dd><?= e(wib($d['created_at'], 'd M Y')) ?></dd>
+        </dl>
+
+        <?php if ($d['verification'] === 'lolos' && !(bool) $d['blacklisted']) { ?>
+          <a class="btn btn--primary" href="/sewa?baru=1&amp;renter=<?= (int) $d['id'] ?>"><?= icon('receipt') ?>Buat sewa</a>
+        <?php } ?>
+
+        <?php if ($d['verification'] === 'perlu_cek_manual' && !(bool) $d['blacklisted']) { ?>
+        <form class="form" data-api="/api/renters/<?= (int) $d['id'] ?>/approve" data-redirect="reload" data-toast="Penyewa diloloskan" novalidate>
+          <label class="field"><span class="field__label">Alasan meloloskan (R2)</span>
+            <input class="input" name="reason" placeholder="mis. Nomor HP milik kakaknya, sudah ditelepon.">
+            <span class="field__error" data-error-for="reason" hidden></span></label>
+          <button class="btn" type="submit"><?= icon('check') ?>Loloskan setelah cek manual</button>
+        </form>
+        <?php } ?>
+
+        <h3>Riwayat sewa</h3>
+        <?php if ($history === []) { ?><p class="muted">Belum pernah menyewa.</p><?php } else { ?>
+        <table class="table table--compact">
+          <thead><tr><th>Mulai</th><th>Unit</th><th>Status</th><th class="r">Total</th></tr></thead>
+          <tbody><?php foreach ($history as $h) { ?>
+            <tr title="<?= e($h['code']) ?>"><td class="mono muted"><?= e(wib($h['start_at'], 'd/m/y')) ?></td><td><span class="plate"><?= e($h['plate']) ?></span></td>
+              <td><span class="pill pill--<?= $rentalPill[$h['status']] ?? 'off' ?>"><?= e(ucfirst((string) $h['status'])) ?></span></td>
+              <td class="r num"><?= (int) $h['total'] > 0 ? rupiah((int) $h['total']) : '—' ?></td></tr>
+          <?php } ?></tbody>
+        </table>
+        <?php } ?>
+
+        <?php if ($risk !== []) { ?>
+        <h3>Catatan risiko</h3>
+        <ul class="checklist"><?php foreach ($risk as $ev) { ?>
+          <li><span class="num bad">+<?= (int) $ev['points'] ?></span><span><?= e(\MotoGuard\Domain\RiskLabels::label((string) $ev['kind'])) ?><?= $ev['rental_code'] !== null ? ' · <span class="mono muted">' . e($ev['rental_code']) . '</span>' : '' ?></span></li>
+        <?php } ?></ul>
+        <?php } ?>
+
+        <div class="btn-row">
+        <?php if ((bool) $d['blacklisted']) { ?>
+          <button class="btn" type="button" data-action="/api/renters/<?= (int) $d['id'] ?>/blacklist" data-body='{"on":false}' data-confirm="Cabut <?= e($d['name']) ?> dari blacklist?" data-redirect="reload" data-toast="Blacklist dicabut">Cabut blacklist</button>
+        <?php } else { ?>
+          <details class="danger-zone">
+            <summary class="btn btn--danger"><?= icon('ban') ?>Masukkan blacklist</summary>
+            <form class="form" data-api="/api/renters/<?= (int) $d['id'] ?>/blacklist" data-redirect="reload" data-toast="Penyewa masuk blacklist" novalidate>
+              <input type="hidden" name="on" value="1">
+              <label class="field"><span class="field__label">Alasan</span>
+                <input class="input" name="reason" placeholder="mis. Motor dibawa keluar kota tanpa izin.">
+                <span class="field__error" data-error-for="reason" hidden></span></label>
+              <button class="btn btn--danger" type="submit">Simpan blacklist</button>
+            </form>
+          </details>
+        <?php } ?>
+        </div>
+      </div>
+    </section>
+    <?php } ?>
+  </div>
+</main>

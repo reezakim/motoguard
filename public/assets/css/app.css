@@ -45,6 +45,12 @@
 .checklist .ok { color: var(--st-ok); }
 .checklist .bad { color: var(--st-danger); }
 .checklist .pending { color: var(--ink-3); }
+.rule { display: grid; gap: var(--sp-2); padding: var(--sp-3) 0; border-top: 1px solid var(--line); }
+.rule:first-child { border-top: 0; padding-top: 0; }
+.rule__head { display: flex; align-items: center; gap: var(--sp-2); font-weight: 600; }
+.rule__head .mono { color: var(--ink-3); font-weight: 500; }
+.verify { display: grid; gap: var(--sp-3); }
+.verify__result { display: flex; align-items: center; gap: var(--sp-2); }
 .bars { display: grid; gap: var(--sp-2); }
 .bars__row { display: grid; grid-template-columns: 160px 1fr 48px; gap: var(--sp-3); align-items: center; font-size: var(--fs-sm); }
 .bars svg { width: 100%; height: 14px; display: block; }
@@ -66,3 +72,24 @@
 
 /* Mode presentasi (?present=1) */
 .is-present { --fs-xs: 15px; --fs-sm: 16px; --fs-md: 18px; --fs-lg: 20px; --fs-xl: 24px; --fs-2xl: 32px; --row-h: 44px; }
+
+/* Halaman data */
+.search { position: relative; display: block; min-width: 240px; }
+.search .icon { position: absolute; left: 10px; top: 50%; translate: 0 -50%; color: var(--ink-3); }
+.search .input { padding-left: 32px; }
+.table tbody tr[aria-current="true"] { background: var(--surface-sunk); box-shadow: inset 3px 0 0 var(--ink); }
+.table--compact { font-size: var(--fs-sm); }
+.table--compact td { height: 32px; }
+.table--compact td, .table--compact th { padding-left: var(--sp-2); padding-right: var(--sp-2); }
+.bad { color: var(--st-danger); }
+.push { margin-left: auto; }
+.danger-zone { display: grid; gap: var(--sp-3); }
+.danger-zone > summary { list-style: none; width: max-content; }
+.danger-zone > summary::-webkit-details-marker { display: none; }
+.danger-zone[open] > summary { opacity: .6; }
+.icon.ok { color: var(--st-ok); }
+.split .hide-split { display: none; }
+.table td.mono, .table td.num, .table td.r { white-space: nowrap; }
+fieldset.field { border: 0; padding: 0; margin: 0; min-width: 0; }
+fieldset.field > legend { padding: 0; margin-bottom: var(--sp-1); }
+.form .btn { justify-self: start; }

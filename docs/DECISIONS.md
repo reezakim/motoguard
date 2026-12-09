@@ -25,3 +25,6 @@
 - 2026-12-09 — Outlier dikonfirmasi: lompatan diterima bila paket berikutnya konsisten dengan paket outlier sebelumnya (perangkat dipindah saat mati / sinyal kembali); simulator melanjutkan motor dari titik rute terdekat posisi terakhir.
 - 2026-12-09 — live_state `bergerak` juga saat diam dengan ignition=true (lampu merah); `parkir` = mesin mati.
 - 2026-12-09 — Tile default OSM standar (CARTO butuh API key sejak 2026); MAP_TILE_URL opsional.
+- 2026-12-09 — R1 gagal → penyewa tidak disimpan (422 + pesan per field); R3 cocok blacklist → tetap disimpan berstatus `ditolak` sebagai jejak; R2 → `perlu_cek_manual`, diloloskan petugas dengan alasan wajib.
+- 2026-12-09 — Duplikat R2/R3 = HMAC NIK **atau** HMAC no HP sama dengan penyewa lain; kecocokan dengan penyewa blacklist dihitung R3, bukan R2.
+- 2026-12-09 — Tes memakai APP_KEY tetap (`tests/bootstrap.php`) agar HMAC deterministik.
