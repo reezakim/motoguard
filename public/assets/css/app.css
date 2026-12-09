@@ -93,3 +93,24 @@
 fieldset.field { border: 0; padding: 0; margin: 0; min-width: 0; }
 fieldset.field > legend { padding: 0; margin-bottom: var(--sp-1); }
 .form .btn { justify-self: start; }
+
+/* Ketersediaan: timeline 7 hari (SVG, lebar via viewBox) */
+.lead { margin: 0; font-size: var(--fs-md); }
+.lead .mono { color: var(--ink-3); font-size: var(--fs-sm); margin-left: var(--sp-2); }
+.table--timeline .tl-col { width: 46%; min-width: 360px; padding-left: var(--sp-2); padding-right: var(--sp-2); }
+.days { display: grid; grid-template-columns: repeat(7, 1fr); }
+.days span { border-left: 1px solid var(--line); padding-left: 4px; }
+.tl { display: block; width: 100%; height: 20px; }
+.tl-day { stroke: var(--line); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.tl-bar { fill: var(--st-move); }
+.tl-dipesan { fill: var(--st-off); opacity: .55; }
+.tl-telat { fill: var(--st-danger); }
+.tl-range { fill: none; stroke: var(--ink); stroke-width: 1.5; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; }
+.tl-now { stroke: var(--st-danger); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.legend { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; font-size: var(--fs-sm); margin: 0; }
+.lg { display: inline-block; width: 14px; height: 10px; border-radius: 2px; margin-left: var(--sp-2); }
+.lg--aktif { background: var(--st-move); }
+.lg--dipesan { background: var(--st-off); opacity: .55; }
+.lg--telat { background: var(--st-danger); }
+.lg--range { border: 1.5px dashed var(--ink); }
+.lg--now { width: 2px; background: var(--st-danger); }
