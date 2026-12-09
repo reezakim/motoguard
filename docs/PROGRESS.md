@@ -25,3 +25,5 @@ _tidak ada_
 - Ikon: sprite Tabler di-inline di layout (bukan `<use href="file.svg#">` eksternal) — stroke ikut CSS `.icon`, tanpa masalah lintas-dokumen.
 - Navigasi: label teks tampil ≥1260 px (laptop 1366 muat), di bawahnya ikon saja + `title`.
 - Pindah stack prod↔dev memakai image tag yang sama → wajib `up -d --build -V` agar vendor dev (PHPUnit dll) kembali.
+- Tile CARTO kini wajib API key (tile bertanda "API KEY REQUIRED") → default OSM standar diredam CSS (grayscale); `MAP_TILE_URL` opsional untuk CARTO ber-key; CSP mengikuti host tile.
+- /api/live `alerts` = daftar alert terbuka (bukan "baru sejak since"); klien membandingkan id → alert baru muncul, yang di-ack hilang.

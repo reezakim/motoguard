@@ -59,9 +59,19 @@ final class Kernel
         return Response::html($html, $status);
     }
 
+    public const DEFAULT_TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+
+    /** URL tile peta (env MAP_TILE_URL, mis. CARTO dengan api_key); default OSM standar. */
+    public static function tileUrl(): string
+    {
+        return \MotoGuard\Support\Env::get('MAP_TILE_URL', self::DEFAULT_TILE_URL) ?? self::DEFAULT_TILE_URL;
+    }
+
     public static function csp(): string
     {
-        $tiles = 'https://*.basemaps.cartocdn.com https://*.tile.openstreetmap.org';
+        $host = (string) parse_url(str_replace(['{s}', '{z}', '{x}', '{y}', '{r}'], ['a', '0', '0', '0', ''], self::tileUrl()), PHP_URL_HOST);
+        $tiles = 'https://*.basemaps.cartocdn.com https://tile.openstreetmap.org'
+            . ($host !== '' ? ' https://' . preg_replace('/^[a-z]\./', '*.', $host) . ' https://' . $host : '');
 
         return implode('; ', [
             "default-src 'self'",
