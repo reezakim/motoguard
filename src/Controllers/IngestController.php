@@ -12,6 +12,8 @@ use MotoGuard\Http\Request;
 use MotoGuard\Http\Response;
 use MotoGuard\Ingest\Ingestor;
 use MotoGuard\Ingest\UnknownDevice;
+use MotoGuard\Repo\CommandRepo;
+use MotoGuard\Repo\DeviceRepo;
 use MotoGuard\Support\Log;
 
 /** /ingest/* — tanpa sesi & CSRF; identitas = device id terdaftar. */
@@ -36,14 +38,34 @@ final class IngestController
             throw HttpException::notFound('Perangkat tidak terdaftar');
         }
 
-        return $this->reply($req, ['ok' => true, 'status' => $result->status, 'commands' => []]);
+        if (!$this->wantsJson($req)) {
+            return Response::text('OK'); // klien teks (OsmAnd/Traccar lama) tidak bisa menerima perintah
+        }
+        $commands = (new CommandRepo($this->app->db()))->takeForDevice($packet->deviceId, $this->app->clock()->now());
+
+        return Response::json(['ok' => true, 'status' => $result->status, 'commands' => $commands]);
     }
 
-    /** @param array<string, mixed> $data */
-    private function reply(Request $req, array $data): Response
+    /** POST /ingest/commands/{id}/ack — body/query: device (wajib, pemilik perintah), ok (default true). */
+    public function ack(Request $req): Response
     {
-        return str_contains($req->header('accept') ?? '', 'application/json')
-            ? Response::json($data)
-            : Response::text('OK');
+        $device = $req->str('device', $req->str('id'));
+        $devices = new DeviceRepo($this->app->db());
+        if ($device === '' || $devices->find($device) === null) {
+            throw HttpException::notFound('Perangkat tidak terdaftar');
+        }
+        $ok = !in_array(strtolower($req->str('ok', 'true')), ['0', 'false', 'no'], true);
+        $cmd = (new CommandRepo($this->app->db()))->ack((int) $req->param('id'), $device, $ok, $this->app->clock()->now());
+        if ($cmd === null) {
+            throw HttpException::notFound('Perintah tidak ditemukan untuk perangkat ini');
+        }
+        Log::info('command_ack', ['command' => $cmd['id'], 'device' => $device, 'status' => $cmd['status']]);
+
+        return Response::json(['ok' => true, 'command' => $cmd]);
+    }
+
+    private function wantsJson(Request $req): bool
+    {
+        return str_contains($req->header('accept') ?? '', 'application/json');
     }
 }

@@ -97,6 +97,7 @@ final class App
 
         $r->get('/healthz', [HealthController::class, 'healthz']);
         $r->add('GET|POST', '/ingest/osmand', [IngestController::class, 'osmand']);
+        $r->post('/ingest/commands/{id:\d+}/ack', [IngestController::class, 'ack']);
         $r->get('/login', [AuthController::class, 'form']);
         $r->post('/login', [AuthController::class, 'login'], [$lazy($csrf)]);
         $r->post('/logout', [AuthController::class, 'logout'], $sessionPost);
