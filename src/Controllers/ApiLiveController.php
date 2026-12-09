@@ -8,44 +8,59 @@ use MotoGuard\App;
 use MotoGuard\Http\Request;
 use MotoGuard\Http\Response;
 
-/** GET /api/live?since=<ms>. Versi dasar S0: semua unit + alert baru; filter "hanya yang berubah" di S1-06. */
+/**
+ * GET /api/live?since=<ms> — sumber peta live.
+ * since=0/kosong → semua unit (`full: true`). since>0 → hanya unit yang unit_live-nya berubah + alert baru.
+ * Jendela tumpang 2 dtk agar update yang commit terlambat tidak terlewat; klien mengganti per id.
+ */
 final class ApiLiveController
 {
+    public const OVERLAP_MS = 2000;
+
     public function __construct(private App $app) {}
 
     public function live(Request $req): Response
     {
         $now = $this->app->clock()->now();
         $sinceMs = max(0, (int) $req->str('since', '0'));
-        $since = (new \DateTimeImmutable('@' . intdiv($sinceMs, 1000)))
-            ->modify('+' . ($sinceMs % 1000) . ' milliseconds');
+        $full = $sinceMs === 0;
+        $since = self::fromMs(max(0, $sinceMs - self::OVERLAP_MS));
 
-        $units = $this->app->db()->query(
-            "SELECT u.id, u.code, u.plate, u.model, u.status,
+        $sql = "SELECT u.id, u.code, u.plate, u.model, u.status,
                     l.lat, l.lng, l.speed_kmh, l.heading, l.battery, l.ignition, l.recorded_at,
-                    l.in_zone, l.out_since, l.live_state, l.engine_cut,
+                    l.in_zone, l.out_since, l.live_state, l.engine_cut, l.updated_at,
                     r.id AS rental_id, r.code AS rental_code, r.end_at AS rental_end_at,
                     p.id AS renter_id, p.name AS renter_name
              FROM units u
              LEFT JOIN unit_live l ON l.unit_id = u.id
              LEFT JOIN rentals r ON r.unit_id = u.id AND r.status = 'aktif'
              LEFT JOIN renters p ON p.id = r.renter_id
-             WHERE u.status <> 'nonaktif'
-             ORDER BY u.code",
-        )->fetchAll();
+             WHERE u.status <> 'nonaktif'" . ($full ? '' : ' AND l.updated_at > :since') . '
+             ORDER BY u.code';
+        $st = $this->app->db()->prepare($sql);
+        $st->execute($full ? [] : ['since' => $since]);
+        $units = $st->fetchAll();
 
-        $st = $this->app->db()->prepare(
+        $al = $this->app->db()->prepare(
             'SELECT a.id, a.unit_id, a.rental_id, a.type, a.severity, a.message, a.created_at, a.ack_at, u.plate
              FROM alerts a JOIN units u ON u.id = a.unit_id
              WHERE a.created_at > ? ORDER BY a.created_at DESC LIMIT 50',
         );
-        $st->execute([$since->format('Y-m-d H:i:s.v')]);
+        $al->execute([$full ? self::fromMs(0) : $since]);
 
         return Response::json([
             'now' => (int) $now->format('Uv'),
+            'full' => $full,
             'units' => array_map(self::castUnit(...), $units),
-            'alerts' => $st->fetchAll(),
-        ]);
+            'alerts' => $al->fetchAll(),
+        ])->withHeader('Cache-Control', 'no-store');
+    }
+
+    private static function fromMs(int $ms): string
+    {
+        return (new \DateTimeImmutable('@' . intdiv($ms, 1000)))
+            ->modify('+' . ($ms % 1000) . ' milliseconds')
+            ->format('Y-m-d H:i:s.v');
     }
 
     /**

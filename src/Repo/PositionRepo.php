@@ -19,6 +19,27 @@ final class PositionRepo
         return (int) $st->fetchColumn();
     }
 
+    /** @return array{lat: float, lng: float, recorded_at: \DateTimeImmutable, outlier: bool}|null */
+    public function last(string $deviceId): ?array
+    {
+        $st = $this->db->prepare(
+            "SELECT lat, lng, recorded_at, JSON_EXTRACT(attrs, '$.outlier') AS outlier
+             FROM positions WHERE device_id = ? ORDER BY id DESC LIMIT 1",
+        );
+        $st->execute([$deviceId]);
+        $r = $st->fetch();
+        if (!is_array($r)) {
+            return null;
+        }
+
+        return [
+            'lat' => (float) $r['lat'],
+            'lng' => (float) $r['lng'],
+            'recorded_at' => new \DateTimeImmutable((string) $r['recorded_at'], new \DateTimeZone('UTC')),
+            'outlier' => $r['outlier'] === 'true',
+        ];
+    }
+
     public function insert(Packet $p, ?int $unitId, \DateTimeImmutable $receivedAt): int
     {
         $this->db->prepare(

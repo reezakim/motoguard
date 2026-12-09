@@ -114,6 +114,14 @@ final class BikeTest extends TestCase
         self::assertGreaterThan(0.0, $b->speed + Geo::haversine($lat, $lng, $b->lat, $b->lng));
     }
 
+    public function testNearestDistanceOnRoute(): void
+    {
+        $r = self::lShape();
+        $p = $r->at(1500);
+        [$lat, $lng] = Geo::offset($p['lat'], $p['lng'], 20, 90); // 20 m di samping rute
+        self::assertEqualsWithDelta(1500, $r->nearestDistance($lat, $lng), 2);
+    }
+
     public function testParkedBikeIsStillAndIgnitionOff(): void
     {
         $b = new Bike(2, 'sim-02', self::straight(), new Randomizer(new Mt19937(1)));
