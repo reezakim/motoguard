@@ -60,6 +60,7 @@ final class IngestController
         if ($cmd === null) {
             throw HttpException::notFound('Perintah tidak ditemukan untuk perangkat ini');
         }
+        \MotoGuard\Rules\Engine::applyAck($this->app->db(), $cmd, $this->app->clock()->now());
         Log::info('command_ack', ['command' => $cmd['id'], 'device' => $device, 'status' => $cmd['status']]);
 
         return Response::json(['ok' => true, 'command' => $cmd]);

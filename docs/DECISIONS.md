@@ -46,3 +46,4 @@
 - 2026-12-09 — Tabel `alert_actions` (migrasi 005) dibuat di S4-03 karena eskalasi otomatis dicatat; S4-04 memakainya untuk log tindakan petugas.
 - 2026-12-09 — Alert `info` (kembali ke zona, sinyal kembali) langsung tercatat ditangani sistem saat dibuat: tampil di riwayat Insiden, tidak di daftar terbuka/ticker.
 - 2026-12-09 — Tombol WA memakai nomor demo fiktif (`WA_DEMO_NUMBER`, default 6281200000000) karena no HP penyewa hanya disimpan tersamar; klik dicatat di log tindakan.
+- 2026-12-09 — Matikan mesin wajib ketik plat (spasi/huruf besar diabaikan); hidupkan cukup konfirmasi. Tekan dua kali → perintah yang sama. Efek ke unit_live hanya saat ack `ok` pertama (idempoten). Panel unit mempertahankan slot tindakan saat data live masuk.

@@ -14,8 +14,14 @@ export function createDetail(root, { config, onClose, actions = [] }) {
   });
   root.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') onClose(); });
 
+  let slotUnit = null;
+
   function render() {
-    if (!unit) { root.hidden = true; root.innerHTML = ''; return; }
+    if (!unit) { root.hidden = true; root.innerHTML = ''; slotUnit = null; return; }
+    // Slot tindakan (konfirmasi matikan mesin, status perintah) bertahan saat data live masuk.
+    const prevSlot = slotUnit === unit.id ? root.querySelector('[data-action-slot]') : null;
+    const focused = prevSlot?.contains(document.activeElement) ? document.activeElement : null;
+    const caret = focused && 'selectionStart' in focused ? [focused.selectionStart, focused.selectionEnd] : null;
     const u = unit;
     const state = u.status === 'perawatan' || u.status === 'nonaktif' ? u.status : (u.live_state ?? 'parkir');
     const outSince = parseUtc(u.out_since);
@@ -56,6 +62,10 @@ export function createDetail(root, { config, onClose, actions = [] }) {
       </section>
       ${acts.length ? `<section class="detail__sec"><h3>Tindakan</h3><div class="btn-row">${acts.map((a) => a.button(u)).join('')}</div><div data-action-slot></div></section>` : ''}`;
     root.hidden = false;
+    const slot = root.querySelector('[data-action-slot]');
+    if (prevSlot && slot && prevSlot.childElementCount) slot.replaceWith(prevSlot);
+    if (focused) { focused.focus({ preventScroll: true }); if (caret) try { focused.setSelectionRange(...caret); } catch { /* */ } }
+    slotUnit = unit.id;
     tick();
   }
 
