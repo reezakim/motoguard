@@ -9,3 +9,4 @@
 - 2026-12-09 — Seed: 5 sewa aktif dengan 4 penyewa layak (PNY-001 sewa 2 unit) — 1 blacklist + 1 perlu_cek_manual tidak boleh menyewa (R2/R3).
 - 2026-12-09 — Seed dijalankan entrypoint app bila DEMO_MODE=true (idempoten); admin = admin@motoguard.test / DEMO_PASSWORD — supaya `compose up` langsung bisa login.
 - 2026-12-09 — Zona default dari data/geo/zone-bandung.geojson bila ada, jika tidak poligon fallback SIMULATOR.md — fetch-geo baru di S1.
+- 2026-12-09 — cloudflared dipin 2026.11.2 + healthcheck `tunnel ready`; quick tunnel (trycloudflare) di compose.dev profil `quick` untuk demo tanpa akun — demo dari laptop tanpa domain.

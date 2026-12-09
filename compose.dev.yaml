@@ -1,6 +1,9 @@
 # Dev lokal: docker compose -f compose.yaml -f compose.dev.yaml up -d --build
 # Setelah composer.json berubah: tambah --renew-anon-volumes (-V) agar vendor ikut baru
 # App: http://localhost:8080 · MySQL: 127.0.0.1:3306 · tanpa cloudflared
+# Tunnel bernama (pakai TUNNEL_TOKEN):  ... --profile tunnel up -d
+# Quick tunnel tanpa akun (URL acak *.trycloudflare.com, untuk demo sementara):
+#   ... --profile quick up -d tunnel-quick && scripts/tunnel-url.sh
 services:
   db:
     ports: ["127.0.0.1:3306:3306"]
@@ -26,3 +29,19 @@ services:
     volumes: ["./:/var/www/app", "/var/www/app/vendor"]
   cloudflared:
     profiles: ["tunnel"]
+  tunnel-quick:
+    image: cloudflare/cloudflared:2026.11.2
+    profiles: ["quick"]
+    command: ["tunnel", "--no-autoupdate", "--url", "http://app:80"]
+    environment:
+      TUNNEL_METRICS: 127.0.0.1:20241
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD", "cloudflared", "tunnel", "ready"]
+      interval: 15s
+      timeout: 5s
+      start_period: 15s
+    depends_on:
+      app: { condition: service_healthy }
+    networks: [edge]
