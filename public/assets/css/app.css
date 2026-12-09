@@ -139,3 +139,13 @@ fieldset.field > legend { padding: 0; margin-bottom: var(--sp-1); }
 .tableview { margin-top: var(--sp-3); font-size: var(--fs-sm); }
 .tableview summary { cursor: pointer; color: var(--ink-2); }
 .bars__row .r { text-align: right; }
+
+/* Insiden */
+.incident { display: flex; gap: var(--sp-2); align-items: flex-start; }
+.incident .icon { margin-top: 3px; flex: none; color: var(--ink-2); }
+.clamp { display: -webkit-box; -webkit-line-clamp: 1; line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; font-size: var(--fs-sm); }
+.sev-row--kritis td:first-child { box-shadow: inset 3px 0 0 var(--st-critical); }
+.sev-row--bahaya td:first-child { box-shadow: inset 3px 0 0 var(--st-danger); }
+.sev-row--peringatan td:first-child { box-shadow: inset 3px 0 0 var(--st-warn); }
+.mini-map { height: 220px; border: 1px solid var(--line); border-radius: var(--r-panel); }
+.timeline { list-style: none; margin: 0; padding: 0 0 0 var(--sp-3); border-left: 2px solid var(--line); display: grid; gap: var(--sp-2); font-size: var(--fs-sm); }

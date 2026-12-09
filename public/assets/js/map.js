@@ -19,11 +19,11 @@ export function stateColorClass(u) {
   return (STATE[st] ?? ['off'])[0];
 }
 
-export function createMap(el, boot) {
+export function createMap(el, boot, opts = {}) {
   const L = window.L;
   const night = document.documentElement.dataset.theme === 'night';
   const map = L.map(el, { zoomControl: true, attributionControl: true, preferCanvas: false })
-    .setView(boot.config.garage, 13);
+    .setView(opts.center ?? boot.config.garage, opts.zoom ?? 13);
   map.attributionControl.setPrefix('<a href="https://leafletjs.com">Leaflet</a>');
   const carto = boot.config.tileUrl.includes('cartocdn');
   el.classList.toggle('is-osm', !carto);
@@ -39,7 +39,7 @@ export function createMap(el, boot) {
       weight: 1.5, dashArray: '6 5', fillColor: css('--ink'), fillOpacity: 0.03, interactive: false,
     }),
   }).addTo(map);
-  if (zoneLayer.getBounds().isValid()) map.fitBounds(zoneLayer.getBounds(), { padding: [20, 20] });
+  if (!opts.center && zoneLayer.getBounds().isValid()) map.fitBounds(zoneLayer.getBounds(), { padding: [20, 20] });
 
   const markers = new Map();
   const trails = new Map();
