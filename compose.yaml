@@ -1,0 +1,82 @@
+# Produksi / demo di VPS: docker compose up -d --build
+name: motoguard
+
+x-app: &app
+  build: .
+  image: motoguard-app:latest
+  restart: unless-stopped
+  env_file: .env
+  environment:
+    DB_HOST: db
+  depends_on:
+    db:
+      condition: service_healthy
+
+services:
+  db:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ${DB_NAME}
+      MYSQL_USER: ${DB_USER}
+      MYSQL_PASSWORD: ${DB_PASS}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      TZ: UTC
+    command: ["--default-time-zone=+00:00", "--character-set-server=utf8mb4"]
+    volumes:
+      - db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u$$MYSQL_USER -p$$MYSQL_PASSWORD --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks: [internal]
+
+  app:
+    <<: *app
+    environment:
+      DB_HOST: db
+      RUN_MIGRATIONS: "true"
+    security_opt: ["no-new-privileges:true"]
+    networks: [internal, edge]
+
+  worker:
+    <<: *app
+    command: ["php", "bin/worker.php"]
+    healthcheck: { disable: true }
+    read_only: true
+    tmpfs: [/tmp]
+    depends_on:
+      app: { condition: service_healthy }
+    networks: [internal]
+
+  simulator:
+    <<: *app
+    command: ["php", "bin/simulator.php"]
+    environment:
+      DB_HOST: db
+      INGEST_URL: http://app/ingest/osmand
+    healthcheck: { disable: true }
+    read_only: true
+    tmpfs: [/tmp]
+    depends_on:
+      app: { condition: service_healthy }
+    networks: [internal]
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest   # pin versi setelah deploy pertama
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN}
+    depends_on:
+      app: { condition: service_healthy }
+    networks: [edge]
+
+volumes:
+  db_data:
+
+networks:
+  internal:
+    internal: true   # db, worker, simulator tanpa internet
+  edge: {}

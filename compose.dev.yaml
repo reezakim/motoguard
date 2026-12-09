@@ -1,0 +1,28 @@
+# Dev lokal: docker compose -f compose.yaml -f compose.dev.yaml up -d --build
+# Setelah composer.json berubah: tambah --renew-anon-volumes (-V) agar vendor ikut baru
+# App: http://localhost:8080 · MySQL: 127.0.0.1:3306 · tanpa cloudflared
+services:
+  db:
+    ports: ["127.0.0.1:3306:3306"]
+    volumes:
+      - ./scripts/init-test-db.sql:/docker-entrypoint-initdb.d/10-test-db.sql:ro
+    networks: [internal, edge]
+  app:
+    build:
+      args: { COMPOSER_NO_DEV: "0" }
+    environment:
+      APP_ENV: dev
+      APP_URL: http://localhost:8080
+      DEMO_MODE: "true"
+    ports: ["127.0.0.1:8080:80"]
+    volumes:
+      - ./:/var/www/app          # live edit tanpa rebuild
+      - /var/www/app/vendor      # pertahankan vendor dari image
+  worker:
+    build: { args: { COMPOSER_NO_DEV: "0" } }
+    volumes: ["./:/var/www/app", "/var/www/app/vendor"]
+  simulator:
+    build: { args: { COMPOSER_NO_DEV: "0" } }
+    volumes: ["./:/var/www/app", "/var/www/app/vendor"]
+  cloudflared:
+    profiles: ["tunnel"]

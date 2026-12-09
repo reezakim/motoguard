@@ -1,0 +1,64 @@
+/* MotoGuard design tokens — satu-satunya tempat nilai warna/ukuran mentah. */
+:root {
+  /* Netral hangat */
+  --paper: #F3F0E8;
+  --surface: #FBFAF6;
+  --surface-sunk: #ECE8DE;
+  --line: #DCD6C8;
+  --line-strong: #BDB6A4;
+  --ink: #17150F;
+  --ink-2: #4A463C;
+  --ink-3: #6F6A5D;
+  --on-ink: #FBFAF6;
+
+  /* Status (hanya untuk makna) */
+  --st-ok: #2A7147;        /* tersedia, sinyal normal */
+  --st-move: #1F4FD1;      /* disewa / bergerak */
+  --st-warn: #8F5D0E;      /* telat, ngebut, baterai rendah */
+  --st-danger: #C8322B;    /* luar zona, sinyal hilang */
+  --st-critical: #8E1B16;  /* curiga dicuri, mesin dimatikan */
+  --st-off: #6F6A5D;       /* perawatan, nonaktif, parkir lama */
+  --tint: 10%;             /* color-mix(in srgb, var(--st-x) var(--tint), transparent) */
+
+  /* Tipografi */
+  --font-sans: "IBM Plex Sans", system-ui, sans-serif;
+  --font-cond: "IBM Plex Sans Condensed", "IBM Plex Sans", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+  --fs-xs: 12px; --fs-sm: 13px; --fs-md: 14px; --fs-lg: 16px;
+  --fs-xl: 20px; --fs-2xl: 28px; --fs-3xl: 40px;
+  --lh: 1.45;
+
+  /* Ruang & bentuk */
+  --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 24px; --sp-6: 32px; --sp-7: 48px;
+  --r-ctl: 4px; --r-panel: 6px; --r-plate: 3px;
+  --row-h: 36px; --topbar-h: 48px; --rail-w: 340px; --drawer-w: 420px;
+  --shadow-float: 0 1px 0 var(--line), 0 8px 24px rgb(23 21 15 / .08);
+  --focus: 0 0 0 2px var(--surface), 0 0 0 4px var(--ink);
+
+  /* Gerak */
+  --ease: cubic-bezier(.2, .7, .2, 1);
+  --dur-1: 120ms; --dur-2: 160ms; --dur-3: 180ms;
+}
+
+[data-theme="night"] {
+  --paper: #121110;
+  --surface: #1A1917;
+  --surface-sunk: #0D0C0B;
+  --line: #2C2A26;
+  --line-strong: #3E3B35;
+  --ink: #EDE9DF;
+  --ink-2: #C3BDAF;
+  --ink-3: #9A9486;
+  --on-ink: #121110;
+  --st-ok: #4FA673;
+  --st-move: #6E8FF0;
+  --st-warn: #D9A441;
+  --st-danger: #E5584F;
+  --st-critical: #FF7A6E;
+  --st-off: #9A9486;
+  --shadow-float: 0 1px 0 var(--line), 0 8px 24px rgb(0 0 0 / .4);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --dur-1: 0ms; --dur-2: 0ms; --dur-3: 0ms; }
+}
