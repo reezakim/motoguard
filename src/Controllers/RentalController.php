@@ -273,7 +273,8 @@ final class RentalController
         }
         $base = (int) $r['base_fee'];
         $late = $r['status'] === 'aktif' ? Fees::late(self::utc($r['end_at']), $now, (int) $r['daily_rate']) : 0;
-        $zone = (int) $r['zone_fee'];
+        $zone = Fees::zone((float) ($r['zone_minutes'] ?? 0) + (isset($r['out_since'])
+            ? max(0, $now->getTimestamp() - self::utc((string) $r['out_since'])->getTimestamp()) / 60 : 0));
 
         return ['base' => $base, 'zone' => $zone, 'late' => $late,
             'late_hours' => $r['status'] === 'aktif' ? Fees::lateHours(self::utc($r['end_at']), $now) : 0,

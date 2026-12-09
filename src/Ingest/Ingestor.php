@@ -9,10 +9,11 @@ use MotoGuard\Domain\Ingest\Packet;
 use MotoGuard\Repo\DeviceRepo;
 use MotoGuard\Repo\PositionRepo;
 use MotoGuard\Repo\UnitLiveRepo;
+use MotoGuard\Rules\PacketRules;
 use MotoGuard\Support\Clock;
 use PDO;
 
-/** Simpan paket posisi: device terdaftar → rate limit → outlier/basi → positions + unit_live + last_seen. */
+/** Simpan paket posisi: device terdaftar → rate limit → outlier/basi → positions + aturan sinkron (alerts) + unit_live + last_seen. */
 final class Ingestor
 {
     public const MAX_PER_SEC = 2;
@@ -20,9 +21,11 @@ final class Ingestor
     private DeviceRepo $devices;
     private PositionRepo $positions;
     private UnitLiveRepo $live;
+    private PacketRules $rules;
 
-    public function __construct(private PDO $db, private Clock $clock)
+    public function __construct(private PDO $db, private Clock $clock, int $overspeedKmh = 70)
     {
+        $this->rules = new PacketRules($db, $overspeedKmh);
         $this->devices = new DeviceRepo($db);
         $this->positions = new PositionRepo($db);
         $this->live = new UnitLiveRepo($db);
@@ -56,7 +59,7 @@ final class Ingestor
             $id = $this->positions->insert($p, $unitId, $now);
             $this->devices->touch($p->deviceId, $now);
             if ($unitId !== null && $status === IngestResult::STORED) {
-                $this->live->applyPacket($unitId, $p, $current === null ? null : (string) $current['live_state'], $now);
+                $this->live->applyPacket($unitId, $p, $this->rules->onPacket($unitId, $p, $current, $now), $now);
             }
             $this->db->commit();
         } catch (\Throwable $e) {

@@ -14,6 +14,7 @@ use MotoGuard\Ingest\Ingestor;
 use MotoGuard\Ingest\UnknownDevice;
 use MotoGuard\Repo\CommandRepo;
 use MotoGuard\Repo\DeviceRepo;
+use MotoGuard\Support\Env;
 use MotoGuard\Support\Log;
 
 /** /ingest/* — tanpa sesi & CSRF; identitas = device id terdaftar. */
@@ -30,7 +31,7 @@ final class IngestController
         }
         try {
             $packet = OsmandParser::parse($params, $this->app->clock()->now());
-            $result = (new Ingestor($this->app->db(), $this->app->clock()))->ingest($packet);
+            $result = (new Ingestor($this->app->db(), $this->app->clock(), Env::int('OVERSPEED_KMH', 70)))->ingest($packet);
         } catch (InvalidPacket $e) {
             throw new HttpException(400, 'VALIDATION', 'Paket posisi tidak valid', $e->fields);
         } catch (UnknownDevice $e) {

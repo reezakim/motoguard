@@ -38,9 +38,12 @@ export function createDetail(root, { config, onClose, actions = [] }) {
       <section class="detail__sec">
         <h3>Zona</h3>
         ${u.in_zone === false && outSince
-          ? `<p>${pill('luar_zona')} sejak <span class="mono">${fmt.time(outSince)}</span> WIB · <span data-out-dur></span></p>
-             <div><div class="fee-live" data-fee>${fmt.rp(0)}</div><div class="muted">Biaya luar zona berjalan (R4: ${fmt.rp(config.feePerHour)}/jam, per 15 mnt)</div></div>`
+          ? `<p>${pill('luar_zona')} sejak <span class="mono">${fmt.time(outSince)}</span> WIB · <span data-out-dur></span></p>`
           : `<p>${icon('shield-check')} Di dalam zona kesepakatan</p>`}
+        ${u.rental_code && ((u.in_zone === false && outSince) || u.rental_zone_minutes > 0)
+          ? `<div><div class="fee-live" data-fee>${fmt.rp(zoneFee(u.rental_zone_minutes ?? 0, config.feePerHour))}</div>
+             <div class="muted">Biaya luar zona transaksi ini · <span data-zone-min></span> (R4: ${fmt.rp(config.feePerHour)}/jam, per 15 mnt)</div></div>`
+          : ''}
       </section>
       <section class="detail__sec">
         <h3>Sewa</h3>
@@ -63,13 +66,15 @@ export function createDetail(root, { config, onClose, actions = [] }) {
     const rec = parseUtc(unit.recorded_at);
     if (ago) ago.textContent = rec ? fmt.ago(now - rec.getTime()) : 'belum ada';
     const out = parseUtc(unit.out_since);
-    if (out && unit.in_zone === false) {
-      const min = (now - out.getTime()) / 60000;
-      const dur = root.querySelector('[data-out-dur]');
-      if (dur) dur.textContent = fmt.duration(now - out.getTime());
-      const fee = root.querySelector('[data-fee]');
-      if (fee) fee.textContent = fmt.rp(zoneFee(min, config.feePerHour));
-    }
+    const current = out && unit.in_zone === false ? (now - out.getTime()) / 60000 : 0;
+    const dur = root.querySelector('[data-out-dur]');
+    if (dur && out) dur.textContent = fmt.duration(now - out.getTime());
+    // R4 berjalan = episode selesai + episode sekarang, dibulatkan per 15 mnt atas total.
+    const total = (unit.rental_zone_minutes ?? 0) + current;
+    const fee = root.querySelector('[data-fee]');
+    if (fee) fee.textContent = fmt.rp(zoneFee(total, config.feePerHour));
+    const zm = root.querySelector('[data-zone-min]');
+    if (zm) zm.textContent = `${Math.ceil(total)} mnt`;
     const rem = root.querySelector('[data-remaining]');
     const end = parseUtc(unit.rental_end_at);
     if (rem && end) {
