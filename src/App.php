@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MotoGuard;
 
 use MotoGuard\Auth\Auth;
+use MotoGuard\Controllers\ApiAlertController;
 use MotoGuard\Controllers\ApiLiveController;
 use MotoGuard\Controllers\AuthController;
 use MotoGuard\Controllers\HealthController;
@@ -105,6 +106,7 @@ final class App
         $r->get('/', [PageController::class, 'home'], $session);
         $r->get('/_ui', [PageController::class, 'ui'], $session);
         $r->get('/api/live', [ApiLiveController::class, 'live'], $session);
+        $r->post('/api/alerts/{id:\d+}/ack', [ApiAlertController::class, 'ack'], $sessionPost);
 
         return $r;
     }

@@ -15,6 +15,7 @@
 .nav a[aria-current="page"] { background: var(--ink); color: var(--on-ink); }
 .nav .count { font-family: var(--font-mono); font-size: var(--fs-xs); color: var(--st-danger); font-weight: 600; }
 .nav a[aria-current="page"] .count { color: var(--on-ink); }
+.nav .count:empty { display: none; }
 .topbar__spacer { flex: 1; }
 .summary { display: flex; gap: var(--sp-3); white-space: nowrap; font-size: var(--fs-sm); color: var(--ink-3); }
 .summary b { font-family: var(--font-mono); font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }

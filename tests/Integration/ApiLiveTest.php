@@ -43,6 +43,8 @@ final class ApiLiveTest extends DbTestCase
         self::assertCount(8, $first['units']);
         self::assertSame('D 4521 ABC', $first['units'][0]['plate']);
         self::assertSame('Dadang Suherman', $first['units'][0]['renter_name']);
+        self::assertSame('0812****0001', $first['units'][0]['renter_phone']);
+        self::assertSame('sim-01', $first['units'][0]['device_id']);
         self::assertSame((int) $this->clock->now()->format('Uv'), $first['now']);
 
         $this->clock->advance('+5 seconds');
@@ -61,15 +63,18 @@ final class ApiLiveTest extends DbTestCase
         self::assertSame([], $this->live((int) $this->clock->now()->format('Uv') - 1000)['units']);
     }
 
-    public function testNewAlertsSinceIncluded(): void
+    public function testOpenAlertsListedUntilAcked(): void
     {
         (new Seeder(self::pdo(), str_repeat('ab', 32), $this->clock))->run('sandi-demo-uji');
         $t0 = (int) $this->clock->now()->format('Uv');
-        self::pdo()->prepare("INSERT INTO alerts (unit_id, type, severity, message, created_at) VALUES (1, 'overspeed', 'peringatan', 'uji', ?)")
-            ->execute([$this->clock->now()->modify('+3 seconds')->format('Y-m-d H:i:s.v')]);
+        $ins = self::pdo()->prepare("INSERT INTO alerts (unit_id, type, severity, message, created_at, ack_at) VALUES (1, 'overspeed', 'peringatan', ?, ?, ?)");
+        $at = $this->clock->now()->modify('+3 seconds')->format('Y-m-d H:i:s.v');
+        $ins->execute(['terbuka', $at, null]);
+        $ins->execute(['sudah di-ack', $at, $at]);
+        $ins->execute(['kemarin', $this->clock->now()->modify('-2 days')->format('Y-m-d H:i:s.v'), null]);
         $this->clock->advance('+4 seconds');
         $alerts = $this->live($t0)['alerts'];
-        self::assertCount(1, $alerts);
+        self::assertSame(['terbuka'], array_column($alerts, 'message'));
         self::assertSame('D 4521 ABC', $alerts[0]['plate']);
     }
 }
