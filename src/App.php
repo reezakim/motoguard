@@ -118,6 +118,10 @@ final class App
         $r->get('/_ui', [PageController::class, 'ui'], $session);
         $r->get('/api/live', [ApiLiveController::class, 'live'], $session);
         $r->post('/api/alerts/{id:\d+}/ack', [ApiAlertController::class, 'ack'], $sessionPost);
+        $r->post('/api/alerts/{id:\d+}/escalate', [ApiAlertController::class, 'escalate'], $sessionPost);
+        $r->post('/api/alerts/{id:\d+}/log', [ApiAlertController::class, 'note'], $sessionPost);
+        $r->get('/api/alerts', [ApiAlertController::class, 'index'], $session);
+        $r->get('/insiden', [ApiAlertController::class, 'page'], $session);
 
         $r->get('/armada', [ArmadaController::class, 'page'], $session);
         $r->get('/api/units', [ArmadaController::class, 'index'], $session);

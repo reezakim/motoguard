@@ -10,11 +10,16 @@ final class AlertRepo
 {
     public function __construct(private PDO $db) {}
 
-    /** @param array<string, mixed> $data */
+    /**
+     * Alert `info` (kembali ke zona, sinyal kembali) langsung tercatat ditangani sistem: muncul di riwayat, bukan daftar terbuka.
+     *
+     * @param array<string, mixed> $data
+     */
     public function create(int $unitId, ?int $rentalId, string $type, string $severity, string $message, array $data, \DateTimeImmutable $at): int
     {
-        $this->db->prepare('INSERT INTO alerts (unit_id, rental_id, type, severity, message, data, created_at, escalation_level) VALUES (?, ?, ?, ?, ?, ?, ?, 1)')
-            ->execute([$unitId, $rentalId, $type, $severity, mb_substr($message, 0, 500), json_encode($data, JSON_THROW_ON_ERROR), $at->format('Y-m-d H:i:s.v')]);
+        $ts = $at->format('Y-m-d H:i:s.v');
+        $this->db->prepare('INSERT INTO alerts (unit_id, rental_id, type, severity, message, data, created_at, ack_at, escalation_level) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)')
+            ->execute([$unitId, $rentalId, $type, $severity, mb_substr($message, 0, 500), json_encode($data, JSON_THROW_ON_ERROR), $ts, $severity === 'info' ? $ts : null]);
 
         return (int) $this->db->lastInsertId();
     }
