@@ -36,6 +36,12 @@ async function follow(slot, cmd, label) {
 export function extraActions() {
   return [
     {
+      key: 'replay',
+      visible: (u) => Boolean(u.device_id),
+      button: (u) => `<a class="btn" href="/replay?unit=${u.id}&amp;mins=30">${icon('history')}Replay 30 mnt</a>`,
+      run() {},
+    },
+    {
       key: 'engine_cut',
       visible: (u) => Boolean(u.device_id) && !u.engine_cut,
       button: () => `<button class="btn btn--danger" type="button" data-action-key="engine_cut">${icon('engine-off')}Matikan mesin</button>`,
