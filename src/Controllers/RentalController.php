@@ -11,6 +11,7 @@ use MotoGuard\Http\HttpException;
 use MotoGuard\Http\Page;
 use MotoGuard\Http\Request;
 use MotoGuard\Http\Response;
+use MotoGuard\Rental\Returns;
 use MotoGuard\Repo\RentalRepo;
 use MotoGuard\Repo\RenterRepo;
 
@@ -62,6 +63,9 @@ final class RentalController
         ];
         if ($vars['detail'] !== null) {
             $vars['estimate'] = self::estimate($vars['detail'], $now);
+            if (($req->query['kembali'] ?? '') === '1' && $vars['detail']['status'] === 'aktif') {
+                $vars['ret'] = (new Returns($db))->preview($vars['detail'], $now);
+            }
         }
         if ($isNew) {
             $start = Availability::fromLocal((string) ($req->query['start'] ?? '')) ?? $now->setTimestamp(intdiv($now->getTimestamp(), 900) * 900);
@@ -175,6 +179,53 @@ final class RentalController
         $this->app->db()->prepare("UPDATE rentals SET status = 'batal', base_fee = 0, total = 0 WHERE id = ?")->execute([$r['id']]);
 
         return Response::json(['ok' => true, 'id' => (int) $r['id']]);
+    }
+
+    /** Pratinjau biaya pengembalian (waktu & status bayar opsional). */
+    public function returnPreview(Request $req): Response
+    {
+        [$r, $at, $payment] = $this->returnInput($req);
+
+        return Response::json((new Returns($this->app->db()))->preview($r, $at, $payment));
+    }
+
+    /** Pengembalian: hitung biaya akhir, unit → tersedia, risk_events (R6). */
+    public function return(Request $req): Response
+    {
+        [$r, $at, $payment] = $this->returnInput($req);
+        $res = (new Returns($this->app->db()))->complete($r, $at, $payment);
+
+        return Response::json(['ok' => true, 'id' => (int) $r['id']] + $res);
+    }
+
+    /** @return array{0: array<string, mixed>, 1: \DateTimeImmutable, 2: string} */
+    private function returnInput(Request $req): array
+    {
+        $r = $this->repo()->find((int) $req->param('id')) ?? throw HttpException::notFound('Transaksi tidak ditemukan');
+        if ($r['status'] !== 'aktif') {
+            throw HttpException::conflict('Hanya sewa aktif yang bisa dikembalikan.');
+        }
+        $now = $this->app->clock()->now();
+        $raw = $req->str('returned_at', (string) ($req->query['at'] ?? ''));
+        $at = $raw === '' ? $now : Availability::fromLocal($raw);
+        $err = [];
+        if ($at === null) {
+            $err['returned_at'] = 'Waktu kembali tidak valid.';
+        } elseif ($at > $now->modify('+5 minutes')) {
+            $err['returned_at'] = 'Waktu kembali tidak boleh di masa depan.';
+        } elseif ($at < self::utc($r['start_at'])) {
+            $err['returned_at'] = 'Waktu kembali sebelum sewa dimulai.';
+        }
+        $payment = $req->str('payment', (string) ($req->query['payment'] ?? 'lunas'));
+        if (!isset(self::PAYMENTS[$payment])) {
+            $err['payment'] = 'Pilih status pembayaran.';
+        }
+        if ($err !== []) {
+            throw HttpException::validation($err, 'Periksa data pengembalian.');
+        }
+        \assert($at !== null);
+
+        return [$r, min($at, $now), $payment];
     }
 
     /** dipesan → aktif; unit → disewa (simulator mulai menjalankan motor pada sinkron berikutnya, ≤ 5 dtk). */

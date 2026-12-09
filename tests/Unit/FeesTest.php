@@ -38,5 +38,6 @@ final class FeesTest extends TestCase
         self::assertSame(0, Fees::late($due, self::t('2026-12-02 08:00'), 120000));
         self::assertSame(5000, Fees::late($due, self::t('2026-12-02 08:01'), 120000));
         self::assertSame(15000, Fees::late($due, self::t('2026-12-02 10:30'), 120000));
+        self::assertSame(3600, Fees::late($due, self::t('2026-12-02 08:30'), 85000), '3.541,67 → 3.600');
     }
 }

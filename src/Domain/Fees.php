@@ -41,9 +41,14 @@ final class Fees
         return $sec > 0 ? (int) ceil($sec / 3600) : 0;
     }
 
-    /** Denda telat = tarif harian/24 per jam telat. */
+    /** Denda telat = tarif harian/24 per jam telat, dibulatkan ke atas per Rp 100. */
     public static function late(\DateTimeImmutable $due, \DateTimeImmutable $returned, int $dailyRate): int
     {
-        return (int) round($dailyRate / 24 * self::lateHours($due, $returned));
+        return self::lateFor(self::lateHours($due, $returned), $dailyRate);
+    }
+
+    public static function lateFor(int $hours, int $dailyRate): int
+    {
+        return (int) (ceil($dailyRate * $hours / 24 / 100) * 100);
     }
 }

@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace MotoGuard\Support;
 
 use MotoGuard\Auth\Auth;
+use MotoGuard\Domain\Fees;
 use MotoGuard\Domain\Nik;
 use MotoGuard\Domain\Phone;
+use MotoGuard\Rules\RiskScore;
 use PDO;
 
 /** Data demo sintetis & idempoten (kunci: kode unik). Semua nama/NIK/plat fiktif. */
@@ -177,6 +179,7 @@ final class Seeder
              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
         );
         $fmt = static fn(\DateTimeImmutable $t): string => $t->format('Y-m-d H:i:s');
+        $risk = $this->db->prepare('INSERT INTO risk_events (renter_id, rental_id, kind, points, created_at) VALUES (?, ?, ?, ?, ?)');
         $seq = 0;
         $new = 0;
 
@@ -196,13 +199,21 @@ final class Seeder
             $end = $start->modify("+{$days} days");
             $returned = $end->modify("+{$lateH} hours")->modify('-' . (($seq * 7) % 50) . ' minutes');
             $base = $days * $rate;
-            $zoneFee = (int) (ceil($outMin / 15) * 0.25 * 20000);
-            $late = (int) round($rate / 24 * $lateH);
+            $zoneFee = Fees::zone($outMin);
+            $late = Fees::lateFor($lateH, $rate);
             $code = sprintf('TRX-2026-%04d', ++$seq);
             $ins->execute([$code, $units[$u], $renters[$r], $zone, $fmt($start), $fmt($end), $fmt($returned),
                 'selesai', 'lunas', $rate, $base, $zoneFee, $late, $base + $zoneFee + $late, $admin, $fmt($start)]);
             $new += $ins->rowCount();
+            // R6: poin risiko dari riwayat (sumber skor penyewa); idempoten per transaksi.
+            $rentalId = (int) $this->db->query('SELECT id FROM rentals WHERE code = ' . $this->db->quote($code))->fetchColumn();
+            $has = (int) $this->db->query("SELECT COUNT(*) FROM risk_events WHERE rental_id = {$rentalId}")->fetchColumn();
+            $alerts = $r === 'PNY-005' && $ago === 28 ? ['signal_lost' => 1] : [];
+            foreach ($has === 0 ? RiskScore::eventsForReturn($lateH, $outMin, $alerts, 'lunas') : [] as $ev) {
+                $risk->execute([$renters[$r], $rentalId, $ev['kind'], $ev['points'], $fmt($returned)]);
+            }
         }
+        $this->db->exec('UPDATE renters r SET risk_score = (SELECT COALESCE(SUM(points), 0) FROM risk_events e WHERE e.renter_id = r.id)');
 
         // 5 sewa aktif. PNY-001 menyewa 2 unit (rombongan keluarga).
         $active = [
