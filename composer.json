@@ -1,0 +1,36 @@
+{
+    "name": "motoguard/app",
+    "description": "MotoGuard — monitoring rental motor (PHP tanpa framework)",
+    "type": "project",
+    "license": "proprietary",
+    "require": {
+        "php": ">=8.5",
+        "ext-pdo": "*",
+        "ext-pdo_mysql": "*",
+        "ext-json": "*"
+    },
+    "require-dev": {
+        "phpunit/phpunit": "^12.0",
+        "phpstan/phpstan": "^2.1",
+        "friendsofphp/php-cs-fixer": "^3.75"
+    },
+    "autoload": {
+        "psr-4": { "MotoGuard\\": "src/" },
+        "files": ["src/helpers.php"]
+    },
+    "autoload-dev": {
+        "psr-4": { "MotoGuard\\Tests\\": "tests/" }
+    },
+    "config": {
+        "sort-packages": true,
+        "optimize-autoloader": true
+    },
+    "scripts": {
+        "test": "phpunit",
+        "lint": [
+            "phpstan analyse --no-progress --memory-limit=512M",
+            "php-cs-fixer fix --dry-run --diff --using-cache=no"
+        ],
+        "fix": "php-cs-fixer fix"
+    }
+}
