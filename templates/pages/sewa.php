@@ -18,8 +18,9 @@ use MotoGuard\Repo\RentalRepo;
  * @var list<array<string, mixed>> $renters
  * @var list<array<string, mixed>> $units
  * @var list<array<string, mixed>> $zones
- * @var string|null $returnPanel
+ * @var array<string, mixed>|null $ret
  */
+$ret ??= null;
 $utc = static fn(string $s): DateTimeImmutable => RentalController::utc($s);
 $statusPill = static function (array $r) use ($now, $utc): string {
     if ($r['status'] === 'aktif' && $utc($r['end_at']) < $now) {
@@ -168,12 +169,46 @@ $dur = static function (DateTimeImmutable $a, DateTimeImmutable $b): string {
           <?php if ($d['status'] === 'dipesan') { ?>
             <button class="btn btn--primary" type="button" data-action="/api/rentals/<?= (int) $d['id'] ?>/activate" data-redirect="reload" data-toast="Sewa aktif, unit mulai dipantau"><?= icon('player-play') ?>Serahkan unit</button>
             <button class="btn" type="button" data-action="/api/rentals/<?= (int) $d['id'] ?>/cancel" data-confirm="Batalkan <?= e($d['code']) ?>?" data-redirect="reload" data-toast="Transaksi dibatalkan">Batalkan</button>
-          <?php } elseif ($d['status'] === 'aktif') { ?>
+          <?php } elseif ($d['status'] === 'aktif' && $ret === null) { ?>
             <a class="btn btn--primary" href="<?= e($link(['id' => (int) $d['id'], 'kembali' => 1])) ?>"><?= icon('flag') ?>Tandai kembali</a>
             <a class="btn" href="/#unit-<?= (int) $d['unit_id'] ?>"><?= icon('map-pin') ?>Lihat di peta</a>
           <?php } ?>
         </div>
-        <?= $returnPanel ?? '' ?>
+        <?php if ($ret !== null) { ?>
+        <form class="form return" id="return-form" data-api="/api/rentals/<?= (int) $d['id'] ?>/return" data-method="POST" data-redirect="/sewa?id=<?= (int) $d['id'] ?>&amp;f=semua" data-toast="Unit kembali, transaksi selesai" data-preview="/api/rentals/<?= (int) $d['id'] ?>/return-preview" novalidate>
+          <h3>Pengembalian</h3>
+          <p class="notice notice--danger" data-form-error hidden role="alert"></p>
+          <div class="form-grid">
+            <label class="field"><span class="field__label">Waktu kembali</span>
+              <input class="input" type="datetime-local" name="returned_at" value="<?= e(\MotoGuard\Domain\Availability::toLocal($now)) ?>">
+              <span class="field__error" data-error-for="returned_at" hidden></span></label>
+            <label class="field"><span class="field__label">Pembayaran</span>
+              <select class="select" name="payment">
+                <?php foreach (RentalController::PAYMENTS as $k => $label) { ?><option value="<?= e($k) ?>"<?= $k === 'lunas' ? ' selected' : '' ?>><?= e($label) ?></option><?php } ?>
+              </select>
+              <span class="field__error" data-error-for="payment" hidden></span></label>
+          </div>
+          <table class="table table--compact fees" data-ret>
+            <tbody>
+              <tr><td>Sewa</td><td class="r num" data-k="base"><?= rupiah($ret['base']) ?></td></tr>
+              <tr><td>Luar zona (R4) <span class="muted" data-k="zone_minutes"><?= $ret['zone_minutes'] > 0 ? e(number_format($ret['zone_minutes'], 0, ',', '.')) . ' mnt' : '' ?></span></td><td class="r num" data-k="zone"><?= rupiah($ret['zone']) ?></td></tr>
+              <tr><td>Telat <span class="muted" data-k="late_hours"><?= $ret['late_hours'] > 0 ? $ret['late_hours'] . ' jam' : '' ?></span></td><td class="r num" data-k="late"><?= rupiah($ret['late']) ?></td></tr>
+              <tr class="fees__total"><td>Total tagihan</td><td class="r num" data-k="total"><?= rupiah($ret['total']) ?></td></tr>
+            </tbody>
+          </table>
+          <div class="risk" data-risk>
+            <p><b>Skor risiko (R6):</b> <span class="num" data-k="score"><?= (int) $ret['score_before'] ?> → <?= (int) $ret['score_after'] ?></span></p>
+            <ul class="checklist" data-k="risk"><?php foreach ($ret['risk'] as $ev) { ?>
+              <li><span class="num bad">+<?= (int) $ev['points'] ?></span><span><?= e(\MotoGuard\Domain\RiskLabels::label($ev['kind'])) ?></span></li>
+            <?php } ?></ul>
+            <p class="notice notice--danger" data-k="suggest"<?= $ret['suggest_blacklist'] ? '' : ' hidden' ?>>Skor mencapai ambang <?= \MotoGuard\Rules\RiskScore::BLACKLIST_THRESHOLD ?>. Pertimbangkan memasukkan <?= e($d['renter_name']) ?> ke blacklist di halaman <a href="/penyewa?id=<?= (int) $d['renter_id'] ?>">Penyewa</a>.</p>
+          </div>
+          <div class="btn-row">
+            <button class="btn btn--primary" type="submit"><?= icon('check') ?>Selesaikan pengembalian</button>
+            <a class="btn btn--text" href="<?= e($link(['id' => (int) $d['id']])) ?>">Batal</a>
+          </div>
+        </form>
+        <?php } ?>
       </div>
     </section>
     <?php } ?>

@@ -60,3 +60,32 @@ if (form) {
   unitSel.addEventListener('change', estimate);
   estimate();
 }
+
+// Pengembalian: pratinjau biaya & poin risiko saat waktu/bayar diubah.
+const ret = document.getElementById('return-form');
+if (ret) {
+  const rupiah = (n) => `Rp ${Math.round(n).toLocaleString('id-ID')}`;
+  const LABELS = {
+    telat: 'Terlambat mengembalikan', telat_lama: 'Terlambat lebih dari 1 hari', luar_zona: 'Keluar zona sewa',
+    ngebut: 'Ngebut berulang', sinyal_hilang: 'Sinyal GPS hilang saat disewa', aki_dicabut: 'Aki/GPS dicabut',
+    curiga_dicuri: 'Pola pelarian (curiga dicuri)', mesin_dimatikan: 'Mesin dimatikan dari jarak jauh', bayar_kurang: 'Pembayaran belum lunas',
+  };
+  const k = (name) => ret.querySelector(`[data-k="${name}"]`);
+  const refresh = async () => {
+    const q = new URLSearchParams({ at: ret.elements.returned_at.value, payment: ret.elements.payment.value });
+    try {
+      const p = await api(`${ret.dataset.preview}?${q}`);
+      k('base').textContent = rupiah(p.base);
+      k('zone').textContent = rupiah(p.zone);
+      k('zone_minutes').textContent = p.zone_minutes > 0 ? `${Math.round(p.zone_minutes)} mnt` : '';
+      k('late').textContent = rupiah(p.late);
+      k('late_hours').textContent = p.late_hours > 0 ? `${p.late_hours} jam` : '';
+      k('total').textContent = rupiah(p.total);
+      k('score').textContent = `${p.score_before} → ${p.score_after}`;
+      k('risk').innerHTML = p.risk.map((e) => `<li><span class="num bad">+${e.points}</span><span>${esc(LABELS[e.kind] ?? e.kind)}</span></li>`).join('');
+      k('suggest').hidden = !p.suggest_blacklist;
+    } catch { /* validasi tampil saat simpan */ }
+  };
+  ret.elements.returned_at.addEventListener('change', refresh);
+  ret.elements.payment.addEventListener('change', refresh);
+}

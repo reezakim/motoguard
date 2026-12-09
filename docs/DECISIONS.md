@@ -31,3 +31,7 @@
 - 2026-12-09 — Ketersediaan: sewa `aktif` yang lewat jadwal (telat) memblok tanpa batas sampai dikembalikan; `dipesan` yang lewat jadwal tidak. Input waktu = WIB (datetime-local), DB = UTC.
 - 2026-12-09 — Sewa: serah terima lebih awal (≤ 2 jam sebelum jadwal) gratis, `start_at` = waktu serah, `base_fee` tetap dari jadwal. Sewa `aktif` tidak bisa dibatalkan (harus pengembalian). Maks 30 hari per transaksi.
 - 2026-12-09 — Domain/Fees dibuat di S3-05 (base, R4 zone, late) karena dibutuhkan estimasi; S4-02 menambah akumulasi menit luar zona live.
+- 2026-12-09 — Denda telat = tarif/24 × jam telat (jam dibulatkan ke atas, tanpa toleransi), nominal dibulatkan ke atas per Rp 100.
+- 2026-12-09 — R4 saat kembali: menit luar zona dari pasangan alert `geofence_exit`→`geofence_return` milik transaksi; keluar tanpa kembali dihitung sampai waktu kembali.
+- 2026-12-09 — R6 poin di `src/Rules/RiskScore.php` (ambang blacklist 50); skor penyewa = SUM(risk_events). Seed menulis risk_events dari riwayat (idempoten) agar skor konsisten.
+- 2026-12-09 — Pengembalian menutup (ack) alert terbuka milik transaksi itu; simulator mengantar motor ke garasi lalu parkir.

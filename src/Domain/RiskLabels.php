@@ -14,6 +14,7 @@ final class RiskLabels
         'ngebut' => 'Ngebut berulang',
         'sinyal_hilang' => 'Sinyal GPS hilang saat disewa',
         'aki_dicabut' => 'Aki/GPS dicabut',
+        'curiga_dicuri' => 'Pola pelarian (curiga dicuri)',
         'mesin_dimatikan' => 'Mesin dimatikan dari jarak jauh',
         'bayar_kurang' => 'Pembayaran belum lunas',
     ];

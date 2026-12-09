@@ -130,6 +130,8 @@ final class App
         $r->post('/api/rentals', [RentalController::class, 'create'], $sessionPost);
         $r->post('/api/rentals/{id:\d+}/activate', [RentalController::class, 'activate'], $sessionPost);
         $r->post('/api/rentals/{id:\d+}/cancel', [RentalController::class, 'cancel'], $sessionPost);
+        $r->get('/api/rentals/{id:\d+}/return-preview', [RentalController::class, 'returnPreview'], $session);
+        $r->post('/api/rentals/{id:\d+}/return', [RentalController::class, 'return'], $sessionPost);
         $r->get('/ketersediaan', [AvailabilityController::class, 'page'], $session);
         $r->get('/api/availability', [AvailabilityController::class, 'api'], $session);
         $r->post('/api/renters/check', [RenterController::class, 'check'], $sessionPost);

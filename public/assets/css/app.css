@@ -119,3 +119,6 @@ fieldset.field > legend { padding: 0; margin-bottom: var(--sp-1); }
 .fees td:first-child { color: var(--ink-2); }
 .fees .fees__total td { font-weight: 600; border-bottom: 0; color: var(--ink); }
 .form-grid .input, .form-grid .select { width: 100%; min-width: 0; }
+.return { border-top: 1px solid var(--line); padding-top: var(--sp-4); }
+.risk { display: grid; gap: var(--sp-2); }
+.risk p { margin: 0; }
