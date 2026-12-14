@@ -11,8 +11,17 @@ final class EngineTest extends DbTestCase
     protected function setUp(): void
     {
         parent::setUp();
+        putenv('APP_ENV=dev');
+        putenv('LEGACY_GPS_DEMO=true');
         $this->login();
         $this->unit(1, 'disewa');
+    }
+
+    protected function tearDown(): void
+    {
+        putenv('APP_ENV');
+        putenv('LEGACY_GPS_DEMO');
+        parent::tearDown();
     }
 
     /**

@@ -16,7 +16,7 @@ final class PageController
     public function __construct(private App $app) {}
 
     /**
-     * Data awal peta (zona + konfigurasi) untuk semua halaman berpeta.
+     * Data awal peta (legacy dev/demo). Tidak digunakan untuk melacak motor di production.
      *
      * @return array{zones: list<array<string, mixed>>, config: array<string, mixed>}
      */
@@ -37,21 +37,71 @@ final class PageController
                 'feePerHour' => Env::int('ZONE_FEE_PER_HOUR', 20000),
                 'overspeedKmh' => Env::int('OVERSPEED_KMH', 70),
                 'signalLostSec' => Env::int('SIGNAL_LOST_SEC', 60),
-                'demo' => Page::demoMode(),
+                'demo' => !App::isProd() && Page::demoMode(),
                 'garage' => [-6.8915, 107.6170],
                 'tileUrl' => \MotoGuard\Http\Kernel::tileUrl(),
             ],
         ];
     }
 
+    /** Dashboard operasional admin/petugas (non-GPS): pengajuan, verifikasi, armada, keterlambatan. */
     public function home(Request $req): Response
     {
-        return (new Page($this->app))->render($req, 'pages/home', 'Peta Live', 'peta', [
-            'bodyClass' => 'is-map',
-            'styles' => ['/assets/vendor/leaflet/leaflet.css', '/assets/css/map.css'],
-            'classicScripts' => ['/assets/vendor/leaflet/leaflet.js'],
-            'scripts' => ['/assets/js/live.js'],
-            'boot' => self::mapBoot($this->app),
+        $db = $this->app->db();
+        $now = $this->app->clock()->now();
+        $nowStr = $now->format('Y-m-d H:i:s.v');
+
+        $fleet = $db->query(
+            "SELECT
+               SUM(status = 'tersedia') AS tersedia,
+               SUM(status = 'disewa') AS disewa,
+               SUM(status = 'perawatan') AS perawatan,
+               COUNT(*) AS total
+             FROM units WHERE status <> 'nonaktif'",
+        )->fetch() ?: [];
+
+        $pendingVerif = (int) $db->query(
+            "SELECT COUNT(*) FROM renters WHERE verification IN ('menunggu_verifikasi', 'perlu_cek_manual', 'perlu_perbaikan', 'belum')",
+        )->fetchColumn();
+
+        $pendingReq = (int) $db->query(
+            "SELECT COUNT(*) FROM rentals WHERE status = 'dipesan'",
+        )->fetchColumn();
+
+        $overdueSt = $db->prepare(
+            "SELECT x.id, x.code, x.end_at, u.plate, u.model, COALESCE(r.name, r.code) AS renter_name
+             FROM rentals x JOIN units u ON u.id = x.unit_id JOIN renters r ON r.id = x.renter_id
+             WHERE x.status = 'aktif' AND x.end_at < ?
+             ORDER BY x.end_at ASC LIMIT 10",
+        );
+        $overdueSt->execute([$nowStr]);
+        $overdue = $overdueSt->fetchAll();
+
+        $openAlerts = (int) $db->query('SELECT COUNT(*) FROM alerts WHERE ack_at IS NULL')->fetchColumn();
+
+        return (new Page($this->app))->render($req, 'pages/home', 'Dashboard Operasional', 'dashboard', [
+            'fleet' => array_map('intval', $fleet),
+            'pendingVerif' => $pendingVerif,
+            'pendingReq' => $pendingReq,
+            'overdue' => $overdue,
+            'openAlerts' => $openAlerts,
+            'now' => $now,
+        ]);
+    }
+
+    /** /tentang — penjelasan operasional rental yang jujur (tanpa klaim GPS kendaraan). */
+    public function about(Request $req): Response
+    {
+        $db = $this->app->db();
+
+        return (new Page($this->app))->render($req, 'pages/tentang', 'Tentang', 'tentang', [
+            'counts' => [
+                'units' => (int) $db->query('SELECT COUNT(*) FROM units')->fetchColumn(),
+                'renters' => (int) $db->query('SELECT COUNT(*) FROM renters')->fetchColumn(),
+                'rentals' => (int) $db->query('SELECT COUNT(*) FROM rentals')->fetchColumn(),
+            ],
+            'demo' => !App::isProd() && Page::demoMode(),
+            'threshold' => \MotoGuard\Rules\RiskScore::BLACKLIST_THRESHOLD,
         ]);
     }
 

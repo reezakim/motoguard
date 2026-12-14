@@ -12,8 +12,12 @@ declare(strict_types=1);
  * @var list<array<string, mixed>> $risk
  */
 $verif = [
-    'lolos' => ['ok', 'Lolos'], 'perlu_cek_manual' => ['warn', 'Perlu cek manual'],
-    'ditolak' => ['danger', 'Ditolak'], 'belum' => ['off', 'Belum dicek'],
+    'lolos' => ['ok', 'Lolos'],
+    'menunggu_verifikasi' => ['warn', 'Menunggu verifikasi'],
+    'perlu_perbaikan' => ['warn', 'Perlu perbaikan'],
+    'perlu_cek_manual' => ['warn', 'Perlu cek manual'],
+    'ditolak' => ['danger', 'Ditolak'],
+    'belum' => ['off', 'Belum dicek'],
 ];
 $rentalPill = ['dipesan' => 'off', 'aktif' => 'move', 'selesai' => 'ok', 'batal' => 'off'];
 $showPanel = $isNew || $detail !== null;

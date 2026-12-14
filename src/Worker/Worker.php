@@ -31,6 +31,7 @@ final class Worker
         private Clock $clock,
         private int $signalLostSec = 60,
         private int $escalateSec = 600,
+        private bool $legacyTelemetry = false,
     ) {
         $this->alerts = new AlertRepo($db);
     }
@@ -45,6 +46,35 @@ final class Worker
     {
         $now = $this->clock->now();
         $n = ['signal_lost' => 0, 'overdue' => 0, 'theft_suspect' => 0, 'escalated' => 0, 'state' => 0, 'pruned' => 0];
+
+        if (!$this->legacyTelemetry) {
+            // Mode operasional produksi (non-GPS): deteksi keterlambatan murni dari `rentals.end_at` + eskalasi insiden.
+            $active = $this->db->query(
+                "SELECT x.id AS rental_id, x.unit_id, x.end_at, u.plate
+                 FROM rentals x JOIN units u ON u.id = x.unit_id
+                 WHERE x.status = 'aktif'",
+            )->fetchAll();
+            foreach ($active as $r) {
+                $rentalId = (int) $r['rental_id'];
+                $unitId = (int) $r['unit_id'];
+                $endAt = self::utc((string) $r['end_at']);
+                if ($endAt !== null && $endAt < $now && !$this->alerts->existsForRental($rentalId, 'overdue')) {
+                    $this->alerts->create(
+                        $unitId,
+                        $rentalId,
+                        'overdue',
+                        'peringatan',
+                        sprintf('%s lewat jatuh tempo (%s WIB) dan belum dikembalikan.', (string) $r['plate'], wib($endAt, 'd/m H:i')),
+                        [],
+                        $now,
+                    );
+                    ++$n['overdue'];
+                }
+            }
+            $n['escalated'] = $this->escalate($now);
+
+            return $n;
+        }
         $rows = $this->db->query(
             "SELECT u.id, u.plate, l.lat, l.lng, l.speed_kmh, l.ignition, l.recorded_at, l.in_zone, l.out_since,
                     l.overspeed_count, l.engine_cut, l.live_state,

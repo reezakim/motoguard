@@ -21,9 +21,9 @@ final class WorkerTest extends DbTestCase
         self::pdo()->prepare("INSERT INTO rentals (id, code, unit_id, renter_id, start_at, end_at, status, daily_rate) VALUES (1, 'TRX-1', 1, 1, '2026-12-09 00:00', ?, 'aktif', 1)")->execute([$endUtc]);
     }
 
-    private function worker(string $nowUtc): Worker
+    private function worker(string $nowUtc, bool $legacy = false): Worker
     {
-        return new Worker(self::pdo(), new FixedClock($nowUtc), 60, 600);
+        return new Worker(self::pdo(), new FixedClock($nowUtc), 60, 600, $legacy);
     }
 
     /** @return list<string> */
@@ -32,33 +32,25 @@ final class WorkerTest extends DbTestCase
         return self::pdo()->query('SELECT type FROM alerts ORDER BY id')->fetchAll(\PDO::FETCH_COLUMN);
     }
 
-    public function testSignalLostOnceAndStateSet(): void
-    {
-        $this->rent('2026-12-10 08:00');
-        // unit_live.recorded_at = 08:00:00 (FixedClock default)
-        self::assertSame(0, $this->worker('2026-12-09 08:01:00')->tick()['signal_lost'], '60 dtk belum hilang');
-        $w = $this->worker('2026-12-09 08:01:01');
-        self::assertSame(1, $w->tick()['signal_lost']);
-        self::assertSame(0, $w->tick()['signal_lost'], 'sekali per kejadian');
-        self::assertSame('sinyal_hilang', self::pdo()->query('SELECT live_state FROM unit_live')->fetchColumn());
-        self::assertSame(['signal_lost'], $this->types(), 'jatuh tempo jauh & di zona → bukan pelarian');
-    }
-
-    public function testOverdueAlertOnceAndTelatState(): void
+    public function testProductionWorkerDetectsOverdueWithoutGpsAlerts(): void
     {
         $this->rent('2026-12-09 07:58');
-        $w = $this->worker('2026-12-09 08:00:30');
-        $w->tick();
-        $w->tick();
+        // Walaupun tidak ada sinyal GPS selama > 60 dtk, mode produksi TIDAK membuat signal_lost atau theft_suspect.
+        $w = $this->worker('2026-12-09 08:05:00', false);
+        $res = $w->tick();
+        self::assertSame(1, $res['overdue']);
+        self::assertSame(0, $res['signal_lost']);
+        self::assertSame(0, $res['theft_suspect']);
         self::assertSame(['overdue'], $this->types());
-        self::assertSame('telat', self::pdo()->query('SELECT live_state FROM unit_live')->fetchColumn());
+        // Tick ulang tidak menggandakan alert overdue.
+        self::assertSame(0, $w->tick()['overdue']);
     }
 
-    public function testTheftPatternWhenLostOutsideAndDueSoon(): void
+    public function testLegacyModeSignalLostAndTheftPatternOnlyWhenExplicitlyEnabled(): void
     {
         $this->rent('2026-12-09 09:30');
         self::pdo()->exec("UPDATE unit_live SET in_zone = 0, out_since = '2026-12-09 07:50', live_state = 'luar_zona'");
-        $this->worker('2026-12-09 08:02:00')->tick();
+        $this->worker('2026-12-09 08:02:00', true)->tick();
         self::assertSame(['signal_lost', 'theft_suspect'], $this->types());
         self::assertSame('kritis', self::pdo()->query("SELECT severity FROM alerts WHERE type = 'theft_suspect'")->fetchColumn());
     }
@@ -66,19 +58,18 @@ final class WorkerTest extends DbTestCase
     public function testEscalationAfterTenMinutesLogsAction(): void
     {
         self::pdo()->exec("INSERT INTO alerts (id, unit_id, type, severity, message, created_at, escalation_level) VALUES
-            (1, 1, 'geofence_exit', 'bahaya', 'x', '2026-12-09 07:50:00', 1), (2, 1, 'overspeed', 'peringatan', 'y', '2026-12-09 07:55:00', 1),
-            (3, 1, 'geofence_return', 'info', 'z', '2026-12-09 07:00:00', 1)");
-        self::pdo()->exec("UPDATE unit_live SET recorded_at = '2026-12-09 08:00:00'");
-        self::assertSame(1, $this->worker('2026-12-09 08:00:00')->tick()['escalated']);
+            (1, 1, 'overdue', 'bahaya', 'x', '2026-12-09 07:50:00', 1), (2, 1, 'kendala_komunikasi', 'peringatan', 'y', '2026-12-09 07:55:00', 1),
+            (3, 1, 'laporan_manual', 'info', 'z', '2026-12-09 07:00:00', 1)");
+        self::assertSame(1, $this->worker('2026-12-09 08:00:00', false)->tick()['escalated']);
         self::assertSame(['kritis', 2], array_values(self::pdo()->query('SELECT severity, escalation_level FROM alerts WHERE id = 1')->fetch(\PDO::FETCH_NUM)));
         self::assertSame(1, (int) self::pdo()->query("SELECT COUNT(*) FROM alert_actions WHERE alert_id = 1 AND action = 'eskalasi' AND user_id IS NULL")->fetchColumn());
-        self::assertSame(1, $this->worker('2026-12-09 08:05:00')->tick()['escalated'], 'alert 2 menyusul');
-        self::assertSame(0, $this->worker('2026-12-09 09:00:00')->tick()['escalated'], 'info tidak dieskalasi; level 2 tidak naik lagi');
+        self::assertSame(1, $this->worker('2026-12-09 08:05:00', false)->tick()['escalated']);
+        self::assertSame(0, $this->worker('2026-12-09 09:00:00', false)->tick()['escalated']);
     }
 
-    public function testPrunesOldPositions(): void
+    public function testPrunesOldPositionsInLegacyMode(): void
     {
         self::pdo()->exec("INSERT INTO positions (device_id, unit_id, recorded_at, lat, lng) VALUES ('sim-01', 1, '2026-11-01 00:00', -6.9, 107.6), ('sim-01', 1, '2026-12-09 07:59', -6.9, 107.6)");
-        self::assertSame(1, $this->worker('2026-12-09 08:00:00')->tick()['pruned']);
+        self::assertSame(1, $this->worker('2026-12-09 08:00:00', true)->tick()['pruned']);
     }
 }

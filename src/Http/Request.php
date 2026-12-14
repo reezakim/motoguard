@@ -17,6 +17,7 @@ final class Request
      * @param array<string, mixed> $body
      * @param array<string, string> $headers kunci huruf kecil
      * @param array<string, string> $cookies
+     * @param array<string, mixed> $files
      */
     public function __construct(
         public readonly string $method,
@@ -27,6 +28,7 @@ final class Request
         public readonly array $cookies = [],
         public readonly string $ip = '127.0.0.1',
         public readonly string $rawBody = '',
+        public readonly array $files = [],
     ) {}
 
     public static function fromGlobals(): self
@@ -57,6 +59,7 @@ final class Request
             array_map('strval', $_COOKIE),
             (string) ($_SERVER['REMOTE_ADDR'] ?? '0.0.0.0'),
             $raw,
+            $_FILES,
         );
     }
 

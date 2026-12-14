@@ -12,14 +12,26 @@ final class InsidenTest extends DbTestCase
         $this->login();
         $this->unit(1, 'disewa');
         self::pdo()->exec("INSERT INTO alerts (id, unit_id, type, severity, message, data, created_at, escalation_level) VALUES
-            (1, 1, 'geofence_exit', 'bahaya', 'D 1001 AB keluar zona dekat Cimahi.', '{\"lat\": -6.88, \"lng\": 107.54}', '2026-12-09 07:59:00', 1),
-            (2, 1, 'overspeed', 'peringatan', 'D 1001 AB ngebut 88 km/j.', NULL, '2026-12-09 07:58:00', 1)");
+            (1, 1, 'overdue', 'bahaya', 'D 1001 AB melewati jatuh tempo.', NULL, '2026-12-09 07:59:00', 1),
+            (2, 1, 'kendala_komunikasi', 'peringatan', 'Penyewa belum merespons konfirmasi.', NULL, '2026-12-09 07:58:00', 1)");
     }
 
     /** @return list<int> */
     private function tickerIds(): array
     {
-        return array_column($this->api('GET', '/api/live?since=0')[1]['alerts'], 'id');
+        return array_map('intval', array_column($this->api('GET', '/api/alerts?state=open')[1]['alerts'], 'id'));
+    }
+
+    public function testCanCreateManualOperationalIncident(): void
+    {
+        [$st, $body] = $this->api('POST', '/api/alerts', [
+            'unit_id' => 1,
+            'type' => 'gagal_hadir',
+            'severity' => 'peringatan',
+            'message' => 'Penyewa tidak hadir saat jadwal serah terima di cabang.',
+        ]);
+        self::assertSame(201, $st);
+        self::assertSame('gagal_hadir', $body['type']);
     }
 
     public function testAckRemovesFromTickerAndLogs(): void

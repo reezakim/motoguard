@@ -1,6 +1,8 @@
 # Dev lokal: docker compose -f compose.yaml -f compose.dev.yaml up -d --build
 # Setelah composer.json berubah: tambah --renew-anon-volumes (-V) agar vendor ikut baru
 # App: http://localhost:8080 · MySQL: 127.0.0.1:3306 · tanpa cloudflared
+# Simulator demo sintetis (khusus dev lokal, tidak pernah di produksi):
+#   docker compose -f compose.yaml -f compose.dev.yaml --profile demo up -d simulator
 # Tunnel bernama (pakai TUNNEL_TOKEN):  ... --profile tunnel up -d
 # Quick tunnel tanpa akun (URL acak *.trycloudflare.com, untuk demo sementara):
 #   ... --profile quick up -d tunnel-quick && scripts/tunnel-url.sh
@@ -17,16 +19,41 @@ services:
       APP_ENV: dev
       APP_URL: http://localhost:8080
       DEMO_MODE: "true"
+      LEGACY_GPS_DEMO: "false"
+      PRIVATE_STORAGE_DIR: /var/lib/motoguard/private
     ports: ["127.0.0.1:8080:80"]
     volumes:
       - ./:/var/www/app          # live edit tanpa rebuild
       - /var/www/app/vendor      # pertahankan vendor dari image
+      - private_uploads:/var/lib/motoguard/private
   worker:
     build: { args: { COMPOSER_NO_DEV: "0" } }
+    environment:
+      APP_ENV: dev
+      DEMO_MODE: "true"
+      LEGACY_GPS_DEMO: "false"
     volumes: ["./:/var/www/app", "/var/www/app/vendor"]
   simulator:
+    # Hanya untuk simulasi lokal/demo sintetis; tidak tersedia di compose.yaml produksi.
+    profiles: ["demo"]
     build: { args: { COMPOSER_NO_DEV: "0" } }
+    image: motoguard-app:latest
+    env_file: .env
+    command: ["php", "bin/simulator.php"]
+    stop_signal: SIGTERM
+    environment:
+      DB_HOST: db
+      APP_ENV: dev
+      DEMO_MODE: "true"
+      LEGACY_GPS_DEMO: "true"
+      INGEST_URL: http://app/ingest/osmand
+    healthcheck: { disable: true }
+    read_only: true
+    tmpfs: [/tmp]
     volumes: ["./:/var/www/app", "/var/www/app/vendor"]
+    depends_on:
+      app: { condition: service_healthy }
+    networks: [internal]
   cloudflared:
     profiles: ["tunnel"]
   tunnel-quick:

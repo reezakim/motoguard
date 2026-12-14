@@ -119,11 +119,9 @@ $dur = static function (DateTimeImmutable $a, DateTimeImmutable $b): string {
             </select>
             <span class="field__hint" data-units-hint><?= count(array_filter($units, static fn($u) => $u['available'])) ?> unit tersedia di rentang ini.</span>
             <span class="field__error" data-error-for="unit_id" hidden></span></label>
-          <label class="field"><span class="field__label">Zona sewa (R4)</span>
-            <select class="select" name="zone_id">
-              <?php foreach ($zones as $z) { ?><option value="<?= (int) $z['id'] ?>"><?= e($z['name']) ?></option><?php } ?>
-            </select>
-            <span class="field__error" data-error-for="zone_id" hidden></span></label>
+          <label class="field"><span class="field__label">Lokasi serah terima (opsional)</span>
+            <input class="input" type="text" name="handover_location" placeholder="mis. Cabang Utama MotoGuard" maxlength="255">
+            <span class="field__error" data-error-for="handover_location" hidden></span></label>
           <label class="field"><span class="field__label">Pembayaran awal</span>
             <select class="select" name="payment">
               <?php foreach (RentalController::PAYMENTS as $k => $label) { ?><option value="<?= e($k) ?>"><?= e($label) ?></option><?php } ?>
@@ -133,7 +131,7 @@ $dur = static function (DateTimeImmutable $a, DateTimeImmutable $b): string {
         <div class="estimate" data-estimate aria-live="polite">
           <span class="muted">Estimasi</span> <b class="num" data-est-total>—</b> <span class="muted" data-est-detail></span>
         </div>
-        <p class="field__hint">Di luar zona dikenai R4: Rp 20.000/jam per blok 15 menit. Telat: tarif harian/24 per jam.</p>
+        <p class="field__hint">Denda keterlambatan: tarif harian / 24 per jam (berdasarkan jadwal kembali). Biaya tambahan lain dicatat manual beserta alasan saat pengembalian.</p>
         <div class="btn-row">
           <button class="btn btn--primary" type="submit">Simpan sewa</button>
           <a class="btn btn--text" href="/sewa">Batal</a>
@@ -154,29 +152,30 @@ $dur = static function (DateTimeImmutable $a, DateTimeImmutable $b): string {
           <dt>Mulai</dt><dd class="mono"><?= e(wib($d['start_at'], 'd/m/Y H:i')) ?></dd>
           <dt>Jadwal kembali</dt><dd class="mono<?= $late ? ' bad' : '' ?>"><?= e(wib($d['end_at'], 'd/m/Y H:i')) ?><?= $late ? ' · telat ' . e($dur($utc($d['end_at']), $now)) : '' ?></dd>
           <?php if ($d['returned_at'] !== null) { ?><dt>Dikembalikan</dt><dd class="mono"><?= e(wib($d['returned_at'], 'd/m/Y H:i')) ?></dd><?php } ?>
-          <dt>Zona</dt><dd><?= e($d['zone_name'] ?? '—') ?></dd>
+          <?php if (($d['handover_location'] ?? null) !== null) { ?><dt>Serah terima</dt><dd><?= e((string) $d['handover_location']) ?></dd><?php } ?>
           <dt>Pembayaran</dt><dd><span class="pill pill--<?= $payPill[$d['payment']] ?? 'off' ?>"><?= e(RentalController::PAYMENTS[$d['payment']] ?? $d['payment']) ?></span></dd>
         </dl>
         <table class="table table--compact fees">
           <tbody>
             <tr><td>Sewa <?= (int) round($est['base'] / max(1, (int) $d['daily_rate'])) ?> hari × <?= rupiah((int) $d['daily_rate']) ?></td><td class="r num"><?= rupiah($est['base']) ?></td></tr>
-            <tr><td>Biaya luar zona (R4)</td><td class="r num"><?= rupiah($est['zone']) ?></td></tr>
             <tr><td>Denda telat<?= $est['late_hours'] > 0 ? ' ' . $est['late_hours'] . ' jam' : '' ?></td><td class="r num<?= $est['late'] > 0 ? ' bad' : '' ?>"><?= rupiah($est['late']) ?></td></tr>
+            <?php if (($est['extra_fee'] ?? 0) > 0) { ?>
+              <tr><td>Biaya tambahan manual<?= ($d['extra_fee_reason'] ?? '') !== '' ? ' (' . e((string) $d['extra_fee_reason']) . ')' : '' ?></td><td class="r num"><?= rupiah((int) $est['extra_fee']) ?></td></tr>
+            <?php } ?>
             <tr class="fees__total"><td><?= $est['final'] ? 'Total' : 'Total sementara' ?></td><td class="r num"><?= rupiah($est['total']) ?></td></tr>
           </tbody>
         </table>
         <div class="btn-row">
           <?php if ($d['status'] === 'dipesan') { ?>
-            <button class="btn btn--primary" type="button" data-action="/api/rentals/<?= (int) $d['id'] ?>/activate" data-redirect="reload" data-toast="Sewa aktif, unit mulai dipantau"><?= icon('player-play') ?>Serahkan unit</button>
+            <button class="btn btn--primary" type="button" data-action="/api/rentals/<?= (int) $d['id'] ?>/activate" data-redirect="reload" data-toast="Unit diserahkan, sewa aktif"><?= icon('player-play') ?>Serahkan unit</button>
             <button class="btn" type="button" data-action="/api/rentals/<?= (int) $d['id'] ?>/cancel" data-confirm="Batalkan <?= e($d['code']) ?>?" data-redirect="reload" data-toast="Transaksi dibatalkan">Batalkan</button>
           <?php } elseif ($d['status'] === 'aktif' && $ret === null) { ?>
             <a class="btn btn--primary" href="<?= e($link(['id' => (int) $d['id'], 'kembali' => 1])) ?>"><?= icon('flag') ?>Tandai kembali</a>
-            <a class="btn" href="/#unit-<?= (int) $d['unit_id'] ?>"><?= icon('map-pin') ?>Lihat di peta</a>
           <?php } ?>
         </div>
         <?php if ($ret !== null) { ?>
         <form class="form return" id="return-form" data-api="/api/rentals/<?= (int) $d['id'] ?>/return" data-method="POST" data-redirect="/sewa?id=<?= (int) $d['id'] ?>&amp;f=semua" data-toast="Unit kembali, transaksi selesai" data-preview="/api/rentals/<?= (int) $d['id'] ?>/return-preview" novalidate>
-          <h3>Pengembalian</h3>
+          <h3>Pengembalian &amp; Pemeriksaan Kondisi</h3>
           <p class="notice notice--danger" data-form-error hidden role="alert"></p>
           <div class="form-grid">
             <label class="field"><span class="field__label">Waktu kembali</span>
@@ -187,12 +186,25 @@ $dur = static function (DateTimeImmutable $a, DateTimeImmutable $b): string {
                 <?php foreach (RentalController::PAYMENTS as $k => $label) { ?><option value="<?= e($k) ?>"<?= $k === 'lunas' ? ' selected' : '' ?>><?= e($label) ?></option><?php } ?>
               </select>
               <span class="field__error" data-error-for="payment" hidden></span></label>
+            <label class="field"><span class="field__label">Kondisi motor</span>
+              <select class="select" name="return_condition">
+                <?php foreach (\MotoGuard\Rental\Returns::CONDITIONS as $ck => $cl) { ?><option value="<?= e($ck) ?>"><?= e($cl) ?></option><?php } ?>
+              </select>
+              <span class="field__error" data-error-for="return_condition" hidden></span></label>
+            <label class="field"><span class="field__label">Biaya tambahan manual (Rp, opsional)</span>
+              <input class="input num" type="number" name="extra_fee" value="0" min="0" step="1000">
+              <span class="field__error" data-error-for="extra_fee" hidden></span></label>
+            <label class="field span-2"><span class="field__label">Alasan biaya tambahan (wajib jika biaya tambahan &gt; 0)</span>
+              <input class="input" type="text" name="extra_fee_reason" placeholder="mis. Penggantian spion pecah" maxlength="500">
+              <span class="field__error" data-error-for="extra_fee_reason" hidden></span></label>
+            <label class="field span-2"><span class="field__label">Catatan pemeriksaan kondisi</span>
+              <input class="input" type="text" name="return_note" placeholder="mis. Bodi baik, helm &amp; STNK lengkap" maxlength="500"></label>
           </div>
           <table class="table table--compact fees" data-ret>
             <tbody>
               <tr><td>Sewa</td><td class="r num" data-k="base"><?= rupiah($ret['base']) ?></td></tr>
-              <tr><td>Luar zona (R4) <span class="muted" data-k="zone_minutes"><?= $ret['zone_minutes'] > 0 ? e(number_format($ret['zone_minutes'], 0, ',', '.')) . ' mnt' : '' ?></span></td><td class="r num" data-k="zone"><?= rupiah($ret['zone']) ?></td></tr>
               <tr><td>Telat <span class="muted" data-k="late_hours"><?= $ret['late_hours'] > 0 ? $ret['late_hours'] . ' jam' : '' ?></span></td><td class="r num" data-k="late"><?= rupiah($ret['late']) ?></td></tr>
+              <tr><td>Biaya tambahan manual</td><td class="r num" data-k="extra_fee"><?= rupiah((int) ($ret['extra_fee'] ?? 0)) ?></td></tr>
               <tr class="fees__total"><td>Total tagihan</td><td class="r num" data-k="total"><?= rupiah($ret['total']) ?></td></tr>
             </tbody>
           </table>

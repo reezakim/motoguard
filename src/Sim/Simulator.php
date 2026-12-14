@@ -156,6 +156,12 @@ final class Simulator
         }
     }
 
+    /** Ganti koneksi DB (setelah DB restart: koneksi lama "server has gone away"). */
+    public function useDb(PDO $db): void
+    {
+        $this->db = $db;
+    }
+
     /** Ambil skenario pending dari sim_control lalu terapkan. */
     public function pollScenarios(): void
     {

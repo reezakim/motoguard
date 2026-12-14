@@ -16,6 +16,8 @@ final class PacketRulesTest extends DbTestCase
     protected function setUp(): void
     {
         parent::setUp();
+        putenv('APP_ENV=dev');
+        putenv('LEGACY_GPS_DEMO=true');
         PacketRules::forgetZones();
         $this->t0 = $this->clock->now()->getTimestamp();
         $this->unit(1);
@@ -23,6 +25,13 @@ final class PacketRulesTest extends DbTestCase
         $box = json_encode(['type' => 'Polygon', 'coordinates' => [[[107.55, -6.95], [107.65, -6.95], [107.65, -6.85], [107.55, -6.85], [107.55, -6.95]]]]);
         self::pdo()->prepare("INSERT INTO zones (id, name, kind, polygon, is_default) VALUES (1, 'Kota Bandung', 'izin', ?, 1)")->execute([$box]);
         self::pdo()->exec("INSERT INTO renters (id, code, name, nik_hmac, nik_masked, phone_hmac, phone_masked, gender, birth_date) VALUES (1, 'PNY-001', 'Dadang', 'h', 'm', 'h', 'm', 'L', '1990-01-01')");
+    }
+
+    protected function tearDown(): void
+    {
+        putenv('APP_ENV');
+        putenv('LEGACY_GPS_DEMO');
+        parent::tearDown();
     }
 
     private function rent(string $end = '+1 day'): void

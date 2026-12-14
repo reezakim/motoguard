@@ -57,7 +57,7 @@ $sprite = (string) file_get_contents(dirname(__DIR__) . '/public/assets/icons/sp
   <div class="summary" aria-label="Ringkasan armada" data-summary>
     <span>Tersedia <b data-sum="tersedia"><?= $summary['tersedia'] ?></b></span>
     <span>Disewa <b data-sum="disewa"><?= $summary['disewa'] ?></b></span>
-    <span class="<?= $summary['bermasalah'] > 0 ? 'is-bad' : '' ?>" data-sum-wrap="bermasalah">Bermasalah <b data-sum="bermasalah"><?= $summary['bermasalah'] ?></b></span>
+    <span class="<?= $summary['bermasalah'] > 0 ? 'is-bad' : '' ?>" data-sum-wrap="bermasalah">Telat <b data-sum="bermasalah"><?= $summary['bermasalah'] ?></b></span>
   </div>
   <span class="clock" data-clock aria-label="Jam WIB">--:--:-- WIB</span>
   <div class="user">

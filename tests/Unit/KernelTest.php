@@ -38,7 +38,7 @@ final class KernelTest extends TestCase
         $res = $this->kernel()->handle(new Request('GET', '/tidak-ada'));
         self::assertSame(404, $res->status);
         self::assertStringStartsWith('text/html', $res->headers['Content-Type']);
-        self::assertStringContainsString('<h1>404</h1>', $res->body);
+        self::assertStringContainsString('<h1>Halaman tidak ditemukan</h1>', $res->body);
     }
 
     public function testApi405(): void

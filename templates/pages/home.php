@@ -1,35 +1,65 @@
 <?php
 
 declare(strict_types=1);
-/** @var array<string, mixed> $boot */
+/**
+ * Dashboard Operasional Admin/Petugas (non-GPS).
+ *
+ * @var array<string, int> $fleet
+ * @var int $pendingVerif
+ * @var int $pendingReq
+ * @var list<array<string, mixed>> $overdue
+ * @var int $openAlerts
+ */
 ?>
-<main class="live" id="main">
-  <aside class="rail" data-rail aria-label="Daftar armada">
-    <div class="rail__head">
-      <label class="rail__search">
-        <span class="sr-only">Cari plat atau penyewa</span>
-        <?= icon('search') ?><input class="input" type="search" placeholder="Cari plat / penyewa" data-fleet-search autocomplete="off">
-      </label>
-      <div class="chips" role="group" aria-label="Filter status" data-fleet-filter>
-        <button type="button" class="chip" aria-pressed="true" data-f="semua">Semua <b data-fc="semua">0</b></button>
-        <button type="button" class="chip" aria-pressed="false" data-f="bergerak">Bergerak <b data-fc="bergerak">0</b></button>
-        <button type="button" class="chip" aria-pressed="false" data-f="parkir">Parkir <b data-fc="parkir">0</b></button>
-        <button type="button" class="chip chip--bad" aria-pressed="false" data-f="masalah">Bermasalah <b data-fc="masalah">0</b></button>
-      </div>
-    </div>
-    <ol class="fleet" data-fleet aria-live="off">
-      <?php for ($i = 0; $i < 6; ++$i) { ?><li class="fleet__row is-skeleton" aria-hidden="true"><span></span><span></span></li><?php } ?>
-    </ol>
-    <p class="rail__empty muted" data-fleet-empty hidden>Tidak ada unit yang cocok dengan filter.</p>
-  </aside>
-  <div class="mapwrap">
-    <div class="map" id="map" data-map role="application" aria-label="Peta posisi motor"></div>
-    <button class="btn btn--icon map-btn map-btn--rail" type="button" data-rail-toggle aria-expanded="true" title="Tutup/buka daftar armada">
-      <?= icon('layout-sidebar-left-collapse') ?><span class="sr-only">Daftar armada</span>
-    </button>
-    <p class="map-status" data-map-status>Menunggu sinyal pertama…</p>
-    <section class="ticker" data-ticker aria-label="Alert terbaru" aria-live="polite"></section>
-    <aside class="detail" data-detail hidden aria-label="Detail unit"></aside>
+<main class="page" id="main">
+  <div class="page-head">
+    <h1>Dashboard Operasional</h1>
+    <p class="sub">Ringkasan verifikasi penyewa, pengajuan sewa, status armada, dan keterlambatan. MotoGuard tidak melacak posisi motor secara real-time.</p>
   </div>
+
+  <div class="cards" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:20px">
+    <section class="panel panel__body">
+      <p class="muted">Menunggu Verifikasi</p>
+      <p style="font-size:1.8rem;font-weight:600;margin:4px 0"><?= $pendingVerif ?></p>
+      <a class="btn btn--sm" href="/penyewa?f=menunggu">Periksa penyewa</a>
+    </section>
+    <section class="panel panel__body">
+      <p class="muted">Pengajuan Sewa Baru</p>
+      <p style="font-size:1.8rem;font-weight:600;margin:4px 0"><?= $pendingReq ?></p>
+      <a class="btn btn--sm" href="/sewa?f=dipesan">Lihat pengajuan</a>
+    </section>
+    <section class="panel panel__body">
+      <p class="muted">Armada Tersedia / Disewa</p>
+      <p style="font-size:1.8rem;font-weight:600;margin:4px 0"><?= $fleet['tersedia'] ?? 0 ?> <span class="muted">/ <?= $fleet['disewa'] ?? 0 ?></span></p>
+      <p class="muted" style="margin:0 0 8px">Perawatan: <?= $fleet['perawatan'] ?? 0 ?></p>
+      <a class="btn btn--sm" href="/armada">Kelola armada</a>
+    </section>
+    <section class="panel panel__body">
+      <p class="muted">Keterlambatan &amp; Insiden</p>
+      <p style="font-size:1.8rem;font-weight:600;margin:4px 0"><?= count($overdue) ?> <span class="muted">telat · <?= $openAlerts ?> terbuka</span></p>
+      <a class="btn btn--sm" href="/insiden">Tangani insiden</a>
+    </section>
+  </div>
+
+  <section class="panel panel__body">
+    <h2>Sewa Lewat Jatuh Tempo</h2>
+    <?php if ($overdue === []) { ?>
+      <p class="muted">Tidak ada transaksi aktif yang melewati jadwal pengembalian.</p>
+    <?php } else { ?>
+      <table class="table">
+        <thead><tr><th>Kode</th><th>Unit</th><th>Penyewa</th><th>Jatuh Tempo (WIB)</th><th></th></tr></thead>
+        <tbody>
+        <?php foreach ($overdue as $o) { ?>
+          <tr>
+            <td class="mono"><?= e((string) $o['code']) ?></td>
+            <td><span class="plate"><?= e((string) $o['plate']) ?></span> <span class="muted"><?= e((string) $o['model']) ?></span></td>
+            <td><?= e((string) $o['renter_name']) ?></td>
+            <td class="mono bad"><?= e(wib((string) $o['end_at'], 'd/m/Y H:i')) ?></td>
+            <td><a class="btn btn--sm" href="/sewa?id=<?= (int) $o['id'] ?>&amp;kembali=1">Proses kembali</a></td>
+          </tr>
+        <?php } ?>
+        </tbody>
+      </table>
+    <?php } ?>
+  </section>
 </main>
-<script type="application/json" id="boot"><?= json_script($boot) ?></script>

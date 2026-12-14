@@ -154,6 +154,18 @@ final class Seeder
                 $this->clock->now()->modify('+2 years')->format('Y-m-d'), $verif, $note, $score, (int) $bl, $created,
             ]);
             $new += $ins->rowCount();
+            // Sinkronkan juga payload terenkripsi bila DATA_ENCRYPTION_KEY tersedia.
+            if (Env::get('DATA_ENCRYPTION_KEY') !== null && Env::get('DATA_ENCRYPTION_KEY') !== '') {
+                $rid = (int) $this->db->query('SELECT id FROM renters WHERE code = ' . $this->db->quote($code))->fetchColumn();
+                if ($rid > 0) {
+                    (new \MotoGuard\Repo\RenterPrivateDataRepo($this->db, $this->clock, $this->appKey))->upsert($rid, [
+                        'full_name' => $name,
+                        'birth_date' => $birth,
+                        'gender' => $g,
+                        'phone_number' => $phone,
+                    ]);
+                }
+            }
         }
 
         return $new;

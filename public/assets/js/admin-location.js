@@ -1,0 +1,139 @@
+// Peta Lokasi Penyewa (Admin): hanya cabang rental, lokasi pendaftaran (biru), dan titik rumah (hijau).
+// Tidak menyimpan koordinat ke localStorage/sessionStorage dan tidak menampilkan lokasi motor berjalan.
+import { api, esc, toast } from './app.js';
+
+const bootEl = document.getElementById('loc-boot');
+const mapEl = document.querySelector('[data-loc-map]');
+if (bootEl && mapEl && window.L) {
+  const boot = JSON.parse(bootEl.textContent);
+  const L = window.L;
+  const map = L.map(mapEl).setView([boot.branch.lat, boot.branch.lng], 12);
+  L.tileLayer(boot.tileUrl, { maxZoom: 19, attribution: '&copy; OpenStreetMap contributors' }).addTo(map);
+
+  const layer = L.layerGroup().addTo(map);
+  const listEl = document.querySelector('[data-loc-list]');
+  const emptyEl = document.querySelector('[data-loc-empty]');
+  const detailEl = document.querySelector('[data-loc-detail]');
+  const searchEl = document.querySelector('[data-loc-search]');
+
+  let statusFilter = 'semua';
+  let typeFilter = 'semua';
+  let query = '';
+  let points = [];
+
+  const SOURCE_LABEL = {
+    browser_gps: 'Browser GPS (pendaftaran)',
+    browser_gps_at_home: 'Browser GPS (pernyataan di rumah)',
+    map_pin: 'Pin manual penyewa',
+    admin_pin: 'Koreksi petugas',
+  };
+
+  function pinIcon(color) {
+    return L.divIcon({
+      className: 'loc-pin',
+      html: `<span style="display:inline-block;width:16px;height:16px;border-radius:50%;background:${color};border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4)"></span>`,
+      iconSize: [16, 16],
+      iconAnchor: [8, 8],
+    });
+  }
+
+  function formatAddress(addr) {
+    if (!addr || typeof addr !== 'object') return '—';
+    return [addr.street, addr.rt_rw, addr.kelurahan, addr.kecamatan, addr.city, addr.province, addr.postal_code]
+      .filter(Boolean)
+      .join(', ') || '—';
+  }
+
+  function showDetail(p) {
+    if (!detailEl) return;
+    const kindLabel = p.location_type === 'home' ? 'Titik rumah (diisi/dipilih penyewa)' : 'Lokasi pendaftaran';
+    const rel = p.active_rental
+      ? `<p class="notice notice--info">Relasi transaksi: Motor <b>${esc(p.active_rental.model)} (${esc(p.active_rental.plate)})</b> sedang disewa oleh ${esc(p.renter_name)} (${esc(p.active_rental.code)}). <i>Ini bukan lokasi kendaraan saat ini.</i></p>`
+      : '<p class="muted">Tidak ada transaksi sewa aktif.</p>';
+    detailEl.innerHTML = `
+      <div class="panel__head">
+        <h2>${esc(p.renter_code)} · ${esc(p.renter_name)}</h2>
+        <button type="button" class="btn btn--text btn--sm" data-close-detail>Tutup</button>
+      </div>
+      <div class="panel__body">
+        <dl class="kv">
+          <dt>Kategori titik</dt><dd>${esc(kindLabel)}</dd>
+          <dt>Sumber data</dt><dd>${esc(SOURCE_LABEL[p.source] || p.source)}</dd>
+          <dt>Waktu tercatat (UTC)</dt><dd class="mono">${esc(p.received_at)}</dd>
+          <dt>Akurasi</dt><dd class="mono">${p.accuracy_m !== null ? `±${esc(String(p.accuracy_m))} m` : '—'}</dd>
+          <dt>Status alamat</dt><dd><b>${esc(p.verification_status === 'reviewed' ? 'Diperiksa petugas' : 'Belum diverifikasi petugas')}</b></dd>
+          ${p.location_type === 'home' ? `<dt>Alamat domisili</dt><dd>${esc(formatAddress(p.address))}</dd>` : ''}
+        </dl>
+        ${rel}
+      </div>`;
+    detailEl.hidden = false;
+    detailEl.querySelector('[data-close-detail]')?.addEventListener('click', () => { detailEl.hidden = true; });
+  }
+
+  function render(data) {
+    layer.clearLayers();
+    points = data.points || [];
+
+    // 1. Pin cabang rental
+    const b = data.branch || boot.branch;
+    L.marker([b.lat, b.lng], { icon: pinIcon('#d97706') })
+      .bindPopup(`<b>${esc(b.name)}</b><br>${esc(b.address)}<br><small>Cabang rental</small>`)
+      .addTo(layer);
+
+    listEl.innerHTML = '';
+    emptyEl.hidden = points.length > 0;
+
+    for (const p of points) {
+      if (p.lat === null || p.lng === null) continue;
+      const color = p.location_type === 'home' ? '#16a34a' : '#2563eb';
+      const marker = L.marker([p.lat, p.lng], { icon: pinIcon(color) }).addTo(layer);
+      marker.on('click', () => showDetail(p));
+
+      const li = document.createElement('li');
+      li.className = 'fleet__row';
+      li.innerHTML = `
+        <button type="button" class="btn btn--text" style="width:100%;text-align:left;justify-content:space-between">
+          <span><b>${esc(p.renter_code)}</b> ${esc(p.renter_name)}</span>
+          <span class="pill pill--${p.location_type === 'home' ? 'ok' : 'move'}">${p.location_type === 'home' ? 'Rumah' : 'Daftar'}</span>
+        </button>`;
+      li.querySelector('button').addEventListener('click', () => {
+        map.setView([p.lat, p.lng], 15);
+        showDetail(p);
+      });
+      listEl.appendChild(li);
+    }
+  }
+
+  async function load() {
+    const qs = new URLSearchParams({ status: statusFilter, type: typeFilter, q: query });
+    try {
+      const data = await api(`/api/admin/locations?${qs.toString()}`);
+      render(data);
+    } catch (e) {
+      toast(e.message || 'Gagal memuat peta lokasi penyewa', 'danger');
+    }
+  }
+
+  document.querySelector('[data-loc-status]')?.addEventListener('click', (ev) => {
+    const b = ev.target.closest('[data-status]');
+    if (!b) return;
+    statusFilter = b.dataset.status;
+    document.querySelectorAll('[data-status]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    load();
+  });
+
+  document.querySelector('[data-loc-type]')?.addEventListener('click', (ev) => {
+    const b = ev.target.closest('[data-type]');
+    if (!b) return;
+    typeFilter = b.dataset.type;
+    document.querySelectorAll('[data-type]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    load();
+  });
+
+  searchEl?.addEventListener('input', () => {
+    query = searchEl.value.trim();
+    load();
+  });
+
+  load();
+}

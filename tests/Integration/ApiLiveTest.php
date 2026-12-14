@@ -9,6 +9,20 @@ use MotoGuard\Support\Seeder;
 
 final class ApiLiveTest extends DbTestCase
 {
+    protected function setUp(): void
+    {
+        parent::setUp();
+        putenv('APP_ENV=dev');
+        putenv('LEGACY_GPS_DEMO=true');
+    }
+
+    protected function tearDown(): void
+    {
+        putenv('APP_ENV');
+        putenv('LEGACY_GPS_DEMO');
+        parent::tearDown();
+    }
+
     public function testRequiresSession(): void
     {
         $res = $this->request('GET', '/api/live');

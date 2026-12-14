@@ -12,9 +12,18 @@ final class IngestTest extends DbTestCase
     protected function setUp(): void
     {
         parent::setUp();
+        putenv('APP_ENV=dev');
+        putenv('LEGACY_GPS_DEMO=true');
         $db = self::pdo();
         $db->exec("INSERT INTO units (id, code, plate, model, daily_rate) VALUES (1, 'MTR-001', 'D 4521 ABC', 'Honda Vario 160', 100000)");
         $db->exec("INSERT INTO devices (id, unit_id, kind) VALUES ('sim-01', 1, 'sim'), ('lepas', NULL, 'traccar')");
+    }
+
+    protected function tearDown(): void
+    {
+        putenv('APP_ENV');
+        putenv('LEGACY_GPS_DEMO');
+        parent::tearDown();
     }
 
     /**

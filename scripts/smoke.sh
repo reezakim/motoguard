@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Smoke test end-to-end terhadap app yang sedang jalan.
+# Smoke test end-to-end terhadap app operasional MotoGuard (non-GPS).
 # Pakai: scripts/smoke.sh [BASE_URL]   (default http://localhost:8080)
 # Kredensial: SMOKE_EMAIL + SMOKE_PASSWORD bila diberikan. Jika tidak, script membuat user
 # sementara (sandi acak) lewat container app dan menghapusnya di akhir — tidak membaca .env.
@@ -7,7 +7,6 @@ set -euo pipefail
 BASE="${1:-${BASE_URL:-http://localhost:8080}}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 COMPOSE=(docker compose -f "$ROOT/compose.yaml" -f "$ROOT/compose.dev.yaml")
-# Di VPS (tanpa compose.dev): COMPOSE_FILES="-f compose.yaml" scripts/smoke.sh https://...
 [[ -n "${COMPOSE_FILES:-}" ]] && read -r -a COMPOSE <<<"docker compose $COMPOSE_FILES"
 EMAIL="${SMOKE_EMAIL:-}"
 PASS="${SMOKE_PASSWORD:-}"
@@ -41,7 +40,10 @@ body="$(curl -s -w '\n%{http_code}' "$BASE/healthz")"
 check "GET /healthz" 200 "${body##*$'\n'}"
 if [[ "${body%$'\n'*}" == '{"ok":true,"db":true}' ]]; then ok "healthz db=true"; else bad "healthz body: ${body%$'\n'*}"; fi
 
-check "GET /api/live tanpa sesi → 401" 401 "$(curl -s -o /dev/null -w '%{http_code}' "$BASE/api/live")"
+check "GET /api/admin/renters tanpa sesi → 401" 401 "$(curl -s -o /dev/null -w '%{http_code}' "$BASE/api/admin/renters")"
+check "GET /api/customer/profile tanpa sesi → 401" 401 "$(curl -s -o /dev/null -w '%{http_code}' "$BASE/api/customer/profile")"
+check "GET /register publik → 200" 200 "$(curl -s -o /dev/null -w '%{http_code}' "$BASE/register")"
+check "GET /rekap dihapus → 404" 404 "$(curl -s -o /dev/null -w '%{http_code}' "$BASE/rekap")"
 
 csrf="$(curl -s -c "$JAR" "$BASE/login" | grep -o 'name="_csrf" value="[^"]*"' | sed 's/.*value="//;s/"$//' || true)"
 if [[ -n "$csrf" ]]; then ok "token CSRF di /login"; else bad "token CSRF tidak ditemukan"; fi
@@ -52,11 +54,9 @@ check "POST /login tanpa CSRF → 403" 403 "$(curl -s -o /dev/null -w '%{http_co
 check "POST /login → 303" 303 "$(curl -s -o /dev/null -w '%{http_code}' -b "$JAR" -c "$JAR" \
   --data-urlencode "email=$EMAIL" --data-urlencode "password=$PASS" --data-urlencode "_csrf=$csrf" "$BASE/login")"
 
-live="$(curl -s -w '\n%{http_code}' -b "$JAR" "$BASE/api/live?since=0")"
-check "GET /api/live dengan sesi" 200 "${live##*$'\n'}"
-if grep -q '"units":\[{' <<<"${live%$'\n'*}"; then ok "/api/live berisi unit"; else bad "/api/live tanpa unit"; fi
-
-check "GET / dengan sesi" 200 "$(curl -s -o /dev/null -w '%{http_code}' -b "$JAR" "$BASE/")"
+check "GET / dashboard dengan sesi petugas → 200" 200 "$(curl -s -o /dev/null -w '%{http_code}' -b "$JAR" "$BASE/")"
+check "GET /customer dengan sesi petugas → 403" 403 "$(curl -s -o /dev/null -w '%{http_code}' -b "$JAR" "$BASE/customer")"
+check "GET /api/admin/locations tanpa izin khusus → 403" 403 "$(curl -s -o /dev/null -w '%{http_code}' -b "$JAR" "$BASE/api/admin/locations")"
 
 if [[ $fail -ne 0 ]]; then echo "SMOKE GAGAL"; exit 1; fi
 echo "SMOKE HIJAU"

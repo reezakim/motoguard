@@ -12,18 +12,19 @@ use MotoGuard\Rules\Escalation;
  * @var array<string, int> $counts
  * @var array<string, mixed>|null $detail
  * @var list<array<string, mixed>> $log
- * @var array<string, mixed> $boot
+ * @var list<array<string, mixed>> $units
  */
 $sevPill = ['kritis' => 'critical', 'bahaya' => 'danger', 'peringatan' => 'warn', 'info' => 'off'];
-$icons = ['geofence_exit' => 'flag', 'geofence_return' => 'map-pin', 'overspeed' => 'gauge', 'signal_lost' => 'antenna-bars-off',
-    'signal_back' => 'antenna-bars-5', 'overdue' => 'clock', 'battery_cut' => 'plug-connected-x', 'theft_suspect' => 'alert-triangle',
-    'engine_cut' => 'engine-off', 'engine_restore' => 'engine'];
+$icons = [
+    'overdue' => 'clock', 'keterlambatan' => 'clock', 'gagal_hadir' => 'user-x',
+    'kendala_komunikasi' => 'alert-circle', 'kerusakan_unit' => 'alert-triangle', 'laporan_manual' => 'pencil',
+];
 $link = static fn(array $over): string => '/insiden?' . http_build_query(array_filter($over + ['s' => $state, 'sev' => $sev], static fn($v) => $v !== '' && $v !== 'terbuka'));
 ?>
 <main class="page" id="main">
   <div class="page-head">
-    <h1>Insiden</h1>
-    <p class="sub">Alert dari aturan R4–R6, ngebut, dan pola pelarian. Tanpa tanggapan <?= intdiv(\MotoGuard\Support\Env::int('ESCALATE_SEC', 600), 60) ?> menit → otomatis naik ke pemilik.</p>
+    <h1>Insiden Operasional</h1>
+    <p class="sub">Pencatatan keterlambatan (berdasarkan jatuh tempo sewa), gagal hadir, kendala komunikasi, dan laporan manual petugas. Tanpa tanggapan <?= intdiv(\MotoGuard\Support\Env::int('ESCALATE_SEC', 600), 60) ?> menit → naik ke pemilik.</p>
   </div>
   <div class="filters">
     <nav class="chips" aria-label="Status">
@@ -40,7 +41,7 @@ $link = static fn(array $over): string => '/insiden?' . http_build_query(array_f
   <div class="<?= $detail !== null ? 'split' : '' ?>">
     <div class="table-wrap">
       <?php if ($alerts === []) { ?>
-        <div class="empty"><?= icon('shield-check') ?><?= $state === 'terbuka' ? 'Tidak ada insiden terbuka. Armada aman.' : 'Belum ada insiden tercatat.' ?></div>
+        <div class="empty"><?= icon('shield-check') ?><?= $state === 'terbuka' ? 'Tidak ada insiden operasional terbuka.' : 'Belum ada insiden tercatat.' ?></div>
       <?php } else { ?>
       <table class="table">
         <thead><tr><th>Waktu</th><th>Tingkat</th><th>Kejadian</th><th class="hide-split">Penyewa</th><th>Status</th><th></th></tr></thead>
@@ -61,8 +62,7 @@ $link = static fn(array $over): string => '/insiden?' . http_build_query(array_f
     </div>
 
     <?php if ($detail !== null) {
-        $d = $detail;
-        $data = is_string($d['data']) ? (json_decode($d['data'], true) ?: []) : []; ?>
+        $d = $detail; ?>
     <section class="panel">
       <div class="panel__head"><?= icon($icons[$d['type']] ?? 'alert-circle') ?><h2><?= e(A::TYPES[$d['type']] ?? $d['type']) ?></h2>
         <span class="pill pill--<?= $sevPill[$d['severity']] ?? 'off' ?>"><?= e(A::SEVERITIES[$d['severity']] ?? '') ?></span>
@@ -76,14 +76,10 @@ $link = static fn(array $over): string => '/insiden?' . http_build_query(array_f
           <dt>Eskalasi</dt><dd>Level <?= (int) $d['escalation_level'] ?> · <?= e(Escalation::LEVELS[(int) $d['escalation_level']] ?? 'Petugas') ?></dd>
           <?php if ($d['ack_at'] !== null) { ?><dt>Ditangani</dt><dd><?= e(wib($d['ack_at'], 'd/m H:i')) ?> oleh <?= e($d['ack_name'] ?? 'sistem') ?></dd><?php } ?>
         </dl>
-        <?php if (isset($data['lat']) && $data['lat'] !== null) { ?>
-          <div class="mini-map" id="incident-map" data-lat="<?= e((string) $data['lat']) ?>" data-lng="<?= e((string) $data['lng']) ?>" data-unit="<?= (int) $d['unit_id'] ?>" data-at="<?= e($d['created_at']) ?>" data-alert-type="<?= e($d['type']) ?>"></div>
-          <div data-replay></div>
-        <?php } ?>
         <?php if ($d['ack_at'] === null) { ?>
         <form class="form" data-api="/api/alerts/<?= (int) $d['id'] ?>/ack" data-redirect="reload" data-toast="Insiden ditandai ditangani" novalidate>
           <label class="field"><span class="field__label">Catatan penanganan (opsional)</span>
-            <input class="input" name="note" placeholder="mis. Penyewa ditelepon, sedang menuju garasi."></label>
+            <input class="input" name="note" placeholder="mis. Penyewa dihubungi dan sepakat mengembalikan pukul 16.00."></label>
           <div class="btn-row">
             <button class="btn btn--primary" type="submit"><?= icon('check') ?>Tandai ditangani</button>
             <a class="btn" href="<?= e(A::waLink($d)) ?>" target="_blank" rel="noopener" data-wa="<?= (int) $d['id'] ?>"><?= icon('brand-whatsapp') ?>Kirim WA</a>
@@ -92,7 +88,6 @@ $link = static fn(array $over): string => '/insiden?' . http_build_query(array_f
             <?php } ?>
           </div>
         </form>
-        <p class="field__hint">WA memakai nomor demo; template: “<?= e(A::waText($d)) ?>”</p>
         <?php } ?>
         <h3>Log tindakan</h3>
         <?php if ($log === []) { ?><p class="muted">Belum ada tindakan.</p><?php } else { ?>
@@ -106,5 +101,29 @@ $link = static fn(array $over): string => '/insiden?' . http_build_query(array_f
     </section>
     <?php } ?>
   </div>
-  <script type="application/json" id="boot"><?= json_script($boot) ?></script>
+
+  <section class="panel panel__body" style="margin-top:20px">
+    <h2>Catat Insiden Operasional Manual</h2>
+    <form class="form" data-api="/api/alerts" data-method="POST" data-redirect="reload" data-toast="Insiden operasional dicatat" novalidate>
+      <p class="notice notice--danger" data-form-error hidden role="alert"></p>
+      <div class="form-grid">
+        <label class="field"><span class="field__label">Unit</span>
+          <select class="select" name="unit_id" required>
+            <option value="">Pilih unit…</option>
+            <?php foreach ($units as $u) { ?><option value="<?= (int) $u['id'] ?>"><?= e($u['plate'] . ' · ' . $u['model']) ?></option><?php } ?>
+          </select></label>
+        <label class="field"><span class="field__label">Jenis insiden</span>
+          <select class="select" name="type">
+            <?php foreach (A::OPERATIONAL_TYPES as $tk => $tl) { ?><option value="<?= e($tk) ?>"><?= e($tl) ?></option><?php } ?>
+          </select></label>
+        <label class="field"><span class="field__label">Tingkat</span>
+          <select class="select" name="severity">
+            <?php foreach (A::SEVERITIES as $sk => $sl) { ?><option value="<?= e($sk) ?>"<?= $sk === 'peringatan' ? ' selected' : '' ?>><?= e($sl) ?></option><?php } ?>
+          </select></label>
+        <label class="field span-2"><span class="field__label">Keterangan / kronologi</span>
+          <input class="input" type="text" name="message" required placeholder="mis. Penyewa belum merespons konfirmasi jadwal pengembalian." maxlength="500"></label>
+      </div>
+      <button class="btn btn--primary" type="submit">Simpan insiden</button>
+    </form>
+  </section>
 </main>

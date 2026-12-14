@@ -118,12 +118,29 @@ window.addEventListener('hashchange', () => {
   if (units.has(Number(h[1]))) select(Number(h[1]), true); else pendingSelect = Number(h[1]);
 });
 
+// Mode presentasi: sekali di awal, zoom ke kumpulan motor agar plat terbaca dari belakang kelas.
+let fitted = false;
+function fitUnits() {
+  const all = [...units.values()].map((s) => s.data).filter((d) => d.lat != null);
+  const rented = all.filter((d) => d.rental_id);
+  const pts = (rented.length >= 2 ? rented : all).map((d) => [d.lat, d.lng]);
+  if (pts.length === 0) return false;
+  // Ruang bawah untuk ticker alert yang melayang.
+  // Tunda sampai layout & animasi fit zona awal selesai; Leaflet mengabaikan zoom baru di tengah animasi.
+  setTimeout(() => {
+    mapApi.map.invalidateSize();
+    mapApi.map.fitBounds(pts, { paddingTopLeft: [60, 60], paddingBottomRight: [60, 240], maxZoom: 15 });
+  }, 600);
+  return true;
+}
+
 let failures = 0;
 async function poll() {
   try {
     const data = await api(`/api/live?since=${since}`);
     since = data.now;
     apply(data);
+    if (!fitted && document.body.classList.contains('is-present')) fitted = fitUnits();
     if (pendingSelect !== null && units.has(pendingSelect)) { select(pendingSelect, true); pendingSelect = null; }
     failures = 0;
     statusEl.hidden = units.size > 0 && [...units.values()].some((s) => s.disp);
