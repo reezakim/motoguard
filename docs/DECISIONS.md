@@ -48,3 +48,10 @@
 - 2026-12-09 — Tombol WA memakai nomor demo fiktif (`WA_DEMO_NUMBER`, default 6281200000000) karena no HP penyewa hanya disimpan tersamar; klik dicatat di log tindakan.
 - 2026-12-09 — Matikan mesin wajib ketik plat (spasi/huruf besar diabaikan); hidupkan cukup konfirmasi. Tekan dua kali → perintah yang sama. Efek ke unit_live hanya saat ack `ok` pertama (idempoten). Panel unit mempertahankan slot tindakan saat data live masuk.
 - 2026-12-09 — Replay dari insiden: jendela −20/+10 mnt di sekitar kejadian; warna jejak per kecepatan ≤40 / 41–70 / >70 km/j (biru/kuning/merah status); maks 4000 titik, outlier dibuang.
+
+- 2026-12-14 — Revisi produk menjadi sistem operasional rental non-GPS dua portal (Portal Penyewa + Dashboard Admin/Petugas) — tidak ada integrasi GPS fisik kendaraan; peta dibatasi pada cabang, titik pendaftaran one-shot, dan titik rumah penyewa.
+- 2026-12-14 — Pemisahan kunci kriptografi (`APP_KEY` HMAC, `DATA_ENCRYPTION_KEY` AES-256-GCM PII/lokasi/MFA, `DOCUMENT_ENCRYPTION_KEY` AES-256-GCM dokumen privat) — fail-closed tanpa fallback plaintext.
+- 2026-12-14 — Menggunakan `spomky-labs/otphp` (^11.6) untuk TOTP MFA admin + recovery codes ber-hash Argon2id dan re-autentikasi 10 menit untuk aksi sensitif — memakai library kriptografi terpelihara, bukan implementasi sendiri.
+- 2026-12-14 — Sanitasi dokumen unggahan wajib GD decode/re-encode (`ext-gd`) dan penyimpanan privat luar webroot (`PRIVATE_STORAGE_DIR`) — membuang EXIF/metadata dan menolak upload secara fail-closed bila decode gagal.
+- 2026-12-14 — Penghapusan modul Rekap Keuangan (`/rekap`, `/api/rekap`) dan pematikan endpoint telematics/GPS (`/ingest/*`, `/api/live`, `/replay`, `/api/units/*/engine`, `/demo*`) di production (`APP_ENV=prod` → 404) secara non-destruktif terhadap tabel legacy.
+- 2026-12-14 — Backup DB & private storage dienkripsi streaming dengan `age` (`umask 077`, fail-closed tanpa `BACKUP_AGE_RECIPIENT`, tanpa dump plaintext di disk) dan diverifikasi dengan restore drill.

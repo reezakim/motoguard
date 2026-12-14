@@ -23,7 +23,7 @@ final class RentalRepo
      */
     public function blocking(\DateTimeImmutable $start, \DateTimeImmutable $end, ?int $unitId = null, ?int $exceptRental = null): array
     {
-        $sql = "SELECT x.id, x.code, x.unit_id, r.name AS renter, x.status, x.start_at, x.end_at
+        $sql = "SELECT x.id, x.code, x.unit_id, x.renter_id, COALESCE(r.name, r.code) AS renter, x.status, x.start_at, x.end_at
                 FROM rentals x JOIN renters r ON r.id = x.renter_id
                 WHERE x.status IN ('dipesan', 'aktif') AND x.start_at < ? AND (x.end_at > ? OR x.status = 'aktif')";
         $args = [$end->format('Y-m-d H:i:s.v'), $start->format('Y-m-d H:i:s.v')];
@@ -78,7 +78,7 @@ final class RentalRepo
 
     public const FILTERS = ['berjalan' => 'Berjalan', 'telat' => 'Telat', 'dipesan' => 'Dipesan', 'selesai' => 'Selesai', 'batal' => 'Batal', 'semua' => 'Semua'];
 
-    private const SELECT = 'SELECT x.*, u.code AS unit_code, u.plate, u.model, r.code AS renter_code, r.name AS renter_name,
+    private const SELECT = 'SELECT x.*, u.code AS unit_code, u.plate, u.model, r.code AS renter_code, COALESCE(r.name, r.code) AS renter_name,
             r.phone_masked, r.verification, r.blacklisted, z.name AS zone_name,
             CASE WHEN x.status = \'aktif\' AND l.in_zone = 0 THEN l.out_since END AS out_since
         FROM rentals x JOIN units u ON u.id = x.unit_id JOIN renters r ON r.id = x.renter_id LEFT JOIN zones z ON z.id = x.zone_id

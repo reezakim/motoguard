@@ -1,5 +1,5 @@
 # PROGRESS
-Sprint aktif: **S5** · Task berikut: **S5-01**
+Sprint aktif: **selesai (S0–S5)** · Task berikut: —
 (Perbarui 2 baris di atas setiap selesai task. Centang task di file sprint-nya, bukan di sini.)
 
 ## Ringkasan per sprint (≤8 baris per sprint: jadi, ditunda, cara coba)
@@ -35,6 +35,23 @@ Sprint aktif: **S5** · Task berikut: **S5-01**
 - Test: 162 lulus, lint bersih, smoke hijau.
 - Coba: panel unit → "Matikan mesin" / "Replay 30 mnt"; `/insiden` → pilih baris → peta mini + replay.
 
+### S5 — Demo, polish, deploy (selesai 2026-12-10)
+- Jadi: `/demo` + `/api/demo/*` (6 skenario, riwayat, reset) + Shift+1..6 di Peta Live; mode presentasi (≥ 18px, zoom ke unit disewa, tombol di top bar); `/tentang`; halaman error 503 rapi saat DB mati + simulator reconnect DB; QA desain/a11y (checklist di atas); APP_ENV=prod dipaksa di compose.yaml; `scripts/backup.sh`; README.
+- Verifikasi nyata: alert skenario telat 3 dtk, ngebut 11 dtk, aki 43 dtk, sinyal kembali 2 dtk; **keluar zona 282 dtk** (jarak nyata, tidak dipalsukan, AC ≤ 60 dtk tidak terpenuhi). README diikuti dari salinan bersih (tanpa .git/.env/vendor) → smoke hijau, 171 test lulus. Prod lewat https://motoguard.nekahost.com: smoke hijau, 8 marker, 4 berpindah dalam 4 dtk.
+- Test: 171 lulus, lint bersih. Belum: uji HP sungguhan (Traccar Client) — format JSON hanya diuji via test.
+- Tidak ada commit git untuk S5 (permintaan pengguna 2026-12-10).
+
+## QA desain S5-04 (2026-12-10, 1366×768, Playwright)
+- [x] Tidak ada hex di luar tokens.css (grep kosong).
+- [x] Tidak ada emoji di templates/public (grep kosong).
+- [x] Tidak ada linear/radial-gradient, backdrop-filter, box-shadow berwarna.
+- [x] Kontras teks ≥ 4.5:1: semua token teks pada paper/surface lolos; 3 pasangan di surface-sunk (4,35–4,41) diperbaiki dengan token `--surface-select` (≥ 4,63) untuk baris terpilih, notice, estimasi, kartu reset.
+- [x] Status = teks + titik/ikon (pill, marker chevron, alert dengan ikon), tidak hanya warna.
+- [x] Fokus keyboard terlihat: 40× Tab di /, /penyewa, /sewa, /insiden, /demo, semua punya cincin fokus.
+- [x] 1366×768: peta 75% lebar; 10 halaman tanpa scroll horizontal; semua input berlabel, semua tombol/tautan punya nama.
+- [x] Empty/loading/error: tabel kosong (.empty), skeleton rail & riwayat demo, "Menunggu sinyal pertama…", "Koneksi terputus", halaman 503 DB.
+- [x] Screenshot /, /insiden, /penyewa dinilai terhadap tabel larangan: tidak ada temuan.
+
 ## Blocker
 _tidak ada_
 
@@ -46,3 +63,20 @@ _tidak ada_
 - /api/live `alerts` = daftar alert terbuka (bukan "baru sejak since"); klien membandingkan id → alert baru muncul, yang di-ack hilang.
 - S3: R1 gagal → penyewa tidak disimpan; R3 cocok blacklist → disimpan `ditolak`; sewa aktif yang telat memblok ketersediaan sampai dikembalikan; serah terima ≤ 2 jam lebih awal gratis; denda telat dibulatkan per Rp 100 (detail di DECISIONS.md).
 - S4: alert info langsung ter-ack; eskalasi menaikkan severity 1 tingkat + log alert_actions; replay insiden −20/+10 mnt; nomor WA demo dari `WA_DEMO_NUMBER`.
+- S5-01: skenario `luar_zona` butuh ±5 mnt (diukur 282 dtk, gas 55–65 km/j di bawah ambang ngebut) karena jarak nyata Pasteur → batas Cimahi ±4 km; AC "≤ 60 dtk" tidak dipaksakan dengan lompatan posisi palsu. Skenario lain: telat 3 dtk, ngebut 11 dtk, aki dicabut 43 dtk, sinyal kembali 2 dtk. Kartu /demo menampilkan perkiraan waktu.
+- S5-01: pilih unit otomatis = unit disewa yang tidak hilang sinyal/mati mesin; untuk luar_zona & curi diambil yang terdekat ke Pasteur. Reset = ack semua alert terbuka, perintah hidupkan mesin, sewa telat diperpanjang 3 jam.
+- Atas permintaan pengguna (2026-12-10): commit git tidak dilakukan lagi; task cukup dicentang.
+- S5-02: mode presentasi = ?present=1 atau tombol layar di top bar Peta Live; huruf min 18px (plat, ringkasan, jam), label nav disembunyikan, peta zoom ke unit disewa sekali di awal (ditunda 600 ms karena Leaflet membuang zoom di tengah animasi).
+- S5-03: koneksi DB gagal → 503 + halaman error bergaya (pesan cara memperbaiki, tanpa detail teknis), JSON {code: DB_UNAVAILABLE}; simulator kini membuat ulang koneksi PDO setelah DB restart (sebelumnya macet "gone away" selamanya); /tentang berisi kejujuran data, R1–R6, atribusi.
+- S5-05: compose.yaml memaksa APP_ENV=prod untuk app/worker/simulator (dev override = dev) agar .env lama tidak membocorkan detail error; scripts/backup.sh = mysqldump --single-transaction → gzip, dicek "Dump completed", rotasi 7 (diuji 9× → 7 file; restore ke DB sementara cocok 8 unit/26 sewa). Smoke prod dijalankan saat rebuild akhir.
+
+
+---
+
+### Revisi Produk MotoGuard (Phase 0 – Phase 5, selesai 2026-12-14)
+- **Phase 0**: Ekstraksi spesifikasi ke `docs/antigravity/`, audit baseline lengkap, matriks route-role, inventaris dependensi GPS/keuangan.
+- **Phase 1**: Migrasi `006_customer_portal_roles.sql`, RBAC default-deny (`admin`, `petugas` dengan permission granular, `penyewa`), portal penyewa terpisah (`/register`, `/customer`, `/customer/profil`, `/customer/katalog`, `/customer/riwayat`), ownership check & anti-IDOR.
+- **Phase 2**: Migrasi `007_locations_consents_audit.sql`, AES-256-GCM `Crypto`, lokasi pendaftaran one-shot (`getCurrentPosition` + fallback `map_pin`), titik rumah/domisili terenkripsi, `consent_records`, `audit_logs`, dan Peta Lokasi Penyewa admin (`/lokasi`, `/api/admin/locations`).
+- **Phase 3**: Migrasi `008_private_data_documents_mfa.sql`, `ext-gd` + `ImageSanitizer`, `DocumentStorage` luar webroot, `RenterPrivateDataRepo` + `bin/backfill-private-data.php`, MFA TOTP (`spomky-labs/otphp`) + recovery codes, re-authentication, idle & absolute session timeouts, redaksi PII logger, backup/restore terenkripsi `age` + restore drill lulus.
+- **Phase 4**: Migrasi `009_operational_rentals_incidents.sql`, revisi operasional armada/sewa/serah terima/pengembalian non-GPS (biaya tambahan manual beralasan, kondisi motor, R6 berbasis bukti), insiden operasional manual, worker non-GPS, penghapusan `/rekap`.
+- **Phase 5**: Hardening `compose.yaml` (hapus simulator produksi, `DEMO_MODE=false`, volume `private_uploads`), gating endpoint telematics/demo ke 404 di produksi (`ProductionHardeningTest`), pembaruan seluruh dokumen produk/arsitektur/deploy.

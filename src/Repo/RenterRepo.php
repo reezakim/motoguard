@@ -8,10 +8,13 @@ use PDO;
 
 final class RenterRepo
 {
-    public function __construct(private PDO $db) {}
+    public function __construct(
+        private PDO $db,
+        private ?RenterPrivateDataRepo $privateData = null,
+    ) {}
 
     /**
-     * @param string $filter semua|cek|blacklist|ditolak
+     * @param string $filter semua|menunggu|cek|blacklist|ditolak
      *
      * @return list<array<string, mixed>>
      */
@@ -20,34 +23,56 @@ final class RenterRepo
         $where = ['1 = 1'];
         $args = [];
         $where[] = match ($filter) {
+            'menunggu' => "r.verification IN ('menunggu_verifikasi', 'perlu_perbaikan', 'belum')",
             'cek' => "r.verification = 'perlu_cek_manual'",
             'blacklist' => 'r.blacklisted = 1',
             'ditolak' => "r.verification = 'ditolak'",
             default => '1 = 1',
         };
         if ($q !== '') {
-            $where[] = '(r.name LIKE ? OR r.code LIKE ?)';
-            $args[] = '%' . $q . '%';
-            $args[] = '%' . $q . '%';
+            if ($this->privateData !== null) {
+                $matchedIds = $this->privateData->findRenterIdsByExactName($q);
+                $clauses = ['r.code LIKE ?', 'r.name LIKE ?'];
+                $args[] = '%' . $q . '%';
+                $args[] = '%' . $q . '%';
+                if ($matchedIds !== []) {
+                    $placeholders = implode(',', array_fill(0, count($matchedIds), '?'));
+                    $clauses[] = "r.id IN ({$placeholders})";
+                    array_push($args, ...$matchedIds);
+                }
+                $where[] = '(' . implode(' OR ', $clauses) . ')';
+            } else {
+                $where[] = '(r.name LIKE ? OR r.code LIKE ?)';
+                $args[] = '%' . $q . '%';
+                $args[] = '%' . $q . '%';
+            }
         }
         $st = $this->db->prepare(
             'SELECT r.id, r.code, r.name, r.nik_masked, r.phone_masked, r.gender, r.birth_date, r.sim_valid_until,
-                    r.verification, r.verification_note, r.risk_score, r.blacklisted, r.created_at,
+                    r.verification, r.verification_note, r.customer_note, r.reviewed_by, r.reviewed_at,
+                    r.risk_score, r.blacklisted, r.created_at,
                     (SELECT COUNT(*) FROM rentals x WHERE x.renter_id = r.id AND x.status <> \'batal\') AS rentals,
                     (SELECT COUNT(*) FROM rentals x WHERE x.renter_id = r.id AND x.status = \'aktif\') AS active
              FROM renters r WHERE ' . implode(' AND ', $where) . ' ORDER BY r.code',
         );
         $st->execute($args);
+        $rows = $st->fetchAll();
 
-        return $st->fetchAll();
+        return $this->privateData !== null
+            ? array_map(fn(array $r): array => $this->privateData->hydrateRow($r), $rows)
+            : $rows;
     }
 
     /** @return array<string, int> */
     public function counts(): array
     {
         $row = $this->db->query(
-            "SELECT COUNT(*) semua, SUM(verification = 'perlu_cek_manual') cek, SUM(blacklisted = 1) blacklist,
-                    SUM(verification = 'ditolak') ditolak FROM renters",
+            "SELECT COUNT(*) semua,
+                    SUM(verification IN ('menunggu_verifikasi', 'perlu_perbaikan', 'belum')) menunggu,
+                    SUM(verification = 'perlu_cek_manual') cek,
+                    SUM(blacklisted = 1) blacklist,
+                    SUM(verification = 'ditolak') ditolak
+             FROM renters",
         )->fetch();
 
         return array_map('intval', $row ?: []);
@@ -59,8 +84,11 @@ final class RenterRepo
         $st = $this->db->prepare('SELECT * FROM renters WHERE id = ?');
         $st->execute([$id]);
         $r = $st->fetch();
+        if ($r === false) {
+            return null;
+        }
 
-        return $r === false ? null : $r;
+        return $this->privateData !== null ? $this->privateData->hydrateRow($r) : $r;
     }
 
     /**
@@ -71,15 +99,26 @@ final class RenterRepo
     public function matches(string $nikHmac, string $phoneHmac, ?int $exceptId = null): array
     {
         $st = $this->db->prepare(
-            'SELECT code, name, blacklisted, nik_hmac = ? AS same_nik, phone_hmac = ? AS same_phone
+            'SELECT id, code, name, blacklisted, nik_hmac = ? AS same_nik, phone_hmac = ? AS same_phone
              FROM renters WHERE (nik_hmac = ? OR phone_hmac = ?) AND id <> ? ORDER BY code',
         );
         $st->execute([$nikHmac, $phoneHmac, $nikHmac, $phoneHmac, $exceptId ?? 0]);
 
-        return array_map(static fn(array $r): array => [
-            'code' => (string) $r['code'], 'name' => (string) $r['name'], 'blacklisted' => (bool) $r['blacklisted'],
-            'same_nik' => (bool) $r['same_nik'], 'same_phone' => (bool) $r['same_phone'],
-        ], $st->fetchAll());
+        return array_map(function (array $r): array {
+            $name = (string) ($r['name'] ?? '');
+            if ($name === '' && $this->privateData !== null) {
+                $priv = $this->privateData->find((int) $r['id']);
+                $name = is_string($priv['full_name'] ?? null) ? $priv['full_name'] : (string) $r['code'];
+            }
+
+            return [
+                'code' => (string) $r['code'],
+                'name' => $name !== '' ? $name : (string) $r['code'],
+                'blacklisted' => (bool) $r['blacklisted'],
+                'same_nik' => (bool) $r['same_nik'],
+                'same_phone' => (bool) $r['same_phone'],
+            ];
+        }, $st->fetchAll());
     }
 
     public function nextCode(): string

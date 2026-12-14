@@ -4,6 +4,8 @@
   --paper: #F3F0E8;
   --surface: #FBFAF6;
   --surface-sunk: #ECE8DE;
+  /* Latar baris terpilih / kotak info yang memuat teks abu & status: tetap ≥ 4.5:1 (sunk murni hanya 4.35 untuk --st-danger). */
+  --surface-select: color-mix(in srgb, var(--surface-sunk) 60%, var(--surface));
   --line: #DCD6C8;
   --line-strong: #BDB6A4;
   --ink: #17150F;

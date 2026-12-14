@@ -24,6 +24,17 @@ final class Kernel
             foreach ($e->headers as $k => $v) {
                 $res->withHeader($k, $v);
             }
+        } catch (\PDOException $e) {
+            Log::error('db_error', ['path' => $req->path, 'code' => $e->getCode(), 'message' => $e->getMessage()]);
+            if (self::isDbDown($e)) {
+                $res = $this->renderError($req, 503, 'DB_UNAVAILABLE', 'Database tidak bisa dihubungi. Data tidak hilang; muat ulang halaman ini dalam beberapa detik.', [], 'Petugas teknis: periksa layanan db dengan docker compose ps lalu docker compose logs db.');
+                $res->withHeader('Retry-After', '10');
+            } else {
+                $res = $this->renderError($req, 500, 'SERVER_ERROR', $this->debug ? 'PDOException: ' . $e->getMessage() : 'Terjadi kesalahan pada server');
+            }
+        } catch (\MotoGuard\Security\CryptoException $e) {
+            Log::error('crypto_error', ['path' => $req->path, 'message' => $e->getMessage()]);
+            $res = $this->renderError($req, 503, 'CRYPTO_UNAVAILABLE', 'Layanan perlindungan data tidak tersedia. Operasi dibatalkan demi keamanan.');
         } catch (\Throwable $e) {
             Log::error('unhandled', [
                 'path' => $req->path,
@@ -35,11 +46,18 @@ final class Kernel
             $res = $this->renderError($req, 500, 'SERVER_ERROR', $msg);
         }
 
-        return $this->secure($res);
+        return $this->secure($res, $req);
+    }
+
+    /** Koneksi DB gagal / terputus (bukan kesalahan SQL). */
+    public static function isDbDown(\PDOException $e): bool
+    {
+        return (bool) preg_match('/\[(2002|2003|2005|2006|2013|1045|1049|1040|1053)\]|server has gone away|Server shutdown|Connection refused|getaddrinfo/i', $e->getMessage())
+            || in_array((int) $e->getCode(), [2002, 2003, 2005, 2006, 2013, 1045, 1049, 1040, 1053], true);
     }
 
     /** @param array<string, string> $fields */
-    public function renderError(Request $req, int $status, string $code, string $message, array $fields = []): Response
+    public function renderError(Request $req, int $status, string $code, string $message, array $fields = [], string $hint = ''): Response
     {
         if ($req->wantsJson()) {
             $err = ['code' => $code, 'message' => $message];
@@ -49,12 +67,21 @@ final class Kernel
 
             return Response::json(['error' => $err], $status);
         }
-        $title = e($status . ' · ' . $message);
+        $heads = [400 => 'Permintaan tidak valid', 401 => 'Perlu masuk', 403 => 'Akses ditolak', 404 => 'Halaman tidak ditemukan',
+            405 => 'Metode tidak diizinkan', 409 => 'Bentrok data', 419 => 'Sesi kedaluwarsa', 422 => 'Data belum benar',
+            429 => 'Terlalu banyak percobaan', 503 => 'Layanan sedang tidak tersedia'];
+        $head = $heads[$status] ?? 'Terjadi kesalahan';
         $html = '<!doctype html><html lang="id"><head><meta charset="utf-8">'
             . '<meta name="viewport" content="width=device-width,initial-scale=1">'
-            . '<title>' . $title . ' — MotoGuard</title></head><body>'
-            . '<main><h1>' . e((string) $status) . '</h1><p>' . e($message) . '</p>'
-            . '<p><a href="/">Kembali ke Peta Live</a></p></main></body></html>';
+            . '<title>' . e($head) . ' — MotoGuard</title>'
+            . '<link rel="stylesheet" href="/assets/css/tokens.css"><link rel="stylesheet" href="/assets/css/fonts.css">'
+            . '<link rel="stylesheet" href="/assets/css/base.css"><link rel="stylesheet" href="/assets/css/app.css"></head>'
+            . '<body class="is-bare"><main class="error-box panel" id="main">'
+            . '<p class="mono muted">MotoGuard · ' . e((string) $status) . '</p>'
+            . '<h1>' . e($head) . '</h1><p>' . e($message) . '</p>'
+            . ($hint !== '' ? '<p class="muted">' . e($hint) . '</p>' : '')
+            . '<p class="btn-row">' . ($status >= 500 ? '<a class="btn btn--primary" href="' . e($req->path) . '">Muat ulang</a>' : '')
+            . '<a class="btn' . ($status >= 500 ? '' : ' btn--primary') . '" href="/">Kembali ke Beranda</a></p></main></body></html>';
 
         return Response::html($html, $status);
     }
@@ -87,13 +114,14 @@ final class Kernel
         ]);
     }
 
-    private function secure(Response $res): Response
+    private function secure(Response $res, Request $req): Response
     {
+        $geoPolicy = $req->path === '/customer/profil' ? 'geolocation=(self)' : 'geolocation=()';
         $res->withHeader('Content-Security-Policy', self::csp())
             ->withHeader('X-Content-Type-Options', 'nosniff')
             ->withHeader('Referrer-Policy', 'strict-origin-when-cross-origin')
             ->withHeader('X-Frame-Options', 'DENY')
-            ->withHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()')
+            ->withHeader('Permissions-Policy', 'camera=(), microphone=(), ' . $geoPolicy)
             ->withHeader('Cross-Origin-Opener-Policy', 'same-origin');
         if ($this->https) {
             $res->withHeader('Strict-Transport-Security', 'max-age=31536000');

@@ -16,7 +16,7 @@ body.is-map { height: 100vh; overflow: hidden; display: flex; flex-direction: co
   padding: var(--sp-2) var(--sp-3); border-bottom: 1px solid var(--line); cursor: pointer; min-height: 56px;
 }
 .fleet__row:hover { background: color-mix(in srgb, var(--surface-sunk) 60%, transparent); }
-.fleet__row[aria-selected="true"] { background: var(--surface-sunk); box-shadow: inset 3px 0 0 var(--ink); }
+.fleet__row[aria-selected="true"] { background: var(--surface-select); box-shadow: inset 3px 0 0 var(--ink); }
 .fleet__row:focus-visible { box-shadow: inset 0 0 0 2px var(--ink); border-radius: 0; }
 .fleet__meta { grid-column: 1 / 3; font-size: var(--fs-xs); color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fleet__model { font-size: var(--fs-sm); color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -121,6 +121,7 @@ body.is-map { height: 100vh; overflow: hidden; display: flex; flex-direction: co
 .is-present .ticker { width: min(640px, calc(100% - 2 * var(--sp-3))); }
 .is-present .alert__msg { font-size: var(--fs-lg); white-space: normal; }
 .is-present .mk__label { display: block; font-size: var(--fs-sm); }
+.is-present .map-status { font-size: var(--fs-md); }
 
 @media (max-width: 800px) {
   body.is-map { height: auto; overflow: auto; }

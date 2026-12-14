@@ -1,4 +1,8 @@
-# Produksi / demo di VPS: docker compose up -d --build
+# Produksi di VPS: docker compose up -d --build
+# Catatan keamanan:
+# - APP_ENV=prod, DEMO_MODE=false, LEGACY_GPS_DEMO=false dipaksa aktif.
+# - Tidak ada service simulator GPS pada stack produksi.
+# - Dokumen KTP/SIM/selfie disimpan terenkripsi pada volume `private_uploads` di luar webroot public/.
 name: motoguard
 
 x-app: &app
@@ -8,6 +12,10 @@ x-app: &app
   env_file: .env
   environment:
     DB_HOST: db
+    APP_ENV: prod
+    DEMO_MODE: "false"
+    LEGACY_GPS_DEMO: "false"
+    PRIVATE_STORAGE_DIR: /var/lib/motoguard/private
   depends_on:
     db:
       condition: service_healthy
@@ -36,7 +44,13 @@ services:
     <<: *app
     environment:
       DB_HOST: db
+      APP_ENV: prod
+      DEMO_MODE: "false"
+      LEGACY_GPS_DEMO: "false"
       RUN_MIGRATIONS: "true"
+      PRIVATE_STORAGE_DIR: /var/lib/motoguard/private
+    volumes:
+      - private_uploads:/var/lib/motoguard/private
     security_opt: ["no-new-privileges:true"]
     networks: [internal, edge]
 
@@ -51,23 +65,10 @@ services:
       app: { condition: service_healthy }
     networks: [internal]
 
-  simulator:
-    <<: *app
-    command: ["php", "bin/simulator.php"]
-    stop_signal: SIGTERM
-    environment:
-      DB_HOST: db
-      INGEST_URL: http://app/ingest/osmand
-    healthcheck: { disable: true }
-    read_only: true
-    tmpfs: [/tmp]
-    depends_on:
-      app: { condition: service_healthy }
-    networks: [internal]
-
   cloudflared:
     # Cloudflare Tunnel: satu-satunya pintu masuk dari internet (tanpa port terbuka di VPS).
     # Public hostname di dashboard Zero Trust → Service http://app:80
+    # Pastikan Cloudflare Cache Rule menonaktifkan cache untuk /api/* dan /customer/*.
     image: cloudflare/cloudflared:2026.11.2
     restart: unless-stopped
     command: ["tunnel", "--no-autoupdate", "run"]
@@ -89,8 +90,9 @@ services:
 
 volumes:
   db_data:
+  private_uploads:
 
 networks:
   internal:
-    internal: true   # db, worker, simulator tanpa internet
+    internal: true   # db & worker tanpa internet
   edge: {}

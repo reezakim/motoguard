@@ -18,10 +18,57 @@ final class RiskScore
         'sinyal_hilang' => 20,  // sinyal hilang saat disewa
         'aki_dicabut' => 30,    // aki/GPS dicabut
         'curiga_dicuri' => 40,  // pola pelarian
-        'mesin_dimatikan' => 20, // petugas mematikan mesin dari jarak jauh
+        'mesin_dimatikan' => 20, // legacy
         'bayar_kurang' => 10,   // belum lunas saat kembali
+        'kerusakan_unit' => 20, // kerusakan berat / kelengkapan hilang saat pemeriksaan pengembalian
+        'pelanggaran_manual' => 15, // pelanggaran operasional dicatat petugas beserta alasan
     ];
     public const BLACKLIST_THRESHOLD = 50;
+
+    /**
+     * R6 operasional (non-GPS): hanya dari keterlambatan timestamp, pembayaran, dan kondisi pengembalian.
+     *
+     * @return list<array{kind: string, points: int, source: string, reason: string}>
+     */
+    public static function eventsForOperationalReturn(int $lateHours, string $payment, string $condition = 'baik'): array
+    {
+        $events = [];
+        if ($lateHours > 24) {
+            $events[] = [
+                'kind' => 'telat_lama',
+                'points' => self::POINTS['telat_lama'],
+                'source' => 'transaksi',
+                'reason' => "Terlambat mengembalikan {$lateHours} jam (> 24 jam).",
+            ];
+        } elseif ($lateHours > 0) {
+            $events[] = [
+                'kind' => 'telat',
+                'points' => self::POINTS['telat'],
+                'source' => 'transaksi',
+                'reason' => "Terlambat mengembalikan {$lateHours} jam.",
+            ];
+        }
+        if ($payment !== 'lunas') {
+            $events[] = [
+                'kind' => 'bayar_kurang',
+                'points' => self::POINTS['bayar_kurang'],
+                'source' => 'transaksi',
+                'reason' => 'Pembayaran belum lunas saat pengembalian.',
+            ];
+        }
+        if (in_array($condition, ['rusak_berat', 'hilang_kelengkapan'], true)) {
+            $events[] = [
+                'kind' => 'kerusakan_unit',
+                'points' => self::POINTS['kerusakan_unit'],
+                'source' => 'manual_petugas',
+                'reason' => $condition === 'rusak_berat'
+                    ? 'Unit dikembalikan dalam kondisi rusak berat.'
+                    : 'Kelengkapan unit berkurang/hilang saat pengembalian.',
+            ];
+        }
+
+        return $events;
+    }
 
     /**
      * @param array<string, int> $alertCounts jumlah alert per tipe untuk transaksi ini

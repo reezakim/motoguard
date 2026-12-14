@@ -14,7 +14,7 @@ $u = $edit ?? ['code' => '', 'plate' => '', 'model' => '', 'daily_rate' => '', '
   <div class="page-head">
     <h1>Armada</h1>
     <a class="btn btn--primary" href="/armada?baru=1"><?= icon('plus') ?>Tambah unit</a>
-    <p class="sub"><?= count($units) ?> unit terdaftar. Pasangkan ID perangkat GPS (OsmAnd/Traccar) agar posisi unit masuk ke peta.</p>
+    <p class="sub"><?= count($units) ?> unit terdaftar. Kelola status ketersediaan, tarif harian, dan catatan perawatan armada.</p>
   </div>
   <div class="<?= $showForm ? 'split' : '' ?>">
     <div class="table-wrap">
@@ -22,7 +22,7 @@ $u = $edit ?? ['code' => '', 'plate' => '', 'model' => '', 'daily_rate' => '', '
         <div class="empty"><?= icon('motorbike') ?>Belum ada unit. Tambah unit pertama untuk mulai.</div>
       <?php } else { ?>
       <table class="table">
-        <thead><tr><th>Kode</th><th>Plat</th><th>Model</th><th>Status</th><th class="r">Tarif/hari</th><th>Perangkat</th><th>Sinyal terakhir</th><th></th></tr></thead>
+        <thead><tr><th>Kode</th><th>Plat</th><th>Model</th><th>Status</th><th class="r">Tarif/hari</th><th>Catatan</th><th></th></tr></thead>
         <tbody>
         <?php foreach ($units as $row) { ?>
           <tr>
@@ -31,10 +31,8 @@ $u = $edit ?? ['code' => '', 'plate' => '', 'model' => '', 'daily_rate' => '', '
             <td><?= e($row['model']) ?></td>
             <td><span class="pill pill--<?= $statusPill[$row['status']] ?? 'off' ?>"><?= e(ucfirst((string) $row['status'])) ?></span></td>
             <td class="r"><?= rupiah((int) $row['daily_rate']) ?></td>
-            <td class="mono"><?= $row['device_id'] !== null ? e($row['device_id']) : '<span class="muted">—</span>' ?></td>
-            <td class="mono muted"><?= e(wib($row['last_seen_at'], 'd M H:i')) ?></td>
+            <td class="muted"><?= $row['notes'] !== null && $row['notes'] !== '' ? e((string) $row['notes']) : '—' ?></td>
             <td class="actions">
-              <a class="btn btn--sm" href="/#unit-<?= (int) $row['id'] ?>" title="Lihat di peta"><?= icon('map-pin', 'icon--sm') ?><span class="sr-only">Lihat di peta</span></a>
               <a class="btn btn--sm" href="/armada?edit=<?= (int) $row['id'] ?>">Ubah</a>
             </td>
           </tr>
@@ -72,10 +70,6 @@ $u = $edit ?? ['code' => '', 'plate' => '', 'model' => '', 'daily_rate' => '', '
               </select>
             <?php } ?>
             <span class="field__error" data-error-for="status" hidden></span></label>
-          <label class="field span-2"><span class="field__label">ID perangkat GPS</span>
-            <input class="input input--mono" name="device_id" value="<?= e($u['device_id'] ?? '') ?>" placeholder="mis. sim-09 atau ID Traccar Client">
-            <span class="field__hint">Kosongkan untuk melepas perangkat.</span>
-            <span class="field__error" data-error-for="device_id" hidden></span></label>
           <label class="field span-2"><span class="field__label">Catatan</span>
             <textarea class="textarea" name="notes"><?= e($u['notes'] ?? '') ?></textarea></label>
         </div>

@@ -16,8 +16,9 @@ final class AuthController
 
     public function form(Request $req): Response
     {
-        if ($this->app->auth()->user() !== null) {
-            return Response::redirect('/');
+        $user = $this->app->auth()->user();
+        if ($user !== null) {
+            return Response::redirect(self::homeFor($user));
         }
 
         return $this->page();
@@ -40,11 +41,25 @@ final class AuthController
 
             return $res;
         }
-        Log::info('login', ['user_id' => $user['id'], 'ip' => $req->ip]);
+        if (($user['_mfa_required'] ?? false) === true) {
+            Log::info('login_mfa_required', ['user_id' => $user['id'], 'ip' => $req->ip]);
+
+            return $req->wantsJson()
+                ? Response::json(['ok' => false, 'mfa_required' => true, 'csrf' => $this->app->csrf()->token()], 202)
+                : Response::redirect('/mfa/verify');
+        }
+        Log::info('login', ['user_id' => $user['id'], 'role' => $user['role'], 'ip' => $req->ip]);
+        $dest = self::homeFor($user);
 
         return $req->wantsJson()
-            ? Response::json(['ok' => true, 'csrf' => $this->app->csrf()->token()])
-            : Response::redirect('/');
+            ? Response::json(['ok' => true, 'role' => $user['role'], 'redirect' => $dest, 'csrf' => $this->app->csrf()->token()])
+            : Response::redirect($dest);
+    }
+
+    /** @param array<string, mixed> $user */
+    public static function homeFor(array $user): string
+    {
+        return ($user['role'] ?? '') === 'penyewa' ? '/customer' : '/';
     }
 
     public function logout(Request $req): Response

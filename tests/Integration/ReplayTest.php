@@ -6,6 +6,20 @@ namespace MotoGuard\Tests\Integration;
 
 final class ReplayTest extends DbTestCase
 {
+    protected function setUp(): void
+    {
+        parent::setUp();
+        putenv('APP_ENV=dev');
+        putenv('LEGACY_GPS_DEMO=true');
+    }
+
+    protected function tearDown(): void
+    {
+        putenv('APP_ENV');
+        putenv('LEGACY_GPS_DEMO');
+        parent::tearDown();
+    }
+
     public function testTrackReturnsPointsWithoutOutliersAndEvents(): void
     {
         $this->login();

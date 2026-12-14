@@ -1,46 +1,35 @@
-# PRODUCT — MotoGuard
+# PRODUCT — MotoGuard (Versi Operasional Rental)
 
-## Masalah (ringkasan proposal + kuis CT, Kelompok 3)
-Rental motor kecil di Bandung: (1) identitas penyewa sulit dipastikan (KTP palsu), (2) pengawasan minim selama sewa, termasuk dipakai ke luar kota tanpa bayar biaya ekstra, (3) motor dibawa kabur/digadaikan sindikat. Pencatatan unit & transaksi masih tersebar (buku/chat) sehingga ketersediaan sulit dicek.
+## Positioning
 
-Pengguna: **pemilik/petugas rental** (satu usaha, 1–3 akun). Bukan aplikasi untuk penyewa.
+MotoGuard adalah aplikasi operasional rental motor untuk satu usaha rental yang memisahkan **Portal Penyewa** dan **Dashboard Admin/Petugas**.
 
-## Aturan inti (dipakai apa adanya, jadi bahan presentasi CT)
-- **R1** Sewa hanya jika NIK valid (16 digit, kode wilayah 2 digit pertama = provinsi valid, digit 7–12 = tgl lahir DDMMYY, perempuan DD+40, harus cocok dengan tgl lahir input) **dan** petugas mencentang "foto selfie cocok dengan KTP" (pencocokan wajah = manual, di luar lingkup).
-- **R2** Jika NIK/no HP sama dipakai >1 identitas → tandai `perlu_cek_manual`, sewa diblok sampai petugas meloloskan.
-- **R3** Penyewa di blacklist tidak boleh menyewa.
-- **R4** Motor di luar zona kesepakatan → alert + biaya ekstra **Rp 20.000/jam, dibulatkan ke atas per blok 15 menit** (`ceil(menit/15) × 0,25 × 20.000`).
-- **R5** Sinyal GPS hilang > batas (demo 60 dtk, produksi 10 mnt) **atau** lewat jatuh tempo → alert, lalu eskalasi bertingkat (petugas → pemilik).
-- **R6** Setiap pelanggaran dicatat sebagai poin risiko penyewa; saat pengembalian skor diperbarui; skor ≥ ambang → saran blacklist.
-- Tambahan: **overspeed** > 70 km/j selama ≥3 paket berturut; **ketersediaan**: periode bentrok jika `mulai_baru < akhir_lama AND akhir_baru > mulai_lama` (pengembalian & sewa baru di jam yang sama = tidak bentrok).
-- **Pola pelarian** (kuis CT): sinyal hilang + menjauh dari zona + (mendekati/lewat jatuh tempo) → alert `curiga_dicuri`, severity kritis.
+MotoGuard **tidak** melacak posisi kendaraan setelah diserahkan kepada penyewa. Sistem tidak terintegrasi dengan GPS fisik kendaraan, Traccar, SIM card, geofence otomatis, deteksi kecepatan/aki, atau matikan mesin jarak jauh.
 
-## Status
-- Unit: `tersedia`, `disewa`, `perawatan`, `nonaktif`.
-- Transaksi: `dipesan`, `aktif`, `selesai`, `batal`. Pembayaran: `belum`, `sebagian`, `lunas`.
-- Verifikasi penyewa: `belum`, `lolos`, `perlu_cek_manual`, `ditolak`.
-- Kondisi live (turunan): `parkir`, `bergerak`, `luar_zona`, `ngebut`, `sinyal_hilang`, `mesin_mati_paksa`, `telat`.
+## Peran Pengguna
 
-## Fitur (halaman)
-1. **Peta Live** `/` — semua motor bergerak mulus, daftar armada, panel detail unit, ticker alert. *Jantung demo.*
-2. **Insiden** `/insiden` — daftar alert, detail insiden (kronologi, biaya R4, tombol Hubungi/Matikan mesin/Eskalasi), **replay rute**.
-3. **Armada** `/armada` — CRUD unit + pasangkan device.
-4. **Penyewa** `/penyewa` — daftar, form daftar + verifikasi R1–R3, skor risiko, blacklist.
-5. **Sewa** `/sewa` — buat transaksi (cek bentrok), aktifkan, pengembalian (hitung total + denda + R6).
-6. **Ketersediaan** `/ketersediaan` — cari unit kosong di rentang tanggal.
-7. **Rekap** `/rekap` — transaksi & pendapatan per periode, pelanggaran per jenis.
-8. **Panel Demo** `/demo` — tombol skenario (lihat SIMULATOR.md), hanya jika `DEMO_MODE=true`.
+| Role | Akses |
+|---|---|
+| `admin` | Seluruh operasional, verifikasi identitas & dokumen (wajib re-auth untuk preview dokumen), Peta Lokasi Penyewa, manajemen armada/sewa/insiden/blacklist, MFA, dan pengaturan cabang. |
+| `petugas` | Operasional penyewaan/pengembalian/insiden. Akses dokumen (`view_documents`), koordinat presisi (`view_precise_location`), dan blacklist (`manage_blacklist`) hanya aktif bila diberikan secara eksplisit dan dicatat di audit. |
+| `penyewa` | Portal mandiri terpisah: registrasi akun, profil sendiri, unggah dokumen privat (KTP/SIM C/selfie), input lokasi pendaftaran one-shot & titik rumah, katalog ketersediaan, pengajuan sewa, serta riwayat milik sendiri. Ditolak (403) pada seluruh halaman/API admin. |
 
-## Cerita demo 5 menit (acuan prioritas)
-1. Buka Peta Live: 6 motor bergerak di jalan Bandung, 2 parkir di garasi.
-2. Daftarkan penyewa baru → NIK tidak cocok tgl lahir → ditolak R1. Perbaiki → lolos.
-3. Buat sewa untuk unit tersedia → muncul di peta, mulai jalan.
-4. Klik "Luar zona" → motor keluar ke Padalarang → alert R4, biaya berjalan per 15 mnt.
-5. Klik "Curi + cabut aki" → sinyal hilang → alert R5 → `curiga_dicuri` → **Matikan mesin** → posisi terakhir & replay.
-6. Pengembalian sewa lain → total + denda, skor risiko naik (R6).
+## Alur Utama
 
-## Kejujuran data (wajib tampil)
-Footer & halaman Tentang: "Data lokasi berasal dari simulator yang memakai format protokol tracker asli (OsmAnd). Perangkat sungguhan dapat dipasang tanpa mengubah aplikasi." Semua nama/NIK/plat di seed **fiktif**.
+1. **Pendaftaran & Verifikasi Manual**: Penyewa mendaftar di `/register` (status awal `menunggu_verifikasi`, tidak pernah otomatis lolos), mengunggah foto KTP/SIM C/selfie, serta mengirim lokasi pendaftaran one-shot dan titik rumah beserta persetujuan (consent) terpisah. Petugas memeriksa dokumen secara manual dan memutuskan `lolos`, `perlu_perbaikan`, atau `ditolak`.
+2. **Peta Lokasi Penyewa (`/lokasi`)**: Menampilkan 3 layer statis saja — cabang rental, lokasi pendaftaran (pin biru), dan titik rumah (pin hijau) — beserta banner bahwa peta bukan pelacakan motor real-time. Relasi motor yang sedang disewa ditampilkan sebagai informasi transaksi, bukan posisi kendaraan.
+3. **Katalog, Pengajuan & Serah Terima**: Penyewa yang sudah `lolos` mengajukan sewa (`status = dipesan`, unit tetap `tersedia`). Admin/petugas menyetujui dan menyerahkan unit (`aktif`, unit → `disewa`) dengan pencatatan petugas & waktu serah terima.
+4. **Keterlambatan, Insiden & Pengembalian**: Keterlambatan dideteksi dari `rentals.end_at < now` tanpa GPS. Petugas mencatat insiden operasional manual (`keterlambatan`, `gagal_hadir`, `kendala_komunikasi`, `kerusakan_unit`, `laporan_manual`). Pengembalian menghitung biaya dasar, denda keterlambatan, dan biaya tambahan manual (wajib alasan & aktor), memeriksa kondisi motor (`baik`/`rusak_ringan`/`rusak_berat`/`hilang_kelengkapan`), dan memperbarui skor risiko.
 
-## Di luar lingkup
-Pembayaran online, OCR KTP, pencocokan wajah otomatis, kirim WhatsApp sungguhan (cukup tombol `wa.me` link + log), multi-cabang, aplikasi mobile.
+## Aturan Risiko (Non-GPS)
+
+- **R1**: Validasi format 16-digit NIK dan kecocokan tanggal lahir/jenis kelamin + pemeriksaan foto manual oleh petugas. NIK disimpan hanya sebagai HMAC + masked.
+- **R2**: Deteksi duplikasi NIK/no HP (via HMAC) memicu peninjauan manual (`perlu_cek_manual`).
+- **R3**: Penyewa blacklist tidak dapat membuat/mengaktifkan sewa baru. Perubahan blacklist wajib alasan, re-auth, dan audit.
+- **R6**: Skor risiko hanya berasal dari bukti transaksi & pemeriksaan petugas (`telat`, `telat_lama`, `bayar_kurang`, `kerusakan_unit`, `pelanggaran_manual`). Lokasi pendaftaran/rumah **tidak pernah** dipakai sebagai poin risiko.
+
+## Di Luar Ruang Lingkup
+
+- GPS fisik kendaraan, real-time vehicle tracking, geofence otomatis (R4), signal-lost/battery-cut (R5), overspeed, route replay, remote engine cut.
+- OCR cloud / face recognition pihak ketiga pada MVP.
+- Laporan keuangan / rekap pendapatan (`/rekap` dihapus).

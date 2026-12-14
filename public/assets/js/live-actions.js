@@ -1,5 +1,6 @@
 // Tindakan di panel unit: matikan mesin (konfirmasi ketik plat) & hidupkan mesin, dengan status perintah live.
 import { api, ApiError, esc, icon, toast } from './app.js';
+import { ORDER, runScenario } from './demo-run.js';
 
 const STEPS = [
   ['pending', 'Menunggu perangkat'],
@@ -94,4 +95,16 @@ export function extraActions() {
   ];
 }
 
-export function initShortcuts() {}
+/** Shift+1..6 → skenario demo (unit terpilih, atau otomatis). Hanya bila DEMO_MODE. */
+export function initShortcuts({ getSelected, config }) {
+  if (!config.demo) return;
+  document.addEventListener('keydown', (ev) => {
+    if (!ev.shiftKey || ev.ctrlKey || ev.altKey || ev.metaKey) return;
+    if (ev.target instanceof Element && ev.target.closest('input, textarea, select, [contenteditable]')) return;
+    const m = /^Digit([1-6])$/.exec(ev.code);
+    if (!m) return;
+    ev.preventDefault();
+    const code = ORDER[Number(m[1]) - 1];
+    runScenario(code, code === 'reset' ? null : getSelected());
+  });
+}

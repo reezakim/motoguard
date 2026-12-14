@@ -18,6 +18,8 @@ final class Scenarios
                     return false;
                 }
                 $bike->follow([$routes['keluar-padalarang'], 180.0, $routes['pulang-padalarang']], $name);
+                // Gas 55–65 km/j: lebih cepat sampai batas, tetap di bawah ambang ngebut (70).
+                $bike->speedUp(420.0, 55, 65);
 
                 return true;
             case 'ngebut':

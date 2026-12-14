@@ -15,15 +15,23 @@ use MotoGuard\Support\Env;
 /** Insiden: daftar alert, ack, eskalasi manual, log tindakan (termasuk kirim WA). */
 final class ApiAlertController
 {
-    public const TYPES = [
-        'geofence_exit' => 'Keluar zona', 'geofence_return' => 'Kembali ke zona', 'overspeed' => 'Ngebut',
-        'signal_lost' => 'Sinyal hilang', 'signal_back' => 'Sinyal kembali', 'overdue' => 'Lewat jatuh tempo',
-        'battery_cut' => 'Aki dicabut', 'theft_suspect' => 'Curiga dicuri', 'engine_cut' => 'Mesin dimatikan',
-        'engine_restore' => 'Mesin dihidupkan',
+    /** Tipe insiden operasional non-GPS (produksi) + label kompatibilitas legacy. */
+    public const OPERATIONAL_TYPES = [
+        'overdue' => 'Lewat jatuh tempo',
+        'keterlambatan' => 'Keterlambatan',
+        'gagal_hadir' => 'Gagal hadir / batal mendadak',
+        'kendala_komunikasi' => 'Kendala komunikasi',
+        'kerusakan_unit' => 'Kerusakan unit',
+        'laporan_manual' => 'Laporan manual petugas',
+    ];
+    public const TYPES = self::OPERATIONAL_TYPES + [
+        'geofence_exit' => 'Keluar zona (legacy)', 'geofence_return' => 'Kembali ke zona (legacy)', 'overspeed' => 'Ngebut (legacy)',
+        'signal_lost' => 'Sinyal hilang (legacy)', 'signal_back' => 'Sinyal kembali (legacy)',
+        'battery_cut' => 'Aki dicabut (legacy)', 'theft_suspect' => 'Curiga dicuri (legacy)',
+        'engine_cut' => 'Mesin dimatikan (legacy)', 'engine_restore' => 'Mesin dihidupkan (legacy)',
     ];
     public const SEVERITIES = ['kritis' => 'Kritis', 'bahaya' => 'Bahaya', 'peringatan' => 'Peringatan', 'info' => 'Info'];
-    public const ACTIONS = ['ack' => 'Ditandai ditangani', 'eskalasi' => 'Eskalasi', 'wa' => 'Kirim WhatsApp', 'catatan' => 'Catatan',
-        'engine_cut' => 'Perintah matikan mesin', 'engine_restore' => 'Perintah hidupkan mesin'];
+    public const ACTIONS = ['ack' => 'Ditandai ditangani', 'eskalasi' => 'Eskalasi', 'wa' => 'Kirim WhatsApp', 'catatan' => 'Catatan'];
     /** Nomor demo (fiktif) bila penyewa tidak punya nomor yang bisa dipakai — no HP asli disimpan tersamar. */
     public const WA_DEMO = '6281200000000';
 
@@ -109,11 +117,10 @@ final class ApiAlertController
     public static function waText(array $a): string
     {
         $what = match ($a['type']) {
-            'geofence_exit' => 'berada di luar zona sewa yang disepakati. Mohon kembali ke wilayah Kota Bandung; biaya luar zona Rp 20.000/jam berlaku',
-            'overspeed' => 'terdeteksi melaju di atas 70 km/j. Mohon berkendara lebih pelan demi keselamatan',
-            'overdue' => 'sudah melewati jadwal pengembalian. Mohon kabari kapan unit dikembalikan; denda telat berlaku per jam',
-            'signal_lost', 'battery_cut', 'theft_suspect' => 'tidak mengirim sinyal GPS. Mohon segera hubungi kami dan kabarkan posisi Anda',
-            default => 'memerlukan konfirmasi dari Anda',
+            'overdue', 'keterlambatan' => 'sudah melewati jadwal pengembalian. Mohon kabari kapan unit dikembalikan; denda keterlambatan berlaku per jam',
+            'kendala_komunikasi' => 'memerlukan konfirmasi segera dari Anda. Mohon hubungi admin rental',
+            'kerusakan_unit' => 'memerlukan konfirmasi terkait kondisi kendaraan. Mohon hubungi kami',
+            default => 'memerlukan konfirmasi operasional dari Anda',
         };
         $name = $a['renter_name'] ?? 'Bapak/Ibu';
 
@@ -139,13 +146,11 @@ final class ApiAlertController
                     COALESCE(SUM(ack_at IS NULL AND severity = 'info'), 0) info FROM alerts",
         )->fetch();
 
-        return (new Page($this->app))->render($req, 'pages/insiden', 'Insiden', 'insiden', [
+        return (new Page($this->app))->render($req, 'pages/insiden', 'Insiden Operasional', 'insiden', [
             'alerts' => $this->list($state, $sev), 'state' => $state, 'sev' => $sev, 'counts' => array_map('intval', $counts ?: []),
             'detail' => $detail, 'log' => $detail !== null ? $this->actions($id) : [],
+            'units' => $this->app->db()->query("SELECT id, code, plate, model FROM units WHERE status <> 'nonaktif' ORDER BY code")->fetchAll(),
             'scripts' => ['/assets/js/insiden.js'],
-            'styles' => ['/assets/vendor/leaflet/leaflet.css', '/assets/css/map.css'],
-            'classicScripts' => ['/assets/vendor/leaflet/leaflet.js'],
-            'boot' => PageController::mapBoot($this->app),
         ]);
     }
 
@@ -154,6 +159,46 @@ final class ApiAlertController
         $state = (string) ($req->query['state'] ?? 'open') === 'open' ? 'terbuka' : 'semua';
 
         return Response::json(['alerts' => $this->list($state, (string) ($req->query['severity'] ?? ''))]);
+    }
+
+    /** POST /api/alerts — catat insiden operasional manual (non-GPS). */
+    public function create(Request $req): Response
+    {
+        $unitId = (int) $req->input('unit_id', 0);
+        $rentalId = (int) $req->input('rental_id', 0);
+        $type = $req->str('type', 'laporan_manual');
+        $severity = $req->str('severity', 'peringatan');
+        $message = mb_substr($req->str('message'), 0, 500);
+
+        $err = [];
+        $st = $this->app->db()->prepare('SELECT id FROM units WHERE id = ?');
+        $st->execute([$unitId]);
+        if ($st->fetchColumn() === false) {
+            $err['unit_id'] = 'Pilih unit motor yang valid.';
+        }
+        if (!isset(self::OPERATIONAL_TYPES[$type])) {
+            $err['type'] = 'Pilih jenis insiden operasional yang valid.';
+        }
+        if (!isset(self::SEVERITIES[$severity])) {
+            $err['severity'] = 'Pilih tingkat keparahan yang valid.';
+        }
+        if (mb_strlen($message) < 5) {
+            $err['message'] = 'Tulis kronologi atau catatan insiden minimal 5 karakter.';
+        }
+        if ($err !== []) {
+            throw HttpException::validation($err, 'Data insiden operasional belum valid.');
+        }
+
+        $actorId = $this->userId($req);
+        $now = $this->app->clock()->now()->format('Y-m-d H:i:s.v');
+        $this->app->db()->prepare(
+            'INSERT INTO alerts (unit_id, rental_id, type, severity, message, created_by, created_at, escalation_level)
+             VALUES (?, ?, ?, ?, ?, ?, ?, 1)',
+        )->execute([$unitId, $rentalId > 0 ? $rentalId : null, $type, $severity, $message, $actorId, $now]);
+        $id = (int) $this->app->db()->lastInsertId();
+        $this->app->audit()->record($actorId, 'incident_created', 'alert', $id, 'success', "type={$type};severity={$severity}");
+
+        return Response::json(['ok' => true, 'id' => $id, 'type' => $type, 'severity' => $severity], 201);
     }
 
     /** POST /api/alerts/{id}/ack — tandai ditangani (+ catatan opsional). */

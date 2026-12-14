@@ -50,6 +50,14 @@ while ($running) {
     } catch (PDOException $e) {
         Log::error('simulator_db', ['message' => $e->getMessage()]);
         sleep(3);
+        if (MotoGuard\Http\Kernel::isDbDown($e)) {
+            try {
+                $sim->useDb(Db::connect());
+                Log::info('simulator_db_reconnected');
+            } catch (PDOException) {
+                // DB belum siap; coba lagi di putaran berikutnya.
+            }
+        }
     }
     $last = $now;
     if ($now >= $nextSummary) {
