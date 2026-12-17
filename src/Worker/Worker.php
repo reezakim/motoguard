@@ -16,7 +16,7 @@ use MotoGuard\Support\Seeder;
 use PDO;
 
 /**
- * Aturan berbasis waktu (tiap tick, default 5 dtk): sinyal hilang & telat (R5), eskalasi,
+ * Aturan berbasis waktu (tiap tick, default 5 dtk): telat (R5), sinyal hilang, eskalasi,
  * pola pelarian, sinkron live_state, pruning positions > 30 hari (tiap jam).
  */
 final class Worker
@@ -47,30 +47,8 @@ final class Worker
         $now = $this->clock->now();
         $n = ['signal_lost' => 0, 'overdue' => 0, 'theft_suspect' => 0, 'escalated' => 0, 'state' => 0, 'pruned' => 0];
 
+        $n['overdue'] = $this->overdue($now);
         if (!$this->gpsTracking) {
-            // Mode operasional produksi (non-GPS): deteksi keterlambatan murni dari `rentals.end_at` + eskalasi insiden.
-            $active = $this->db->query(
-                "SELECT x.id AS rental_id, x.unit_id, x.end_at, u.plate
-                 FROM rentals x JOIN units u ON u.id = x.unit_id
-                 WHERE x.status = 'aktif'",
-            )->fetchAll();
-            foreach ($active as $r) {
-                $rentalId = (int) $r['rental_id'];
-                $unitId = (int) $r['unit_id'];
-                $endAt = self::utc((string) $r['end_at']);
-                if ($endAt !== null && $endAt < $now && !$this->alerts->existsForRental($rentalId, 'overdue')) {
-                    $this->alerts->create(
-                        $unitId,
-                        $rentalId,
-                        'overdue',
-                        'peringatan',
-                        sprintf('%s lewat jatuh tempo (%s WIB) dan belum dikembalikan.', (string) $r['plate'], wib($endAt, 'd/m H:i')),
-                        [],
-                        $now,
-                    );
-                    ++$n['overdue'];
-                }
-            }
             $n['escalated'] = $this->escalate($now);
 
             return $n;
@@ -78,7 +56,9 @@ final class Worker
         $rows = $this->db->query(
             "SELECT u.id, u.plate, l.lat, l.lng, l.speed_kmh, l.ignition, l.recorded_at, l.in_zone, l.out_since,
                     l.overspeed_count, l.engine_cut, l.live_state,
-                    x.id AS rental_id, x.end_at
+                    x.id AS rental_id, x.end_at,
+                    (SELECT d.kind FROM devices d WHERE d.unit_id = u.id AND d.revoked_at IS NULL
+                       ORDER BY d.kind = 'phone' DESC LIMIT 1) AS device_kind
              FROM units u JOIN unit_live l ON l.unit_id = u.id
              LEFT JOIN rentals x ON x.unit_id = u.id AND x.status = 'aktif'
              WHERE u.status <> 'nonaktif'",
@@ -87,9 +67,10 @@ final class Worker
         foreach ($rows as $r) {
             $unitId = (int) $r['id'];
             $rentalId = $r['rental_id'] !== null ? (int) $r['rental_id'] : null;
-            $plate = (string) $r['plate'];
+            $plate = (string) $r['plate'] . ($r['device_kind'] === 'phone' ? ' (HP penyewa)' : '');
             $last = self::utc($r['recorded_at']);
-            $lost = SignalLost::isLost($last, $now, $this->signalLostSec);
+            // Tanpa perangkat terpasang tidak ada sinyal yang bisa "hilang".
+            $lost = $r['device_kind'] !== null && SignalLost::isLost($last, $now, $this->signalLostSec);
             $endAt = self::utc($r['end_at']);
             $late = $rentalId !== null && $endAt !== null && $endAt < $now;
             $where = $r['lat'] !== null ? Places::describe((float) $r['lat'], (float) $r['lng']) : 'posisi belum diketahui';
@@ -108,18 +89,6 @@ final class Worker
                         $now,
                     );
                     ++$n['signal_lost'];
-                }
-                if ($late && !$this->alerts->existsForRental($rentalId, 'overdue')) {
-                    $this->alerts->create(
-                        $unitId,
-                        $rentalId,
-                        'overdue',
-                        'peringatan',
-                        sprintf('%s lewat jatuh tempo (%s WIB) dan belum dikembalikan.', $plate, wib($endAt, 'd/m H:i')),
-                        $pos,
-                        $now,
-                    );
-                    ++$n['overdue'];
                 }
                 if ($lost && !$this->alerts->existsForRental($rentalId, 'theft_suspect')) {
                     $dueSoon = $endAt !== null && TheftPattern::dueSoon($endAt, $now);
@@ -167,6 +136,36 @@ final class Worker
             $del = $this->db->prepare('DELETE FROM positions WHERE recorded_at < ? LIMIT 50000');
             $del->execute([$now->modify('-' . self::PRUNE_DAYS . ' days')->format('Y-m-d H:i:s')]);
             $n['pruned'] = $del->rowCount();
+        }
+
+        return $n;
+    }
+
+    /** Keterlambatan murni dari `rentals.end_at`, dengan atau tanpa pelacakan. */
+    private function overdue(\DateTimeImmutable $now): int
+    {
+        $active = $this->db->query(
+            "SELECT x.id AS rental_id, x.unit_id, x.end_at, u.plate, l.lat, l.lng
+             FROM rentals x JOIN units u ON u.id = x.unit_id LEFT JOIN unit_live l ON l.unit_id = u.id
+             WHERE x.status = 'aktif'",
+        )->fetchAll();
+        $n = 0;
+        foreach ($active as $r) {
+            $rentalId = (int) $r['rental_id'];
+            $endAt = self::utc((string) $r['end_at']);
+            if ($endAt === null || $endAt >= $now || $this->alerts->existsForRental($rentalId, 'overdue')) {
+                continue;
+            }
+            $this->alerts->create(
+                (int) $r['unit_id'],
+                $rentalId,
+                'overdue',
+                'peringatan',
+                sprintf('%s lewat jatuh tempo (%s WIB) dan belum dikembalikan.', (string) $r['plate'], wib($endAt, 'd/m H:i')),
+                $r['lat'] !== null ? ['lat' => (float) $r['lat'], 'lng' => (float) $r['lng']] : [],
+                $now,
+            );
+            ++$n;
         }
 
         return $n;

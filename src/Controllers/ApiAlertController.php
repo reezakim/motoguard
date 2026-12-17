@@ -25,9 +25,10 @@ final class ApiAlertController
         'laporan_manual' => 'Laporan manual petugas',
     ];
     public const TYPES = self::OPERATIONAL_TYPES + [
-        'geofence_exit' => 'Keluar zona (legacy)', 'geofence_return' => 'Kembali ke zona (legacy)', 'overspeed' => 'Ngebut (legacy)',
-        'signal_lost' => 'Sinyal hilang (legacy)', 'signal_back' => 'Sinyal kembali (legacy)',
-        'battery_cut' => 'Aki dicabut (legacy)', 'theft_suspect' => 'Curiga dicuri (legacy)',
+        'geofence_exit' => 'Keluar zona', 'geofence_return' => 'Kembali ke zona', 'overspeed' => 'Ngebut',
+        'signal_lost' => 'Sinyal hilang', 'signal_back' => 'Sinyal kembali',
+        'battery_cut' => 'Aki dicabut (legacy)', 'theft_suspect' => 'Curiga dibawa kabur',
+        'phone_battery_low' => 'Baterai HP penyewa rendah',
         'engine_cut' => 'Mesin dimatikan (legacy)', 'engine_restore' => 'Mesin dihidupkan (legacy)',
     ];
     public const SEVERITIES = ['kritis' => 'Kritis', 'bahaya' => 'Bahaya', 'peringatan' => 'Peringatan', 'info' => 'Info'];

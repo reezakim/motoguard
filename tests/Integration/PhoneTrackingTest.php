@@ -182,4 +182,69 @@ final class PhoneTrackingTest extends DbTestCase
         self::assertStringContainsString('menghapus aplikasi', $html);
         self::assertStringNotContainsString($id, $html);
     }
+
+    /** @return list<string> */
+    private function alertTypes(): array
+    {
+        return self::pdo()->query('SELECT type FROM alerts ORDER BY id')->fetchAll(\PDO::FETCH_COLUMN);
+    }
+
+    public function testLowPhoneBatteryAlertsOncePerDrop(): void
+    {
+        $this->rent();
+        $id = $this->phoneId();
+        $this->ping($id, ['batt' => '40']);
+        $this->ping($id, ['batt' => '14']);
+        $this->ping($id, ['batt' => '12']);
+        self::assertSame(['phone_battery_low'], $this->alertTypes());
+        self::assertStringContainsString('HP penyewa', (string) self::pdo()->query('SELECT message FROM alerts')->fetchColumn());
+        $this->ping($id, ['batt' => '10', 'charge' => 'true']);
+        $this->ping($id, ['batt' => '60', 'charge' => 'true']);
+        $this->ping($id, ['batt' => '9']);
+        self::assertSame(['phone_battery_low', 'phone_battery_low'], $this->alertTypes());
+    }
+
+    public function testChargingPhoneDoesNotAlert(): void
+    {
+        $this->rent();
+        $this->ping($this->phoneId(), ['batt' => '8', 'charge' => 'true']);
+        self::assertSame([], $this->alertTypes());
+    }
+
+    public function testTrackedRentalGetsDefaultZoneSoGeofenceWorks(): void
+    {
+        $poly = '{"type":"Polygon","coordinates":[[[107.5,-7.0],[107.7,-7.0],[107.7,-6.8],[107.5,-6.8],[107.5,-7.0]]]}';
+        self::pdo()->exec("INSERT INTO zones (id, name, kind, polygon, is_default) VALUES (7, 'Bandung', 'izin', '{$poly}', 1)");
+        \MotoGuard\Rules\PacketRules::forgetZones();
+        $rental = $this->rent();
+        self::assertSame(7, $this->scalar("SELECT zone_id FROM rentals WHERE id = {$rental}"));
+        $id = $this->phoneId();
+        $this->ping($id);
+        $this->clock->advance('+30 minutes');
+        $this->ping($id, [], -6.9, 107.9);
+        self::assertContains('geofence_exit', $this->alertTypes());
+    }
+
+    public function testWorkerSignalLostOnlyAfterPhoneWentQuiet(): void
+    {
+        $this->rent();
+        $worker = fn(): array => (new \MotoGuard\Worker\Worker(self::pdo(), $this->clock, 600, 3600, true))->tick();
+        $this->clock->advance('+20 minutes');
+        self::assertSame(0, $worker()['signal_lost'], 'HP belum pernah mengirim apa pun');
+        $this->ping($this->phoneId());
+        $this->clock->advance('+9 minutes');
+        self::assertSame(0, $worker()['signal_lost']);
+        $this->clock->advance('+2 minutes');
+        self::assertSame(1, $worker()['signal_lost']);
+        self::assertStringContainsString('HP penyewa', (string) self::pdo()->query("SELECT message FROM alerts WHERE type = 'signal_lost'")->fetchColumn());
+    }
+
+    public function testWorkerStillFlagsOverdueForUntrackedRentalWhenGpsOn(): void
+    {
+        $this->rent(false);
+        $this->clock->advance('+3 days');
+        $res = (new \MotoGuard\Worker\Worker(self::pdo(), $this->clock, 600, 3600, true))->tick();
+        self::assertSame(1, $res['overdue']);
+        self::assertSame(0, $res['signal_lost']);
+    }
 }

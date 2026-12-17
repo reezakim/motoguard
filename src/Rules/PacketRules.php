@@ -50,7 +50,7 @@ final class PacketRules
      *
      * @return array{in_zone: bool, out_since: ?string, overspeed_count: int, live_state: string}
      */
-    public function onPacket(int $unitId, Packet $p, ?array $current, \DateTimeImmutable $now): array
+    public function onPacket(int $unitId, Packet $p, ?array $current, \DateTimeImmutable $now, bool $isPhone = false): array
     {
         $st = $this->db->prepare(
             "SELECT u.plate, x.id AS rental_id, x.zone_id, x.end_at FROM units u
@@ -58,7 +58,8 @@ final class PacketRules
         );
         $st->execute([$unitId]);
         $u = $st->fetch() ?: ['plate' => '?', 'rental_id' => null, 'zone_id' => null, 'end_at' => null];
-        $plate = (string) $u['plate'];
+        // Yang terlacak bisa HP penyewa, bukan motornya: pesan alert harus menyebutnya.
+        $plate = (string) $u['plate'] . ($isPhone ? ' (HP penyewa)' : '');
         $rentalId = $u['rental_id'] !== null ? (int) $u['rental_id'] : null;
         $where = Places::describe($p->lat, $p->lng);
         $at = $p->recordedAt > $now ? $now : $p->recordedAt;
@@ -119,6 +120,18 @@ final class PacketRules
                     'overspeed',
                     'peringatan',
                     "{$plate} ngebut {$p->speedKmh} km/j {$where} (batas {$this->overspeedKmh}).",
+                    $pos,
+                    $at,
+                );
+            }
+            $prevBattery = isset($current['battery']) ? (int) $current['battery'] : null;
+            if ($isPhone && PhoneBattery::shouldAlert($prevBattery, $p->battery, $p->charging, $this->alerts->existsForRental($rentalId, 'phone_battery_low'))) {
+                $this->alerts->create(
+                    $unitId,
+                    $rentalId,
+                    'phone_battery_low',
+                    'peringatan',
+                    "{$plate}: baterai tinggal {$p->battery}% dan tidak diisi. Posisi bisa berhenti masuk, hubungi penyewa.",
                     $pos,
                     $at,
                 );
