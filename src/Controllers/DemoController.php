@@ -10,7 +10,6 @@ use MotoGuard\Http\HttpException;
 use MotoGuard\Http\Page;
 use MotoGuard\Http\Request;
 use MotoGuard\Http\Response;
-use MotoGuard\Repo\CommandRepo;
 
 /**
  * /demo + /api/demo/* — memicu skenario simulator (SIMULATOR.md §Skenario). Hanya aktif bila DEMO_MODE=true;
@@ -38,7 +37,7 @@ final class DemoController
 
     private function guard(): void
     {
-        if (App::isProd() || !Page::demoMode()) {
+        if (!App::demoSim()) {
             throw HttpException::notFound();
         }
     }
@@ -183,7 +182,7 @@ final class DemoController
         ], $rows);
     }
 
-    /** @return array{alerts: int, engines: int, rentals: int} */
+    /** @return array{alerts: int, rentals: int} */
     private function reset(Request $req): array
     {
         $db = $this->app->db();
@@ -202,15 +201,6 @@ final class DemoController
                     $log->execute([$id, $userId, $ts]);
                 }
             }
-            // Mesin yang dimatikan → perintah hidupkan lewat jalur perangkat yang sama (tanpa duplikat).
-            $cut = $db->query(
-                "SELECT d.id FROM unit_live l JOIN devices d ON d.unit_id = l.unit_id WHERE l.engine_cut = 1
-                 AND NOT EXISTS (SELECT 1 FROM commands c WHERE c.device_id = d.id AND c.type = 'engine_restore' AND c.status IN ('pending', 'sent'))",
-            )->fetchAll(\PDO::FETCH_COLUMN);
-            $cmd = new CommandRepo($db);
-            foreach ($cut as $deviceId) {
-                $cmd->enqueue((string) $deviceId, 'engine_restore', $userId);
-            }
             $late = $db->prepare("UPDATE rentals SET end_at = ? WHERE status = 'aktif' AND end_at < ?");
             $late->execute([$now->modify('+3 hours')->format('Y-m-d H:i:s.v'), $ts]);
             $rentals = $late->rowCount();
@@ -221,6 +211,6 @@ final class DemoController
             throw $e;
         }
 
-        return ['alerts' => count($ids), 'engines' => count($cut), 'rentals' => $rentals];
+        return ['alerts' => count($ids), 'rentals' => $rentals];
     }
 }

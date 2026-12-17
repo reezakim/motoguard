@@ -86,34 +86,6 @@ final class BikeTest extends TestCase
         }
     }
 
-    public function testEngineCutStopsWithinFiveSecondsAndStays(): void
-    {
-        $b = self::bike(self::straight());
-        $b->speedUp(120, 45, 45);
-        for ($i = 0; $i < 30; ++$i) {
-            $b->tick(self::DT);
-        }
-        self::assertGreaterThan(40, $b->speed);
-        $b->cutEngine();
-        for ($i = 0; $i < 11; ++$i) { // 5,5 dtk
-            $b->tick(self::DT);
-        }
-        self::assertSame(0.0, $b->speed);
-        self::assertFalse($b->ignition());
-        [$lat, $lng] = [$b->lat, $b->lng];
-        for ($i = 0; $i < 120; ++$i) {
-            $b->tick(self::DT);
-        }
-        self::assertSame(0.0, $b->speed);
-        self::assertSame([$lat, $lng], [$b->lat, $b->lng]);
-
-        $b->restoreEngine();
-        for ($i = 0; $i < 60; ++$i) {
-            $b->tick(self::DT);
-        }
-        self::assertGreaterThan(0.0, $b->speed + Geo::haversine($lat, $lng, $b->lat, $b->lng));
-    }
-
     public function testNearestDistanceOnRoute(): void
     {
         $r = self::lShape();

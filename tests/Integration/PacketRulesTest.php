@@ -17,7 +17,8 @@ final class PacketRulesTest extends DbTestCase
     {
         parent::setUp();
         putenv('APP_ENV=dev');
-        putenv('LEGACY_GPS_DEMO=true');
+        putenv('GPS_TRACKING=true');
+        putenv('DEMO_SIM=true');
         PacketRules::forgetZones();
         $this->t0 = $this->clock->now()->getTimestamp();
         $this->unit(1);
@@ -30,7 +31,8 @@ final class PacketRulesTest extends DbTestCase
     protected function tearDown(): void
     {
         putenv('APP_ENV');
-        putenv('LEGACY_GPS_DEMO');
+        putenv('GPS_TRACKING');
+        putenv('DEMO_SIM');
         parent::tearDown();
     }
 
@@ -93,7 +95,7 @@ final class PacketRulesTest extends DbTestCase
         self::assertSame(['geofence_exit', 'overspeed', 'geofence_return'], $this->alertTypes());
         self::assertSame('bergerak', $this->state());
         $msg = (string) self::pdo()->query("SELECT message FROM alerts WHERE type = 'geofence_return'")->fetchColumn();
-        self::assertStringContainsString('biaya R4 Rp 5.000', $msg);
+        self::assertStringNotContainsString('R4', $msg, 'tidak ada biaya zona otomatis');
         // Keluar di paket ke-2 (≥ 30 m dari batas), kembali 50 dtk kemudian → 0,8 mnt diakumulasi ke transaksi.
         self::assertEqualsWithDelta(0.8, (float) self::pdo()->query('SELECT zone_minutes FROM rentals WHERE id = 1')->fetchColumn(), 0.05);
         self::assertSame('1', (string) self::pdo()->query("SELECT rental_id FROM alerts WHERE type = 'overspeed'")->fetchColumn());
@@ -108,13 +110,12 @@ final class PacketRulesTest extends DbTestCase
         self::assertSame('bergerak', $this->state());
     }
 
-    public function testLateAndBatteryCut(): void
+    public function testLateRentalShowsAsLate(): void
     {
         $this->rent('-2 minutes');
-        $this->send(-6.90, 107.60, 30, ['batt' => 84, 'charge' => 'true']);
+        $this->send(-6.90, 107.60, 30);
         self::assertSame('telat', $this->state());
-        $this->send(-6.90, 107.601, 30, ['batt' => 11, 'charge' => 'false']);
-        self::assertSame(['battery_cut'], $this->alertTypes());
+        self::assertSame([], $this->alertTypes());
     }
 
     public function testSignalBack(): void

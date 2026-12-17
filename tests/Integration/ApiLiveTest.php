@@ -13,13 +13,15 @@ final class ApiLiveTest extends DbTestCase
     {
         parent::setUp();
         putenv('APP_ENV=dev');
-        putenv('LEGACY_GPS_DEMO=true');
+        putenv('GPS_TRACKING=true');
+        putenv('DEMO_SIM=true');
     }
 
     protected function tearDown(): void
     {
         putenv('APP_ENV');
-        putenv('LEGACY_GPS_DEMO');
+        putenv('GPS_TRACKING');
+        putenv('DEMO_SIM');
         parent::tearDown();
     }
 

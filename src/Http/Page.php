@@ -45,7 +45,7 @@ final class Page
             "SELECT COUNT(*) AS open_n, SUM(severity = 'kritis') AS kritis FROM alerts WHERE ack_at IS NULL",
         )->fetch() ?: [];
         $nav = self::NAV;
-        if (App::isProd() || !self::demoMode()) {
+        if (!App::demoSim()) {
             unset($nav['demo']);
         }
         $user = $req->attrs['user'] ?? null;

@@ -31,7 +31,7 @@ final class Worker
         private Clock $clock,
         private int $signalLostSec = 60,
         private int $escalateSec = 600,
-        private bool $legacyTelemetry = false,
+        private bool $gpsTracking = false,
     ) {
         $this->alerts = new AlertRepo($db);
     }
@@ -47,7 +47,7 @@ final class Worker
         $now = $this->clock->now();
         $n = ['signal_lost' => 0, 'overdue' => 0, 'theft_suspect' => 0, 'escalated' => 0, 'state' => 0, 'pruned' => 0];
 
-        if (!$this->legacyTelemetry) {
+        if (!$this->gpsTracking) {
             // Mode operasional produksi (non-GPS): deteksi keterlambatan murni dari `rentals.end_at` + eskalasi insiden.
             $active = $this->db->query(
                 "SELECT x.id AS rental_id, x.unit_id, x.end_at, u.plate
@@ -122,19 +122,18 @@ final class Worker
                     ++$n['overdue'];
                 }
                 if ($lost && !$this->alerts->existsForRental($rentalId, 'theft_suspect')) {
-                    $batteryCut = ($this->alerts->lastAtForRental($rentalId, 'battery_cut')?->getTimestamp() ?? 0) >= $now->getTimestamp() - 1800;
                     $dueSoon = $endAt !== null && TheftPattern::dueSoon($endAt, $now);
-                    if (TheftPattern::matches(true, !(bool) $r['in_zone'], $this->movingAway($unitId), $dueSoon, $batteryCut)) {
+                    if (TheftPattern::matches(true, !(bool) $r['in_zone'], $this->movingAway($unitId), $dueSoon)) {
                         $this->alerts->create(
                             $unitId,
                             $rentalId,
                             'theft_suspect',
                             'kritis',
                             sprintf(
-                                '%s curiga dibawa kabur: sinyal hilang %s%s. Hubungi penyewa & pertimbangkan matikan mesin.',
+                                '%s curiga dibawa kabur: sinyal hilang %s%s. Hubungi penyewa.',
                                 $plate,
                                 $where,
-                                $batteryCut ? ' setelah aki dicabut' : ($late ? ', sewa sudah lewat jatuh tempo' : ', mendekati jatuh tempo'),
+                                $late ? ', sewa sudah lewat jatuh tempo' : ', mendekati jatuh tempo',
                             ),
                             $pos,
                             $now,

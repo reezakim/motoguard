@@ -37,7 +37,7 @@ final class PageController
                 'feePerHour' => Env::int('ZONE_FEE_PER_HOUR', 20000),
                 'overspeedKmh' => Env::int('OVERSPEED_KMH', 70),
                 'signalLostSec' => Env::int('SIGNAL_LOST_SEC', 60),
-                'demo' => !App::isProd() && Page::demoMode(),
+                'demo' => App::demoSim(),
                 'garage' => [-6.8915, 107.6170],
                 'tileUrl' => \MotoGuard\Http\Kernel::tileUrl(),
             ],

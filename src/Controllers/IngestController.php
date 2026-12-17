@@ -12,8 +12,6 @@ use MotoGuard\Http\Request;
 use MotoGuard\Http\Response;
 use MotoGuard\Ingest\Ingestor;
 use MotoGuard\Ingest\UnknownDevice;
-use MotoGuard\Repo\CommandRepo;
-use MotoGuard\Repo\DeviceRepo;
 use MotoGuard\Support\Env;
 use MotoGuard\Support\Log;
 
@@ -40,30 +38,10 @@ final class IngestController
         }
 
         if (!$this->wantsJson($req)) {
-            return Response::text('OK'); // klien teks (OsmAnd/Traccar lama) tidak bisa menerima perintah
+            return Response::text('OK'); // klien teks (OsmAnd/Traccar lama)
         }
-        $commands = (new CommandRepo($this->app->db()))->takeForDevice($packet->deviceId, $this->app->clock()->now());
 
-        return Response::json(['ok' => true, 'status' => $result->status, 'commands' => $commands]);
-    }
-
-    /** POST /ingest/commands/{id}/ack — body/query: device (wajib, pemilik perintah), ok (default true). */
-    public function ack(Request $req): Response
-    {
-        $device = $req->str('device', $req->str('id'));
-        $devices = new DeviceRepo($this->app->db());
-        if ($device === '' || $devices->find($device) === null) {
-            throw HttpException::notFound('Perangkat tidak terdaftar');
-        }
-        $ok = !in_array(strtolower($req->str('ok', 'true')), ['0', 'false', 'no'], true);
-        $cmd = (new CommandRepo($this->app->db()))->ack((int) $req->param('id'), $device, $ok, $this->app->clock()->now());
-        if ($cmd === null) {
-            throw HttpException::notFound('Perintah tidak ditemukan untuk perangkat ini');
-        }
-        \MotoGuard\Rules\Engine::applyAck($this->app->db(), $cmd, $this->app->clock()->now());
-        Log::info('command_ack', ['command' => $cmd['id'], 'device' => $device, 'status' => $cmd['status']]);
-
-        return Response::json(['ok' => true, 'command' => $cmd]);
+        return Response::json(['ok' => true, 'status' => $result->status]);
     }
 
     private function wantsJson(Request $req): bool

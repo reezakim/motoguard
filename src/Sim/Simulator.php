@@ -30,7 +30,7 @@ final class Simulator
     private float $sinceSync = 1e9;
 
     /** @var array<string, int> statistik per menit */
-    public array $stats = ['sent' => 0, 'failed' => 0, 'commands' => 0, 'scenarios' => 0];
+    public array $stats = ['sent' => 0, 'failed' => 0, 'scenarios' => 0];
 
     /** @param array<string, Route> $routes */
     public function __construct(
@@ -89,19 +89,6 @@ final class Simulator
             return;
         }
         ++$this->stats['sent'];
-        foreach ($reply['commands'] ?? [] as $cmd) {
-            if (!is_array($cmd) || !isset($cmd['id'], $cmd['type'])) {
-                continue;
-            }
-            match ($cmd['type']) {
-                'engine_cut' => $bike->cutEngine(),
-                'engine_restore' => $bike->restoreEngine(),
-                default => null,
-            };
-            ++$this->stats['commands'];
-            $ack = preg_replace('#/ingest/osmand$#', '/ingest/commands/' . (int) $cmd['id'] . '/ack', $this->ingestUrl);
-            $this->http->send((string) $ack, ['device' => $bike->deviceId, 'ok' => 'true'], 'POST');
-        }
     }
 
     /** Buat/hapus motor sesuai device sim terdaftar; atur jalan/parkir sesuai sewa aktif. */
@@ -110,7 +97,7 @@ final class Simulator
         $rows = $this->db->query(
             "SELECT d.id AS device_id, u.id AS unit_id,
                     EXISTS(SELECT 1 FROM rentals r WHERE r.unit_id = u.id AND r.status = 'aktif') AS rented,
-                    l.engine_cut, l.lat, l.lng
+                    l.lat, l.lng
              FROM devices d JOIN units u ON u.id = d.unit_id
              LEFT JOIN unit_live l ON l.unit_id = u.id
              WHERE d.kind = 'sim' AND u.status <> 'nonaktif'
@@ -127,9 +114,6 @@ final class Simulator
                 $bike = new Bike($unitId, (string) $row['device_id'], $loop, $this->rng, $i, $this->timeScale);
                 $this->bikes[$unitId] = $bike;
                 $bike->rented = $rented;
-                if ((bool) $row['engine_cut']) {
-                    $bike->cutEngine();
-                }
                 if ($rented && $loop !== null) {
                     // Lanjut dari posisi terakhir yang diketahui (restart mulus); tanpa posisi → titik acak.
                     $at = $row['lat'] !== null
@@ -233,9 +217,9 @@ final class Simulator
      */
     public function summary(): array
     {
-        $modes = ['jalan' => 0, 'parkir' => 0, 'senyap' => 0, 'mesin_mati' => 0];
+        $modes = ['jalan' => 0, 'parkir' => 0, 'senyap' => 0];
         foreach ($this->bikes as $b) {
-            $key = $b->silent ? 'senyap' : ($b->engineCut ? 'mesin_mati' : ($b->mode() === 'park' ? 'parkir' : 'jalan'));
+            $key = $b->silent ? 'senyap' : ($b->mode() === 'park' ? 'parkir' : 'jalan');
             ++$modes[$key];
         }
         $out = $this->stats + $modes;

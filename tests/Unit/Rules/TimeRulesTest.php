@@ -38,10 +38,10 @@ final class TimeRulesTest extends TestCase
         self::assertFalse(TheftPattern::dueSoon($now->modify('+2 hours 1 minute'), $now));
         self::assertTrue(TheftPattern::movingAway(1200.0, 1600.0));
         self::assertFalse(TheftPattern::movingAway(1200.0, 1400.0));
-        self::assertTrue(TheftPattern::matches(true, true, false, true, false));
-        self::assertTrue(TheftPattern::matches(true, false, true, false, true), 'aki dicabut menggantikan jatuh tempo');
-        self::assertFalse(TheftPattern::matches(false, true, true, true, true), 'tanpa sinyal hilang bukan pelarian');
-        self::assertFalse(TheftPattern::matches(true, false, false, true, true), 'di zona & tidak menjauh');
-        self::assertFalse(TheftPattern::matches(true, true, true, false, false), 'jatuh tempo masih jauh');
+        self::assertTrue(TheftPattern::matches(true, true, false, true));
+        self::assertTrue(TheftPattern::matches(true, false, true, true));
+        self::assertFalse(TheftPattern::matches(false, true, true, true), 'tanpa sinyal hilang bukan pelarian');
+        self::assertFalse(TheftPattern::matches(true, false, false, true), 'di zona & tidak menjauh');
+        self::assertFalse(TheftPattern::matches(true, true, true, false), 'jatuh tempo masih jauh');
     }
 }
