@@ -59,8 +59,8 @@ Sprint aktif: **S8** · Task berikut: **S8-01**
 ### S7: Data penyewa ala teller (selesai 2026-12-17)
 - Jadi: migrasi 011; NIK/KK/alamat KTP terenkripsi + HMAC; NIK ganda ditolak; badge "NIK perlu diisi ulang"; reveal NIK/KK teraudit (petugas wajib MFA ≤ 10 mnt); unggah/lihat/hapus lampiran (gambar tanpa EXIF, PDF).
 - Test: 217 lulus, lint bersih, smoke hijau (project `motoguard-dev`); alur diuji di Chromium 1366 dan 390 px.
-- Belum: pratinjau PDF di browser sungguhan; foto HP bisa tampil miring (orientasi EXIF dibuang); belum ada UI daftar MFA; produksi belum di-deploy.
-- Coba (setelah produksi di-deploy): https://motoguard.sangkat.web.id/penyewa?baru=1 → simpan → Detail → "Tampilkan NIK/KK" dan "Unggah lampiran".
+- Belum: pratinjau PDF di browser sungguhan; foto HP bisa tampil miring (orientasi EXIF dibuang); belum ada UI daftar MFA; produksi di-deploy 2026-12-17 (smoke hijau lewat domain; image lama `motoguard-app:pra-s7`).
+- Coba: https://motoguard.sangkat.web.id/penyewa?baru=1 → simpan → Detail → "Tampilkan NIK/KK" dan "Unggah lampiran".
 
 ## Blocker
 - `docs/design/prototype/` belum ada di repo (dibutuhkan S10).
