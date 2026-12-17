@@ -57,3 +57,4 @@
 - 2026-12-14 — Backup DB & private storage dienkripsi streaming dengan `age` (`umask 077`, fail-closed tanpa `BACKUP_AGE_RECIPIENT`, tanpa dump plaintext di disk) dan diverifikasi dengan restore drill.
 
 - 2026-12-17 DESIGN.md (Arah A) diterapkan ke UI yang ada tanpa prototipe (`docs/design/prototype/` tidak ada di repo). Foto motor 4:3 dan peta mini dashboard tidak dibuat: fiturnya belum ada (S9/S10), tidak diganti placeholder. Mode malam dihapus (tidak ada tombol pemakainya).
+- 2026-12-17 Stack dev dikeluarkan dari jaringan `edge` dan tunnel-quick dipindah ke compose.yaml, supaya app `APP_ENV=dev` tidak pernah terjangkau cloudflared (termasuk container tunnel sisa stack produksi).
