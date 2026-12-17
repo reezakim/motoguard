@@ -149,4 +149,126 @@ final class DocumentSecurityTest extends DbTestCase
         // Melebihi 5 MB ditolak
         self::assertSame(422, $this->upload($renterId, 'huge.png', str_repeat('A', 5 * 1024 * 1024 + 10))[0]);
     }
+
+    /**
+     * Unggah lewat endpoint admin, seperti form multipart.
+     *
+     * @param array<string, string> $fields
+     */
+    private function postDocument(int $renterId, array $fields, string $filename, string $bytes): \MotoGuard\Http\Response
+    {
+        return $this->app()->kernel()->handle(new Request('POST', "/api/admin/renters/{$renterId}/documents", [], $fields, [
+            'accept' => 'application/json', 'x-csrf-token' => $this->app()->csrf()->token(),
+        ], [], '10.0.0.1', '', ['file' => ['name' => $filename, 'error' => UPLOAD_ERR_OK, 'content' => $bytes]]));
+    }
+
+    private function stored(int $docId): string
+    {
+        $doc = (new DocumentRepo(self::pdo(), $this->clock, new DocumentStorage()))->readDecrypted($docId);
+        self::assertNotNull($doc);
+
+        return $doc['bytes'];
+    }
+
+    public function testAdminUploadsKkAndLabelledOtherDocument(): void
+    {
+        $this->login();
+        $id = $this->renter('PNY-001');
+
+        self::assertSame(201, $this->postDocument($id, ['document_type' => 'kk'], 'kk.png', $this->samplePng())->status);
+        self::assertSame(201, $this->postDocument($id, ['document_type' => 'lainnya', 'label' => 'Kartu mahasiswa'], 'ktm.png', $this->samplePng())->status);
+
+        [, $list] = $this->api('GET', "/api/admin/renters/{$id}/documents");
+        self::assertSame([['lainnya', 'Kartu mahasiswa'], ['kk', null]], array_map(
+            static fn(array $d): array => [$d['document_type'], $d['label']],
+            $list['documents'],
+        ));
+        self::assertSame(2, (int) self::pdo()->query("SELECT COUNT(*) FROM audit_logs WHERE action = 'document_uploaded'")->fetchColumn());
+        self::assertSame(404, $this->postDocument(999, ['document_type' => 'kk'], 'kk.png', $this->samplePng())->status);
+    }
+
+    public function testPdfIsAcceptedByMagicBytesOnly(): void
+    {
+        $this->login();
+        $id = $this->renter('PNY-001');
+        $pdf = "%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n";
+
+        $res = $this->postDocument($id, ['document_type' => 'kk'], 'kk.pdf', $pdf);
+        self::assertSame(201, $res->status);
+        $docId = (int) $res->jsonBody()['document']['id'];
+        self::assertSame($pdf, $this->stored($docId));
+        $content = $this->request('GET', "/api/admin/documents/{$docId}/content");
+        self::assertSame('application/pdf', $content->headers['Content-Type']);
+        self::assertStringContainsString('.pdf"', $content->headers['Content-Disposition']);
+
+        self::assertSame(422, $this->postDocument($id, ['document_type' => 'kk'], 'kk.pdf', '<html><script>alert(1)</script>')->status);
+        self::assertSame(422, $this->postDocument($id, ['document_type' => 'kk'], 'kk.pdf', $this->samplePng())->status);
+    }
+
+    public function testOversizedAndWrongTypeAreRejected(): void
+    {
+        $this->login();
+        $id = $this->renter('PNY-001');
+        $big = str_repeat('0', 5 * 1024 * 1024 + 1);
+
+        self::assertSame(422, $this->postDocument($id, ['document_type' => 'ktp'], 'ktp.png', $this->samplePng() . $big)->status);
+        self::assertSame(422, $this->postDocument($id, ['document_type' => 'ktp'], 'ktp.pdf', '%PDF-1.4' . $big)->status);
+        self::assertSame(422, $this->postDocument($id, ['document_type' => 'ktp'], 'ktp.exe', 'MZ')->status);
+        self::assertSame(422, $this->postDocument($id, ['document_type' => 'ijazah'], 'a.png', $this->samplePng())->status);
+        self::assertSame(0, (int) self::pdo()->query('SELECT COUNT(*) FROM renter_documents')->fetchColumn());
+    }
+
+    public function testPhotoIsStoredWithoutExif(): void
+    {
+        $this->login();
+        $id = $this->renter('PNY-001');
+        $im = imagecreatetruecolor(16, 16);
+        \assert($im instanceof \GdImage);
+        ob_start();
+        imagejpeg($im);
+        $jpeg = (string) ob_get_clean();
+        // Segmen APP1 Exif tiruan (mis. koordinat GPS dari kamera HP) disisipkan setelah SOI.
+        $exif = "Exif\0\0GPS-RAHASIA-6.9147S";
+        $withExif = substr($jpeg, 0, 2) . "\xFF\xE1" . pack('n', strlen($exif) + 2) . $exif . substr($jpeg, 2);
+        self::assertStringContainsString('GPS-RAHASIA', $withExif);
+
+        $res = $this->postDocument($id, ['document_type' => 'ktp'], 'ktp.jpg', $withExif);
+        self::assertSame(201, $res->status);
+        $bytes = $this->stored((int) $res->jsonBody()['document']['id']);
+        self::assertStringNotContainsString('Exif', $bytes);
+        self::assertStringNotContainsString('GPS-RAHASIA', $bytes);
+    }
+
+    public function testOnlyAdminDeletesAndDeletionIsSoftAndAudited(): void
+    {
+        self::pdo()->exec("INSERT INTO users (id, email, name, password_hash, role, permissions) VALUES (2, 't@motoguard.test', 'Teller', 'x', 'petugas', '[\"view_documents\"]')");
+        $this->login();
+        $id = $this->renter('PNY-001');
+        $docId = (int) $this->postDocument($id, ['document_type' => 'sim_c'], 'sim.png', $this->samplePng())->jsonBody()['document']['id'];
+
+        $this->session->set('user_id', 2);
+        self::assertSame(403, $this->api('POST', "/api/admin/documents/{$docId}/delete")[0]);
+
+        $this->session->set('user_id', 1);
+        self::assertSame(200, $this->api('POST', "/api/admin/documents/{$docId}/delete")[0]);
+        self::assertSame([], $this->api('GET', "/api/admin/renters/{$id}/documents")[1]['documents']);
+        self::assertSame(404, $this->request('GET', "/api/admin/documents/{$docId}/content")->status);
+        self::assertSame('deleted', self::pdo()->query("SELECT status FROM renter_documents WHERE id = {$docId}")->fetchColumn());
+        self::assertSame(1, (int) self::pdo()->query("SELECT COUNT(*) FROM audit_logs WHERE action = 'document_deleted'")->fetchColumn());
+    }
+
+    public function testPetugasWithoutDocumentPermissionCannotUpload(): void
+    {
+        $id = $this->renter('PNY-001');
+        $this->login('petugas');
+        self::assertSame(403, $this->postDocument($id, ['document_type' => 'ktp'], 'ktp.png', $this->samplePng())->status);
+    }
+
+    public function testReauthStatusReportsFreshness(): void
+    {
+        $this->login();
+        self::assertSame([200, ['fresh' => true]], $this->api('GET', '/api/auth/reauth'));
+        $this->session->set('reauth_at', $this->clock->now()->getTimestamp() - 601);
+        self::assertSame([200, ['fresh' => false]], $this->api('GET', '/api/auth/reauth'));
+    }
 }
