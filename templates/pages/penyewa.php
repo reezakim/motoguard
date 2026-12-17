@@ -6,13 +6,16 @@ declare(strict_types=1);
  * @var array<string, int> $counts
  * @var string $filter
  * @var string $q
+ * @var int $page
+ * @var int $totalPages
+ * @var int $totalItems
  * @var bool $isNew
  * @var array<string, mixed>|null $detail
  * @var list<array<string, mixed>> $history
  * @var list<array<string, mixed>> $risk
  */
 $verif = [
-    'lolos' => ['ok', 'Lolos'],
+    'lolos' => ['ok', 'Disetujui'],
     'menunggu_verifikasi' => ['warn', 'Menunggu verifikasi'],
     'perlu_perbaikan' => ['warn', 'Perlu perbaikan'],
     'perlu_cek_manual' => ['warn', 'Perlu cek manual'],
@@ -21,28 +24,33 @@ $verif = [
 ];
 $rentalPill = ['dipesan' => 'off', 'aktif' => 'move', 'selesai' => 'ok', 'batal' => 'off'];
 $showPanel = $isNew || $detail !== null;
-$link = static fn(array $over): string => '/penyewa?' . http_build_query(array_filter($over + ['f' => $filter, 'q' => $q], static fn($v) => $v !== '' && $v !== 'semua'));
+$queryParams = array_filter(['status' => $filter !== 'semua' ? $filter : '', 'q' => $q], static fn(string $v): bool => $v !== '');
+$link = static fn(array $over): string => '/penyewa' . (($p = array_filter($over + $queryParams, static fn($v) => $v !== '' && $v !== 'semua')) !== [] ? '?' . http_build_query($p) : '');
 ?>
 <main class="page" id="main">
   <div class="page-head">
     <h1>Penyewa</h1>
     <a class="btn btn--primary" href="/penyewa?baru=1"><?= icon('plus') ?>Daftarkan penyewa</a>
-    <p class="sub">Penyewa baru diverifikasi R1 (NIK + selfie), R2 (identitas ganda), dan R3 (blacklist) sebelum boleh menyewa.</p>
+    <p class="sub">Pemeriksaan manual identitas penyewa (R1–R3) sebelum diizinkan mengajukan penyewaan.</p>
   </div>
   <form class="filters" method="get" action="/penyewa">
-    <nav class="chips" aria-label="Filter verifikasi">
-      <?php foreach (\MotoGuard\Controllers\RenterController::FILTERS as $k => $label) { ?>
-        <a class="chip<?= in_array($k, ['cek', 'blacklist', 'ditolak'], true) && ($counts[$k] ?? 0) > 0 ? ' chip--bad' : '' ?>" href="<?= e($link(['f' => $k])) ?>"<?= $filter === $k ? ' aria-current="page"' : '' ?>><?= e($label) ?> <b><?= (int) ($counts[$k] ?? 0) ?></b></a>
-      <?php } ?>
-    </nav>
-    <?php if ($filter !== 'semua') { ?><input type="hidden" name="f" value="<?= e($filter) ?>"><?php } ?>
     <label class="search"><span class="sr-only">Cari penyewa</span><?= icon('search', 'icon--sm') ?>
-      <input class="input" type="search" name="q" value="<?= e($q) ?>" placeholder="Cari nama atau kode"></label>
+      <input class="input" type="search" name="q" value="<?= e($q) ?>" placeholder="Cari nama atau kode penyewa"></label>
+    <label class="field" style="margin:0"><span class="sr-only">Status verifikasi</span>
+      <select class="select" name="status" aria-label="Status verifikasi">
+        <?php foreach (\MotoGuard\Controllers\RenterController::FILTERS as $k => $label) { ?>
+          <option value="<?= e($k) ?>"<?= $filter === $k ? ' selected' : '' ?>><?= e($label) ?></option>
+        <?php } ?>
+      </select></label>
+    <button class="btn btn--primary btn--sm" type="submit">Filter</button>
+    <?php if ($filter !== 'semua' || $q !== '') { ?>
+      <a class="btn btn--sm" href="/penyewa">Reset</a>
+    <?php } ?>
   </form>
   <div class="<?= $showPanel ? 'split' : '' ?>">
     <div class="table-wrap">
       <?php if ($renters === []) { ?>
-        <div class="empty"><?= icon('users') ?><?= $q !== '' || $filter !== 'semua' ? 'Tidak ada penyewa yang cocok dengan filter ini.' : 'Belum ada penyewa. Daftarkan penyewa pertama.' ?></div>
+        <div class="empty"><?= icon('users') ?><?= $q !== '' || $filter !== 'semua' ? 'Tidak ada penyewa yang cocok dengan filter ini.' : 'Belum ada penyewa terdaftar.' ?></div>
       <?php } else { ?>
       <table class="table">
         <thead><tr><th>Kode</th><th>Nama</th><th class="hide-split">NIK</th><th class="hide-split">No HP</th><th>Verifikasi</th><th class="r">Sewa</th><th class="r">Skor risiko</th><th></th></tr></thead>
@@ -65,7 +73,10 @@ $link = static fn(array $over): string => '/penyewa?' . http_build_query(array_f
         <?php } ?>
         </tbody>
       </table>
-      <?php } ?>
+      <?php
+          $basePath = '/penyewa';
+          include dirname(__DIR__) . '/partials/pagination.php';
+      } ?>
     </div>
 
     <?php if ($isNew) { ?>
@@ -140,12 +151,22 @@ $link = static fn(array $over): string => '/penyewa?' . http_build_query(array_f
           <a class="btn btn--primary" href="/sewa?baru=1&amp;renter=<?= (int) $d['id'] ?>"><?= icon('receipt') ?>Buat sewa</a>
         <?php } ?>
 
-        <?php if ($d['verification'] === 'perlu_cek_manual' && !(bool) $d['blacklisted']) { ?>
-        <form class="form" data-api="/api/renters/<?= (int) $d['id'] ?>/approve" data-redirect="reload" data-toast="Penyewa diloloskan" novalidate>
-          <label class="field"><span class="field__label">Alasan meloloskan (R2)</span>
-            <input class="input" name="reason" placeholder="mis. Nomor HP milik kakaknya, sudah ditelepon.">
+        <?php if (!(bool) $d['blacklisted'] && $d['verification'] !== 'lolos') { ?>
+        <form class="form" data-api="/api/admin/renters/<?= (int) $d['id'] ?>/verify" data-method="POST" data-redirect="reload" data-toast="Keputusan verifikasi disimpan" novalidate>
+          <h3>Keputusan Verifikasi Manual</h3>
+          <p class="notice notice--danger" data-form-error hidden role="alert"></p>
+          <label class="field"><span class="field__label">Keputusan</span>
+            <select class="select" name="decision" required>
+              <option value="lolos">Setujui (Lolos verifikasi)</option>
+              <option value="perlu_perbaikan">Minta perbaikan data/dokumen</option>
+              <option value="ditolak">Tolak pendaftaran</option>
+            </select></label>
+          <label class="field"><span class="field__label">Alasan pemeriksaan (min 5 karakter)</span>
+            <input class="input" name="reason" required placeholder="mis. Identitas dan data penyewa sudah diperiksa.">
             <span class="field__error" data-error-for="reason" hidden></span></label>
-          <button class="btn" type="submit"><?= icon('check') ?>Loloskan setelah cek manual</button>
+          <label class="field"><span class="field__label">Pesan aman untuk penyewa (opsional)</span>
+            <input class="input" name="customer_note" placeholder="Kosongkan untuk memakai pesan standar yang aman."></label>
+          <button class="btn btn--primary" type="submit"><?= icon('check') ?>Simpan keputusan verifikasi</button>
         </form>
         <?php } ?>
 

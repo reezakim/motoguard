@@ -3,7 +3,6 @@
 declare(strict_types=1);
 
 use MotoGuard\Controllers\RentalController;
-use MotoGuard\Repo\RentalRepo;
 
 /**
  * @var list<array<string, mixed>> $rentals
@@ -52,20 +51,28 @@ $dur = static function (DateTimeImmutable $a, DateTimeImmutable $b): string {
     <p class="sub">Penyewa harus lolos R1–R3 dan unit tidak bentrok. Mengaktifkan sewa membuat unit berstatus disewa dan mulai dipantau di peta.</p>
   </div>
   <form class="filters" method="get" action="/sewa">
-    <nav class="chips" aria-label="Filter status">
-      <?php foreach (RentalRepo::FILTERS as $k => $label) { ?>
-        <a class="chip<?= $k === 'telat' && ($counts['telat'] ?? 0) > 0 ? ' chip--bad' : '' ?>" href="<?= e($link(['f' => $k])) ?>"<?= $filter === $k ? ' aria-current="page"' : '' ?>><?= e($label) ?> <b><?= (int) ($counts[$k] ?? 0) ?></b></a>
-      <?php } ?>
-    </nav>
-    <?php if ($filter !== 'berjalan') { ?><input type="hidden" name="f" value="<?= e($filter) ?>"><?php } ?>
     <label class="search"><span class="sr-only">Cari transaksi</span><?= icon('search', 'icon--sm') ?>
       <input class="input" type="search" name="q" value="<?= e($q) ?>" placeholder="Kode, nama, atau plat"></label>
+    <label class="field" style="margin:0"><span class="sr-only">Status sewa</span>
+      <select class="select" name="status" aria-label="Status sewa">
+        <?php foreach (RentalController::STATUS_FILTERS as $k => $label) { ?>
+          <option value="<?= e($k) ?>"<?= $filter === $k ? ' selected' : '' ?>><?= e($label) ?></option>
+        <?php } ?>
+      </select></label>
+    <label class="field" style="margin:0"><span class="sr-only">Dari tanggal</span>
+      <input class="input" type="date" name="from" value="<?= e($from ?? '') ?>" title="Dari tanggal mulai"></label>
+    <label class="field" style="margin:0"><span class="sr-only">Sampai tanggal</span>
+      <input class="input" type="date" name="to" value="<?= e($to ?? '') ?>" title="Sampai tanggal mulai"></label>
+    <button class="btn btn--primary btn--sm" type="submit">Filter</button>
+    <?php if ($filter !== 'semua' || $q !== '' || ($from ?? '') !== '' || ($to ?? '') !== '') { ?>
+      <a class="btn btn--sm" href="/sewa">Reset</a>
+    <?php } ?>
   </form>
 
   <div class="<?= $showPanel ? 'split' : '' ?>">
     <div class="table-wrap">
       <?php if ($rentals === []) { ?>
-        <div class="empty"><?= icon('receipt') ?><?= $q !== '' ? 'Tidak ada transaksi yang cocok.' : 'Tidak ada transaksi di kategori ini.' ?></div>
+        <div class="empty"><?= icon('receipt') ?><?= $q !== '' || $filter !== 'semua' || ($from ?? '') !== '' || ($to ?? '') !== '' ? 'Tidak ada transaksi yang cocok dengan filter ini.' : 'Belum ada transaksi sewa.' ?></div>
       <?php } else { ?>
       <table class="table">
         <thead><tr><th>Kode</th><th>Unit</th><th>Penyewa</th><th>Mulai</th><th>Kembali</th><th>Status</th><th class="r hide-split">Total</th><th class="hide-split">Bayar</th><th></th></tr></thead>
@@ -86,7 +93,16 @@ $dur = static function (DateTimeImmutable $a, DateTimeImmutable $b): string {
         <?php } ?>
         </tbody>
       </table>
-      <?php } ?>
+      <?php
+          $basePath = '/sewa';
+          $queryParams = array_filter([
+              'status' => $filter !== 'semua' ? $filter : '',
+              'q' => $q,
+              'from' => (string) ($from ?? ''),
+              'to' => (string) ($to ?? ''),
+          ], static fn(string $v): bool => $v !== '');
+          include dirname(__DIR__) . '/partials/pagination.php';
+      } ?>
     </div>
 
     <?php if ($isNew) { ?>

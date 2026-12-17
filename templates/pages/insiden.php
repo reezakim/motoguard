@@ -7,8 +7,12 @@ use MotoGuard\Rules\Escalation;
 
 /**
  * @var list<array<string, mixed>> $alerts
+ * @var int $totalItems
+ * @var int $page
+ * @var int $totalPages
  * @var string $state
  * @var string $sev
+ * @var string $q
  * @var array<string, int> $counts
  * @var array<string, mixed>|null $detail
  * @var list<array<string, mixed>> $log
@@ -19,29 +23,33 @@ $icons = [
     'overdue' => 'clock', 'keterlambatan' => 'clock', 'gagal_hadir' => 'user-x',
     'kendala_komunikasi' => 'alert-circle', 'kerusakan_unit' => 'alert-triangle', 'laporan_manual' => 'pencil',
 ];
-$link = static fn(array $over): string => '/insiden?' . http_build_query(array_filter($over + ['s' => $state, 'sev' => $sev], static fn($v) => $v !== '' && $v !== 'terbuka'));
+$queryParams = array_filter(['status' => $state !== 'terbuka' ? $state : '', 'q' => $q], static fn(string $v): bool => $v !== '');
+$link = static fn(array $over): string => '/insiden' . (($p = array_filter($over + $queryParams, static fn($v) => $v !== '' && $v !== 'terbuka')) !== [] ? '?' . http_build_query($p) : '');
 ?>
 <main class="page" id="main">
   <div class="page-head">
     <h1>Insiden Operasional</h1>
     <p class="sub">Pencatatan keterlambatan (berdasarkan jatuh tempo sewa), gagal hadir, kendala komunikasi, dan laporan manual petugas. Tanpa tanggapan <?= intdiv(\MotoGuard\Support\Env::int('ESCALATE_SEC', 600), 60) ?> menit → naik ke pemilik.</p>
   </div>
-  <div class="filters">
-    <nav class="chips" aria-label="Status">
-      <a class="chip<?= ($counts['terbuka'] ?? 0) > 0 ? ' chip--bad' : '' ?>" href="<?= e($link(['s' => 'terbuka', 'sev' => ''])) ?>"<?= $state === 'terbuka' && $sev === '' ? ' aria-current="page"' : '' ?>>Terbuka <b><?= (int) ($counts['terbuka'] ?? 0) ?></b></a>
-      <a class="chip" href="<?= e($link(['s' => 'semua', 'sev' => ''])) ?>"<?= $state === 'semua' && $sev === '' ? ' aria-current="page"' : '' ?>>Semua <b><?= (int) ($counts['semua'] ?? 0) ?></b></a>
-    </nav>
-    <nav class="chips" aria-label="Tingkat">
-      <?php foreach (A::SEVERITIES as $k => $label) { ?>
-        <a class="chip<?= in_array($k, ['kritis', 'bahaya'], true) && ($counts[$k] ?? 0) > 0 ? ' chip--bad' : '' ?>" href="<?= e($link(['sev' => $sev === $k ? '' : $k])) ?>"<?= $sev === $k ? ' aria-current="page"' : '' ?>><?= e($label) ?> <b><?= (int) ($counts[$k] ?? 0) ?></b></a>
-      <?php } ?>
-    </nav>
-  </div>
+  <form class="filters" method="get" action="/insiden">
+    <label class="search"><span class="sr-only">Cari insiden</span><?= icon('search', 'icon--sm') ?>
+      <input class="input" type="search" name="q" value="<?= e($q) ?>" placeholder="Cari keterangan, plat, atau kode sewa"></label>
+    <label class="field" style="margin:0"><span class="sr-only">Status insiden</span>
+      <select class="select" name="status" aria-label="Status insiden">
+        <?php foreach (A::STATUS_FILTERS as $k => $label) { ?>
+          <option value="<?= e($k) ?>"<?= $state === $k ? ' selected' : '' ?>><?= e($label) ?></option>
+        <?php } ?>
+      </select></label>
+    <button class="btn btn--primary btn--sm" type="submit">Filter</button>
+    <?php if ($state !== 'terbuka' || $q !== '' || $sev !== '') { ?>
+      <a class="btn btn--sm" href="/insiden">Reset</a>
+    <?php } ?>
+  </form>
 
   <div class="<?= $detail !== null ? 'split' : '' ?>">
     <div class="table-wrap">
       <?php if ($alerts === []) { ?>
-        <div class="empty"><?= icon('shield-check') ?><?= $state === 'terbuka' ? 'Tidak ada insiden operasional terbuka.' : 'Belum ada insiden tercatat.' ?></div>
+        <div class="empty"><?= icon('shield-check') ?><?= $q !== '' || $state !== 'terbuka' ? 'Tidak ada insiden yang cocok dengan filter ini.' : 'Tidak ada insiden terbuka.' ?></div>
       <?php } else { ?>
       <table class="table">
         <thead><tr><th>Waktu</th><th>Tingkat</th><th>Kejadian</th><th class="hide-split">Penyewa</th><th>Status</th><th></th></tr></thead>
@@ -58,7 +66,10 @@ $link = static fn(array $over): string => '/insiden?' . http_build_query(array_f
         <?php } ?>
         </tbody>
       </table>
-      <?php } ?>
+      <?php
+          $basePath = '/insiden';
+          include dirname(__DIR__) . '/partials/pagination.php';
+      } ?>
     </div>
 
     <?php if ($detail !== null) {

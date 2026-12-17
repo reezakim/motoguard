@@ -44,12 +44,23 @@ final class CustomerAuthController
 
         $email = strtolower(trim($req->str('email')));
         $password = (string) ($req->body['password'] ?? '');
+        $passwordConfirm = array_key_exists('password_confirmation', $req->body)
+            ? (string) $req->body['password_confirmation']
+            : null;
         $name = (string) preg_replace('/\s+/', ' ', $req->str('name'));
         $nikRaw = $req->str('nik');
         $birthDate = $req->str('birth_date');
         $gender = $req->str('gender');
         $phoneRaw = $req->str('phone');
         $simValid = $req->str('sim_valid_until');
+        $addrStreet = mb_substr($req->str('address_street'), 0, 200);
+        $addrCity = mb_substr($req->str('address_city'), 0, 100);
+        $addrProvince = mb_substr($req->str('address_province'), 0, 100);
+        $homeLat = $req->input('home_lat');
+        $homeLng = $req->input('home_lng');
+        $homeSource = $req->str('home_source', 'map_pin');
+        $homeAccRaw = $req->input('home_accuracy_m');
+        $consentPrivacy = filter_var($req->input('consent_privacy', $req->wantsJson() ? true : false), FILTER_VALIDATE_BOOL);
 
         $err = [];
         if ($email === '' || filter_var($email, FILTER_VALIDATE_EMAIL) === false || mb_strlen($email) > 190) {
@@ -57,6 +68,30 @@ final class CustomerAuthController
         }
         if (mb_strlen($password) < self::MIN_PASSWORD_LEN) {
             $err['password'] = 'Kata sandi minimal ' . self::MIN_PASSWORD_LEN . ' karakter.';
+        }
+        if (!$req->wantsJson() || $passwordConfirm !== null) {
+            if ($passwordConfirm === null || !hash_equals($password, $passwordConfirm)) {
+                $err['password_confirmation'] = 'Konfirmasi kata sandi tidak cocok.';
+            }
+        }
+        if (!$consentPrivacy) {
+            $err['consent_privacy'] = 'Anda wajib menyetujui pemberitahuan privasi dan pemrosesan data pendaftaran.';
+        }
+        if (!$req->wantsJson() && mb_strlen($addrStreet) < 5) {
+            $err['address_street'] = 'Isi alamat domisili saat ini (minimal 5 karakter).';
+        }
+        if (!$req->wantsJson() && mb_strlen($addrCity) < 2) {
+            $err['address_city'] = 'Isi kota / kabupaten domisili.';
+        }
+        $homeCoords = null;
+        if (($homeLat !== null && $homeLat !== '') || ($homeLng !== null && $homeLng !== '')) {
+            $homeCoords = \MotoGuard\Repo\LocationRepo::validateCoords($homeLat, $homeLng);
+            if ($homeCoords === null) {
+                $err['home_lat'] = 'Koordinat titik rumah tidak valid.';
+            }
+            if (!in_array($homeSource, ['map_pin', 'browser_gps_at_home'], true)) {
+                $homeSource = 'map_pin';
+            }
         }
         if (mb_strlen($name) < 3 || mb_strlen($name) > 120) {
             $err['name'] = 'Isi nama lengkap sesuai KTP (3–120 huruf).';
@@ -115,6 +150,9 @@ final class CustomerAuthController
                 'gender' => $gender,
                 'phone' => $phoneRaw,
                 'sim_valid_until' => $simValid,
+                'address_street' => $addrStreet,
+                'address_city' => $addrCity,
+                'address_province' => $addrProvince,
             ], 422);
         }
 
@@ -177,11 +215,41 @@ final class CustomerAuthController
             )->execute([$email, $name, $hash, $renterId, $nowStr]);
             $userId = (int) $db->lastInsertId();
 
+            $consentRepo = new \MotoGuard\Repo\ConsentRepo($db, $this->app->clock());
+            $consentRepo->record($renterId, 'identity_documents');
+
             $db->commit();
         } catch (\Throwable $e) {
             $db->rollBack();
             throw $e;
         }
+
+        // Simpan alamat/titik rumah terenkripsi secara terpisah bila penyewa menyertakan alamat atau koordinat saat mendaftar.
+        if ($addrStreet !== '' || $homeCoords !== null) {
+            $locRepo = new \MotoGuard\Repo\LocationRepo($db, $this->app->clock());
+            $acc = is_numeric($homeAccRaw) && (float) $homeAccRaw > 0 && (float) $homeAccRaw <= \MotoGuard\Repo\LocationRepo::MAX_ACCURACY_M
+                ? (float) $homeAccRaw
+                : null;
+            $locRepo->save(
+                $renterId,
+                'home',
+                $homeCoords !== null ? $homeSource : 'map_pin',
+                [
+                    'lat' => $homeCoords !== null ? $homeCoords[0] : null,
+                    'lng' => $homeCoords !== null ? $homeCoords[1] : null,
+                    'address' => [
+                        'street' => $addrStreet,
+                        'city' => $addrCity,
+                        'province' => $addrProvince,
+                    ],
+                ],
+                $acc,
+                $this->app->clock()->now(),
+            );
+            (new \MotoGuard\Repo\ConsentRepo($db, $this->app->clock()))->record($renterId, 'home_location');
+        }
+
+        $this->app->audit()->record($userId, 'customer_registered', 'renter', $renterId, 'success', "status={$verification}");
 
         $this->app->auth()->loginUser($userId);
         Log::info('customer_registered', ['user_id' => $userId, 'renter_code' => $code, 'status' => $verification]);
@@ -241,12 +309,18 @@ final class CustomerAuthController
      */
     private function renderForm(array $errors = [], array $old = [], int $status = 200): Response
     {
+        $branch = (new \MotoGuard\Repo\LocationRepo($this->app->db(), $this->app->clock()))->branch();
+
         return Response::html($this->app->view()->render('pages/register', [
             'title' => 'Daftar Penyewa',
             'csrf' => $this->app->csrf()->token(),
             'errors' => $errors,
             'old' => $old,
             'bare' => true,
+            'styles' => ['/assets/vendor/leaflet/leaflet.css', '/assets/css/map.css'],
+            'classicScripts' => ['/assets/vendor/leaflet/leaflet.js'],
+            'scripts' => ['/assets/js/register-location.js'],
+            'boot' => ['branch' => $branch, 'tileUrl' => \MotoGuard\Http\Kernel::tileUrl()],
         ]), $status);
     }
 }

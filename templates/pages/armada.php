@@ -3,23 +3,43 @@
 declare(strict_types=1);
 /**
  * @var list<array<string, mixed>> $units
+ * @var int $totalItems
+ * @var int $page
+ * @var int $totalPages
+ * @var string $status
+ * @var string $q
  * @var array<string, mixed>|null $edit
  * @var bool $isNew
  */
 $statusPill = ['tersedia' => 'ok', 'disewa' => 'move', 'perawatan' => 'off', 'nonaktif' => 'off'];
 $showForm = $edit !== null || $isNew;
 $u = $edit ?? ['code' => '', 'plate' => '', 'model' => '', 'daily_rate' => '', 'status' => 'tersedia', 'notes' => '', 'device_id' => ''];
+$queryParams = array_filter(['status' => $status !== 'semua' ? $status : '', 'q' => $q], static fn(string $v): bool => $v !== '');
 ?>
 <main class="page" id="main">
   <div class="page-head">
     <h1>Armada</h1>
     <a class="btn btn--primary" href="/armada?baru=1"><?= icon('plus') ?>Tambah unit</a>
-    <p class="sub"><?= count($units) ?> unit terdaftar. Kelola status ketersediaan, tarif harian, dan catatan perawatan armada.</p>
+    <p class="sub"><?= $totalItems ?> unit sesuai filter. Kelola status ketersediaan, tarif harian, dan catatan perawatan armada.</p>
   </div>
+  <form class="filters" method="get" action="/armada">
+    <label class="search"><span class="sr-only">Cari unit motor</span><?= icon('search', 'icon--sm') ?>
+      <input class="input" type="search" name="q" value="<?= e($q) ?>" placeholder="Cari kode, plat, atau model"></label>
+    <label class="field" style="margin:0"><span class="sr-only">Status armada</span>
+      <select class="select" name="status" aria-label="Status armada">
+        <?php foreach (\MotoGuard\Controllers\ArmadaController::FILTER_STATUSES as $k => $label) { ?>
+          <option value="<?= e($k) ?>"<?= $status === $k ? ' selected' : '' ?>><?= e($label) ?></option>
+        <?php } ?>
+      </select></label>
+    <button class="btn btn--primary btn--sm" type="submit">Filter</button>
+    <?php if ($status !== 'semua' || $q !== '') { ?>
+      <a class="btn btn--sm" href="/armada">Reset</a>
+    <?php } ?>
+  </form>
   <div class="<?= $showForm ? 'split' : '' ?>">
     <div class="table-wrap">
       <?php if ($units === []) { ?>
-        <div class="empty"><?= icon('motorbike') ?>Belum ada unit. Tambah unit pertama untuk mulai.</div>
+        <div class="empty"><?= icon('motorbike') ?><?= $q !== '' || $status !== 'semua' ? 'Tidak ada motor yang cocok dengan filter ini.' : 'Belum ada motor terdaftar.' ?></div>
       <?php } else { ?>
       <table class="table">
         <thead><tr><th>Kode</th><th>Plat</th><th>Model</th><th>Status</th><th class="r">Tarif/hari</th><th>Catatan</th><th></th></tr></thead>
@@ -39,7 +59,10 @@ $u = $edit ?? ['code' => '', 'plate' => '', 'model' => '', 'daily_rate' => '', '
         <?php } ?>
         </tbody>
       </table>
-      <?php } ?>
+      <?php
+          $basePath = '/armada';
+          include dirname(__DIR__) . '/partials/pagination.php';
+      } ?>
     </div>
     <?php if ($showForm) { ?>
     <section class="panel">

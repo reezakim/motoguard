@@ -116,7 +116,7 @@ final class Kernel
 
     private function secure(Response $res, Request $req): Response
     {
-        $geoPolicy = $req->path === '/customer/profil' ? 'geolocation=(self)' : 'geolocation=()';
+        $geoPolicy = in_array($req->path, ['/register', '/customer/profil'], true) ? 'geolocation=(self)' : 'geolocation=()';
         $res->withHeader('Content-Security-Policy', self::csp())
             ->withHeader('X-Content-Type-Options', 'nosniff')
             ->withHeader('Referrer-Policy', 'strict-origin-when-cross-origin')

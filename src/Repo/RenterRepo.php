@@ -24,7 +24,10 @@ final class RenterRepo
         $args = [];
         $where[] = match ($filter) {
             'menunggu' => "r.verification IN ('menunggu_verifikasi', 'perlu_perbaikan', 'belum')",
-            'cek' => "r.verification = 'perlu_cek_manual'",
+            'menunggu_verifikasi' => "r.verification IN ('menunggu_verifikasi', 'belum')",
+            'perlu_perbaikan' => "r.verification = 'perlu_perbaikan'",
+            'cek', 'perlu_cek_manual' => "r.verification = 'perlu_cek_manual'",
+            'lolos' => "r.verification = 'lolos' AND r.blacklisted = 0",
             'blacklist' => 'r.blacklisted = 1',
             'ditolak' => "r.verification = 'ditolak'",
             default => '1 = 1',
@@ -53,7 +56,7 @@ final class RenterRepo
                     r.risk_score, r.blacklisted, r.created_at,
                     (SELECT COUNT(*) FROM rentals x WHERE x.renter_id = r.id AND x.status <> \'batal\') AS rentals,
                     (SELECT COUNT(*) FROM rentals x WHERE x.renter_id = r.id AND x.status = \'aktif\') AS active
-             FROM renters r WHERE ' . implode(' AND ', $where) . ' ORDER BY r.code',
+             FROM renters r WHERE ' . implode(' AND ', $where) . ' ORDER BY r.created_at DESC, r.id DESC',
         );
         $st->execute($args);
         $rows = $st->fetchAll();
@@ -61,6 +64,33 @@ final class RenterRepo
         return $this->privateData !== null
             ? array_map(fn(array $r): array => $this->privateData->hydrateRow($r), $rows)
             : $rows;
+    }
+
+    /**
+     * Filter & paginasi server-side untuk halaman admin /penyewa.
+     *
+     * @return array{items: list<array<string, mixed>>, total: int, page: int, per_page: int, total_pages: int}
+     */
+    public function paginate(string $status = 'semua', string $q = '', int $page = 1, int $perPage = 15): array
+    {
+        $page = max(1, $page);
+        $perPage = max(1, min(100, $perPage));
+        $all = $this->all($status, $q);
+        // Jika pencarian parsial nama dienkripsi pada renter_private_data, cocokkan juga secara in-memory pada hasil terdekripsi.
+        if ($q !== '' && $all === [] && $this->privateData !== null) {
+            $needle = mb_strtolower($q);
+            $all = array_values(array_filter(
+                $this->all($status, ''),
+                static fn(array $r): bool => str_contains(mb_strtolower((string) ($r['name'] ?? '')), $needle)
+                    || str_contains(mb_strtolower((string) ($r['code'] ?? '')), $needle),
+            ));
+        }
+        $total = count($all);
+        $totalPages = max(1, (int) ceil($total / $perPage));
+        $page = min($page, $totalPages);
+        $items = array_slice($all, ($page - 1) * $perPage, $perPage);
+
+        return ['items' => $items, 'total' => $total, 'page' => $page, 'per_page' => $perPage, 'total_pages' => $totalPages];
     }
 
     /** @return array<string, int> */

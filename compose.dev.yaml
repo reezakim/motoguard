@@ -18,7 +18,7 @@ services:
     environment:
       APP_ENV: dev
       APP_URL: http://localhost:8080
-      DEMO_MODE: "true"
+      DEMO_MODE: "false"
       LEGACY_GPS_DEMO: "false"
       PRIVATE_STORAGE_DIR: /var/lib/motoguard/private
     ports: ["127.0.0.1:8080:80"]
@@ -30,7 +30,7 @@ services:
     build: { args: { COMPOSER_NO_DEV: "0" } }
     environment:
       APP_ENV: dev
-      DEMO_MODE: "true"
+      DEMO_MODE: "false"
       LEGACY_GPS_DEMO: "false"
     volumes: ["./:/var/www/app", "/var/www/app/vendor"]
   simulator:
