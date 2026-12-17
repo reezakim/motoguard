@@ -12,12 +12,13 @@ use MotoGuard\Rules\LiveState;
 use MotoGuard\Rules\SignalLost;
 use MotoGuard\Rules\TheftPattern;
 use MotoGuard\Support\Clock;
+use MotoGuard\Support\Log;
 use MotoGuard\Support\Seeder;
 use PDO;
 
 /**
  * Aturan berbasis waktu (tiap tick, default 5 dtk): telat (R5), sinyal hilang, eskalasi,
- * pola pelarian, sinkron live_state, pruning positions > 30 hari (tiap jam).
+ * pola pelarian, sinkron live_state, retensi positions (tiap jam).
  */
 final class Worker
 {
@@ -45,7 +46,8 @@ final class Worker
     public function tick(): array
     {
         $now = $this->clock->now();
-        $n = ['signal_lost' => 0, 'overdue' => 0, 'theft_suspect' => 0, 'escalated' => 0, 'state' => 0, 'pruned' => 0];
+        $n = ['signal_lost' => 0, 'overdue' => 0, 'theft_suspect' => 0, 'escalated' => 0, 'state' => 0, 'pruned' => 0, 'pruned_phone' => 0];
+        $this->prune($now, $n);
 
         $n['overdue'] = $this->overdue($now);
         if (!$this->gpsTracking) {
@@ -130,15 +132,37 @@ final class Worker
         }
 
         $n['escalated'] = $this->escalate($now);
-        $hour = (int) floor($now->getTimestamp() / 3600);
-        if ($this->lastPruneHour !== $hour) {
-            $this->lastPruneHour = $hour;
-            $del = $this->db->prepare('DELETE FROM positions WHERE recorded_at < ? LIMIT 50000');
-            $del->execute([$now->modify('-' . self::PRUNE_DAYS . ' days')->format('Y-m-d H:i:s')]);
-            $n['pruned'] = $del->rowCount();
-        }
-
         return $n;
+    }
+
+    /**
+     * Retensi, sekali per jam, juga saat pelacakan dimatikan. Posisi HP penyewa: 30 hari setelah sewanya
+     * selesai (saat perangkat dicabut). Posisi perangkat lain: umur 30 hari.
+     *
+     * @param array<string, int> $n
+     */
+    private function prune(\DateTimeImmutable $now, array &$n): void
+    {
+        $hour = (int) floor($now->getTimestamp() / 3600);
+        if ($this->lastPruneHour === $hour) {
+            return;
+        }
+        $this->lastPruneHour = $hour;
+        $cutoff = $now->modify('-' . self::PRUNE_DAYS . ' days')->format('Y-m-d H:i:s.v');
+        $del = $this->db->prepare(
+            "DELETE FROM positions WHERE recorded_at < ?
+             AND device_id NOT IN (SELECT id FROM devices WHERE kind = 'phone') LIMIT 50000",
+        );
+        $del->execute([$cutoff]);
+        $n['pruned'] = $del->rowCount();
+        $del = $this->db->prepare(
+            "DELETE FROM positions WHERE device_id IN (SELECT id FROM devices WHERE kind = 'phone' AND revoked_at < ?) LIMIT 50000",
+        );
+        $del->execute([$cutoff]);
+        $n['pruned_phone'] = $del->rowCount();
+        if ($n['pruned_phone'] > 0) {
+            Log::info('worker: posisi HP penyewa dihapus', ['jumlah' => $n['pruned_phone'], 'retensi_hari' => self::PRUNE_DAYS]);
+        }
     }
 
     /** Keterlambatan murni dari `rentals.end_at`, dengan atau tanpa pelacakan. */
