@@ -1,5 +1,5 @@
 // Form sewa: unit tersedia mengikuti rentang (GET /api/availability) + estimasi biaya dasar.
-import { api, esc } from './app.js';
+import { api, esc, showRetry } from './app.js';
 
 const form = document.getElementById('rental-form');
 if (form) {
@@ -40,7 +40,7 @@ if (form) {
       }).join('');
       hint.textContent = `${data.available} unit tersedia di rentang ini.`;
     } catch (err) {
-      hint.textContent = err.message || 'Ketersediaan gagal dimuat.';
+      showRetry(hint, err.message || 'Ketersediaan unit gagal dimuat.', refreshUnits);
     }
     estimate();
   };

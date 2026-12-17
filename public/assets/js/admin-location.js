@@ -1,6 +1,6 @@
 // Peta Lokasi Penyewa (Admin): hanya cabang rental, lokasi pendaftaran (biru), dan titik rumah (hijau).
 // Tidak menyimpan koordinat ke localStorage/sessionStorage dan tidak menampilkan lokasi motor berjalan.
-import { api, esc, toast } from './app.js';
+import { api, esc, showRetry } from './app.js';
 
 const bootEl = document.getElementById('loc-boot');
 const mapEl = document.querySelector('[data-loc-map]');
@@ -112,8 +112,10 @@ if (bootEl && mapEl && window.L) {
       if (loadingEl) loadingEl.hidden = true;
       render(data);
     } catch (e) {
-      if (loadingEl) { loadingEl.hidden = false; loadingEl.textContent = 'Lokasi gagal dimuat. Muat ulang halaman untuk mencoba lagi.'; }
-      toast(e.message || 'Gagal memuat peta lokasi penyewa', 'danger');
+      if (loadingEl) {
+        loadingEl.classList.remove('is-loading');
+        showRetry(loadingEl, `${e.message || 'Lokasi penyewa gagal dimuat.'}`, () => { loadingEl.classList.add('is-loading'); loadingEl.textContent = 'Memuat lokasi penyewa...'; load(); });
+      }
     }
   }
 
