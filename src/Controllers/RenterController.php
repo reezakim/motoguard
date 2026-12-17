@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MotoGuard\Controllers;
 
 use MotoGuard\App;
+use MotoGuard\Auth\Auth;
 use MotoGuard\Domain\Hmac;
 use MotoGuard\Domain\Nik;
 use MotoGuard\Domain\Phone;
@@ -13,8 +14,10 @@ use MotoGuard\Http\HttpException;
 use MotoGuard\Http\Page;
 use MotoGuard\Http\Request;
 use MotoGuard\Http\Response;
+use MotoGuard\Repo\DocumentRepo;
 use MotoGuard\Repo\RenterPrivateDataRepo;
 use MotoGuard\Repo\RenterRepo;
+use MotoGuard\Security\DocumentStorage;
 use MotoGuard\Security\MfaService;
 
 /** /penyewa — daftar, pendaftaran dengan verifikasi R1–R3, loloskan cek manual, blacklist. */
@@ -78,6 +81,12 @@ final class RenterController
         $detail = $detail !== null ? $this->detail($detail) : null;
         $paged = $this->repo()->paginate($filter, $q, $pageNum, 15);
 
+        $user = $this->app->auth()->user() ?? [];
+        $canDocs = Auth::hasPermission($user, 'view_documents');
+        $documents = $detail !== null && $canDocs
+            ? (new DocumentRepo($this->app->db(), $this->app->clock(), new DocumentStorage()))->listMetadataForRenter($id)
+            : [];
+
         return (new Page($this->app))->render($req, 'pages/penyewa', 'Penyewa', 'penyewa', [
             'renters' => $paged['items'],
             'totalItems' => $paged['total'],
@@ -88,6 +97,9 @@ final class RenterController
             'q' => $q,
             'isNew' => ($req->query['baru'] ?? '') === '1',
             'detail' => $detail,
+            'documents' => $documents,
+            'canDocs' => $canDocs,
+            'isAdmin' => ($user['role'] ?? '') === 'admin',
             'history' => $detail !== null ? $this->repo()->rentals($id) : [],
             'risk' => $detail !== null ? $this->repo()->riskEvents($id) : [],
             'scripts' => ['/assets/js/penyewa.js'],

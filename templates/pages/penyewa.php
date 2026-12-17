@@ -13,6 +13,9 @@ declare(strict_types=1);
  * @var array<string, mixed>|null $detail
  * @var list<array<string, mixed>> $history
  * @var list<array<string, mixed>> $risk
+ * @var list<array<string, mixed>> $documents
+ * @var bool $canDocs
+ * @var bool $isAdmin
  */
 $verif = [
     'lolos' => ['ok', 'Disetujui'],
@@ -202,6 +205,40 @@ $link = static fn(array $over): string => '/penyewa' . (($p = array_filter($over
             <input class="input" name="reason" required placeholder="mis. Identitas dan data penyewa sudah diperiksa.">
             <span class="field__error" data-error-for="reason" hidden></span></label>
           <button class="btn btn--primary" type="submit"><?= icon('check') ?>Simpan keputusan verifikasi</button>
+        </form>
+        <?php } ?>
+
+        <?php if ($canDocs) { ?>
+        <h3>Lampiran</h3>
+        <?php if ($documents === []) { ?><p class="muted">Belum ada lampiran.</p><?php } else { ?>
+        <table class="table table--compact">
+          <thead><tr><th>Jenis</th><th>Diunggah</th><th class="r">Ukuran</th><th></th></tr></thead>
+          <tbody><?php foreach ($documents as $doc) {
+              $name = $doc['label'] ?? \MotoGuard\Repo\DocumentRepo::TYPES[$doc['document_type']]; ?>
+            <tr><td><?= e($name) ?><?= $doc['mime_type'] === 'application/pdf' ? ' <span class="muted">PDF</span>' : '' ?></td>
+              <td class="mono muted"><?= e(wib($doc['uploaded_at'], 'd/m/y H:i')) ?></td>
+              <td class="r num"><?= (int) ceil($doc['file_size_bytes'] / 1024) ?> KB</td>
+              <td class="actions"><button class="btn btn--sm" type="button" data-doc="/api/admin/documents/<?= (int) $doc['id'] ?>/content">Lihat</button>
+                <?php if ($isAdmin) { ?><button class="btn btn--sm btn--danger" type="button" data-action="/api/admin/documents/<?= (int) $doc['id'] ?>/delete" data-confirm="Hapus lampiran <?= e($name) ?>?" data-redirect="reload" data-toast="Lampiran dihapus">Hapus</button><?php } ?></td></tr>
+          <?php } ?></tbody>
+        </table>
+        <?php } ?>
+        <form class="form" data-upload="/api/admin/renters/<?= (int) $d['id'] ?>/documents" novalidate>
+          <p class="notice notice--danger" data-form-error hidden role="alert"></p>
+          <div class="form-grid">
+            <label class="field"><span class="field__label">Jenis lampiran</span>
+              <select class="select" name="document_type">
+                <?php foreach (\MotoGuard\Repo\DocumentRepo::TYPES as $k => $label) { ?><option value="<?= e($k) ?>"><?= e($label) ?></option><?php } ?>
+              </select>
+              <span class="field__error" data-error-for="document_type" hidden></span></label>
+            <label class="field"><span class="field__label">Nama (untuk Lainnya)</span>
+              <input class="input" name="label" maxlength="80" autocomplete="off" placeholder="mis. Kartu mahasiswa"></label>
+            <label class="field span-2"><span class="field__label">Berkas</span>
+              <input class="input" type="file" name="file" accept="image/jpeg,image/png,image/webp,application/pdf" required>
+              <span class="field__hint">JPG, PNG, WebP, atau PDF, maksimal 5 MB.</span>
+              <span class="field__error" data-error-for="file" hidden></span></label>
+          </div>
+          <button class="btn" type="submit">Unggah lampiran</button>
         </form>
         <?php } ?>
 

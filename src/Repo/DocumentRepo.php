@@ -8,10 +8,10 @@ use MotoGuard\Security\DocumentStorage;
 use MotoGuard\Support\Clock;
 use PDO;
 
-/** Metadata & akses dokumen identitas privat (`ktp`, `sim_c`, `selfie`) di luar webroot. */
+/** Metadata & akses lampiran identitas privat (KTP, KK, SIM C, selfie, lainnya) di luar webroot. */
 final class DocumentRepo
 {
-    public const TYPES = ['ktp', 'sim_c', 'selfie'];
+    public const TYPES = ['ktp' => 'KTP', 'kk' => 'Kartu Keluarga', 'sim_c' => 'SIM C', 'selfie' => 'Selfie', 'lainnya' => 'Lainnya'];
 
     public function __construct(
         private PDO $db,
@@ -20,7 +20,7 @@ final class DocumentRepo
     ) {}
 
     /** @return array<string, mixed> */
-    public function storeForRenter(int $renterId, string $docType, string $cleanBytes, string $mimeType): array
+    public function storeForRenter(int $renterId, string $docType, string $cleanBytes, string $mimeType, ?string $label = null): array
     {
         $stored = $this->storage->store($renterId, $docType, $cleanBytes);
         $now = $this->clock->now()->format('Y-m-d H:i:s.v');
@@ -28,12 +28,13 @@ final class DocumentRepo
         try {
             $this->db->prepare(
                 "INSERT INTO renter_documents
-                 (renter_id, document_type, storage_key, mime_type, file_size_bytes, ciphertext_sha256,
+                 (renter_id, document_type, label, storage_key, mime_type, file_size_bytes, ciphertext_sha256,
                   file_nonce, file_auth_tag, key_version, status, uploaded_at, created_at, updated_at)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending_review', ?, ?, ?)",
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending_review', ?, ?, ?)",
             )->execute([
                 $renterId,
                 $docType,
+                $label,
                 $stored['storage_key'],
                 $mimeType,
                 $stored['file_size_bytes'],
@@ -66,7 +67,7 @@ final class DocumentRepo
     public function listMetadataForRenter(int $renterId): array
     {
         $st = $this->db->prepare(
-            "SELECT id, renter_id, document_type, mime_type, file_size_bytes, status, uploaded_at, reviewed_by, reviewed_at, review_note
+            "SELECT id, renter_id, document_type, label, mime_type, file_size_bytes, status, uploaded_at, reviewed_by, reviewed_at, review_note
              FROM renter_documents WHERE renter_id = ? AND status <> 'deleted' ORDER BY uploaded_at DESC, id DESC",
         );
         $st->execute([$renterId]);
@@ -75,6 +76,7 @@ final class DocumentRepo
             'id' => (int) $r['id'],
             'renter_id' => (int) $r['renter_id'],
             'document_type' => (string) $r['document_type'],
+            'label' => $r['label'],
             'mime_type' => (string) $r['mime_type'],
             'file_size_bytes' => (int) $r['file_size_bytes'],
             'status' => (string) $r['status'],
@@ -118,6 +120,13 @@ final class DocumentRepo
             'mime_type' => (string) $row['mime_type'],
             'bytes' => $bytes,
         ];
+    }
+
+    /** Hapus lunak: baris dan berkas terenkripsi tetap ada, tetapi tidak lagi bisa dibaca lewat aplikasi. */
+    public function softDelete(int $docId): void
+    {
+        $this->db->prepare("UPDATE renter_documents SET status = 'deleted', updated_at = ? WHERE id = ?")
+            ->execute([$this->clock->now()->format('Y-m-d H:i:s.v'), $docId]);
     }
 
     public function review(int $docId, string $status, int $reviewerId, string $note): void

@@ -69,6 +69,12 @@ final class MfaController
         ]);
     }
 
+    /** GET /api/auth/reauth — apakah konfirmasi ulang masih berlaku (dipakai sebelum membuka tab lampiran). */
+    public function reauthStatus(Request $req): Response
+    {
+        return Response::json(['fresh' => $this->app->auth()->hasRecentReauth()]);
+    }
+
     /** POST /api/admin/mfa/setup — mulai pendaftaran TOTP untuk akun admin/petugas yang login. */
     public function setup(Request $req): Response
     {

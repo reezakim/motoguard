@@ -1,5 +1,5 @@
 // Verifikasi penyewa R1–R3 live: setiap isian berubah → POST /api/renters/check (debounce 300 ms).
-import { api, esc, icon, toast } from './app.js';
+import { api, ApiError, esc, icon, showFieldErrors, toast } from './app.js';
 
 const form = document.getElementById('renter-form');
 if (form) {
@@ -115,3 +115,46 @@ if (revealBtn) {
     }
   });
 }
+
+// ---- lampiran: unggah (multipart) dan pratinjau di tab baru ----
+const uploadForm = document.querySelector('[data-upload]');
+if (uploadForm) {
+  uploadForm.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const btn = uploadForm.querySelector('[type="submit"]');
+    const summary = uploadForm.querySelector('[data-form-error]');
+    const body = new FormData(uploadForm);
+    const file = uploadForm.elements.file.files[0];
+    // Nama asli (mis. "WhatsApp Image ... 10.00.00.jpeg") tidak disimpan; kirim nama netral berekstensi sama.
+    if (file) body.set('file', file, `lampiran.${file.name.split('.').pop()}`);
+    btn.disabled = true;
+    summary.hidden = true;
+    try {
+      const res = await fetch(uploadForm.dataset.upload, {
+        method: 'POST',
+        body,
+        headers: { Accept: 'application/json', 'X-CSRF-Token': document.querySelector('meta[name="csrf-token"]').content },
+        credentials: 'same-origin',
+      });
+      const data = await res.json();
+      if (!res.ok) throw new ApiError(res.status, data);
+      location.reload();
+    } catch (err) {
+      const fields = err.fields ?? {};
+      showFieldErrors(uploadForm, fields);
+      summary.textContent = err instanceof ApiError ? (Object.values(fields)[0] ?? err.message) : 'Unggahan gagal. Periksa koneksi lalu coba lagi.';
+      summary.hidden = false;
+      btn.disabled = false;
+    }
+  });
+}
+
+document.querySelectorAll('[data-doc]').forEach((btn) => btn.addEventListener('click', async () => {
+  try {
+    const { fresh } = await api('/api/auth/reauth');
+    if (!fresh && !(await askReauth())) return;
+    window.open(btn.dataset.doc, '_blank', 'noopener');
+  } catch (err) {
+    toast(err.message || 'Gagal membuka lampiran', 'danger');
+  }
+}));

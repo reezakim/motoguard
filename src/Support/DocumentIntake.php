@@ -8,7 +8,7 @@ use MotoGuard\Http\HttpException;
 use MotoGuard\Repo\DocumentRepo;
 use MotoGuard\Security\ImageSanitizer;
 
-/** Terima satu unggahan dokumen identitas: validasi, bersihkan gambar, simpan terenkripsi. */
+/** Terima satu lampiran identitas: validasi, bersihkan gambar (PDF disimpan apa adanya), simpan terenkripsi. */
 final class DocumentIntake
 {
     public function __construct(private DocumentRepo $repo) {}
@@ -18,14 +18,14 @@ final class DocumentIntake
      *
      * @return array<string, mixed> metadata dokumen tersimpan
      */
-    public function accept(int $renterId, string $docType, ?array $file): array
+    public function accept(int $renterId, string $docType, ?array $file, ?string $label = null): array
     {
         $err = [];
-        if (!in_array($docType, DocumentRepo::TYPES, true)) {
-            $err['document_type'] = 'Jenis dokumen harus ktp, sim_c, atau selfie.';
+        if (!isset(DocumentRepo::TYPES[$docType])) {
+            $err['document_type'] = 'Pilih jenis lampiran.';
         }
         if ($file === null || ($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
-            $err['file'] = 'Pilih berkas gambar JPG, PNG, atau WebP (maksimal 5 MB).';
+            $err['file'] = 'Pilih berkas JPG, PNG, WebP, atau PDF (maksimal 5 MB).';
         }
         if ($err !== []) {
             throw HttpException::validation($err, 'Unggahan dokumen belum valid.');
@@ -44,14 +44,33 @@ final class DocumentIntake
         }
 
         try {
-            $clean = ImageSanitizer::sanitize($rawBytes, (string) ($file['name'] ?? ''));
+            $name = (string) ($file['name'] ?? '');
+            $clean = preg_match('/\.pdf$/i', $name) === 1 ? self::pdf($rawBytes) : ImageSanitizer::sanitize($rawBytes, $name);
+            $label = $docType === 'lainnya' && trim((string) $label) !== '' ? mb_substr(trim((string) $label), 0, 80) : null;
 
-            return $this->repo->storeForRenter($renterId, $docType, $clean['bytes'], $clean['mime']);
+            return $this->repo->storeForRenter($renterId, $docType, $clean['bytes'], $clean['mime'], $label);
         } finally {
             // File temp berisi gambar identitas polos: hapus.
             if ($tmpPath !== '' && is_file($tmpPath)) {
                 @unlink($tmpPath);
             }
         }
+    }
+
+    /**
+     * PDF tidak dirender atau diubah di server; hanya ukuran dan tanda tangan berkas yang diperiksa.
+     *
+     * @return array{bytes: string, mime: string}
+     */
+    private static function pdf(string $bytes): array
+    {
+        if (strlen($bytes) > ImageSanitizer::MAX_BYTES) {
+            throw HttpException::validation(['file' => 'Ukuran berkas melebihi batas maksimum 5 MB.']);
+        }
+        if (!str_starts_with($bytes, '%PDF-')) {
+            throw HttpException::validation(['file' => 'Isi berkas bukan PDF.']);
+        }
+
+        return ['bytes' => $bytes, 'mime' => 'application/pdf'];
     }
 }

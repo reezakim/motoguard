@@ -162,6 +162,7 @@ final class App
         $r->post('/mfa/verify', [MfaController::class, 'verifyLogin'], [$lazy($csrf)]);
         $r->post('/api/auth/mfa-verify', [MfaController::class, 'verifyLogin'], [$lazy($csrf)]);
         $r->post('/api/auth/reauth', [MfaController::class, 'reauth'], $anyAuthPost);
+        $r->get('/api/auth/reauth', [MfaController::class, 'reauthStatus'], [$lazy($auth)]);
         $r->post('/logout', [AuthController::class, 'logout'], $anyAuthPost);
 
         // Portal penyewa (wajib role penyewa + ownership via users.renter_id)
@@ -175,6 +176,8 @@ final class App
         $r->add('PATCH|POST', '/api/admin/renters/{id:\d+}/home-location', [AdminLocationController::class, 'updateHomeLocation'], $locPost);
         $r->post('/api/admin/branch-location', [AdminLocationController::class, 'updateBranch'], $adminPost);
         $r->get('/api/admin/renters/{id:\d+}/documents', [AdminDocumentController::class, 'listForRenter'], $docGet);
+        $r->post('/api/admin/renters/{id:\d+}/documents', [AdminDocumentController::class, 'upload'], $docPost);
+        $r->post('/api/admin/documents/{id:\d+}/delete', [AdminDocumentController::class, 'delete'], $adminPost);
         $r->get('/api/admin/documents/{id:\d+}/content', [AdminDocumentController::class, 'content'], $docContentGet);
         $r->post('/api/admin/documents/{id:\d+}/review', [AdminDocumentController::class, 'review'], $docPost);
         $r->post('/api/admin/mfa/setup', [MfaController::class, 'setup'], $staffPost);
