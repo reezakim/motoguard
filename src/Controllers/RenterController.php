@@ -15,6 +15,7 @@ use MotoGuard\Http\Request;
 use MotoGuard\Http\Response;
 use MotoGuard\Repo\RenterPrivateDataRepo;
 use MotoGuard\Repo\RenterRepo;
+use MotoGuard\Security\MfaService;
 
 /** /penyewa — daftar, pendaftaran dengan verifikasi R1–R3, loloskan cek manual, blacklist. */
 final class RenterController
@@ -236,6 +237,32 @@ final class RenterController
         }
 
         return Response::json(['ok' => true, 'id' => $id]);
+    }
+
+    /**
+     * POST /api/admin/renters/{id}/reveal — NIK/KK utuh. Admin langsung; petugas wajib MFA terkini.
+     * Setiap pembukaan (dan penolakan) masuk audit log, tanpa nomornya.
+     */
+    public function reveal(Request $req): Response
+    {
+        $r = $this->load($req);
+        $id = (int) $r['id'];
+        $user = $req->attrs['user'];
+        if ($user['role'] !== 'admin' && !$this->app->auth()->hasRecentMfa()) {
+            $this->app->audit()->record((int) $user['id'], 'renter_identity_reveal_denied', 'renter', $id, 'denied', 'mfa');
+            if (!(new MfaService($this->app->db(), $this->app->clock()))->isEnabled((int) $user['id'])) {
+                throw HttpException::forbidden('Akun ini belum memakai MFA. Minta admin yang membuka datanya.');
+            }
+            throw new HttpException(403, 'MFA_REQUIRED', 'Butuh verifikasi MFA dalam 10 menit terakhir.');
+        }
+        $priv = $this->app->privateData()->find($id) ?? [];
+        $out = ['nik' => $priv['nik'] ?? null, 'kk' => $priv['kk'] ?? null];
+        $fields = array_keys(array_filter($out));
+        $this->app->audit()->record((int) $user['id'], 'renter_identity_revealed', 'renter', $id, 'success', 'fields=' . implode(',', $fields));
+
+        return Response::json($out + ['hide_after_sec' => 60])
+            ->withHeader('Cache-Control', 'private, no-store')
+            ->withHeader('Pragma', 'no-cache');
     }
 
     /** Petugas meloloskan penyewa `perlu_cek_manual` / `menunggu_verifikasi` setelah cek manual. */

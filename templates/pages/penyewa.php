@@ -146,8 +146,8 @@ $link = static fn(array $over): string => '/penyewa' . (($p = array_filter($over
           <p class="notice<?= (bool) $d['blacklisted'] || $d['verification'] === 'ditolak' ? ' notice--danger' : ($d['verification'] === 'perlu_cek_manual' ? ' notice--warn' : '') ?>"><?= e($d['verification_note']) ?></p>
         <?php } ?>
         <dl class="dl">
-          <dt>NIK</dt><dd class="mono"><?= e($d['nik_masked']) ?></dd>
-          <dt>No KK</dt><dd class="mono"><?= $d['kk_masked'] !== null ? e($d['kk_masked']) : '<span class="muted">-</span>' ?></dd>
+          <dt>NIK</dt><dd class="mono" data-secret="nik"><?= e($d['nik_masked']) ?></dd>
+          <dt>No KK</dt><dd class="mono" data-secret="kk"><?= $d['kk_masked'] !== null ? e($d['kk_masked']) : '<span class="muted">-</span>' ?></dd>
           <dt>No HP</dt><dd class="mono"><?= e($d['phone_masked']) ?></dd>
           <dt>Lahir</dt><dd><?= e((new DateTimeImmutable($d['birth_date']))->format('d/m/Y')) ?> · <?= $d['gender'] === 'P' ? 'Perempuan' : 'Laki-laki' ?></dd>
           <dt>SIM C</dt><dd><?= $d['sim_valid_until'] !== null ? 's.d. ' . e((new DateTimeImmutable($d['sim_valid_until']))->format('d/m/Y')) : '<span class="muted">-</span>' ?></dd>
@@ -158,6 +158,13 @@ $link = static fn(array $over): string => '/penyewa' . (($p = array_filter($over
               } ?>
           <dt>Terdaftar</dt><dd><?= e(wib($d['created_at'], 'd M Y')) ?></dd>
         </dl>
+
+        <?php if (!($d['nik_needs_refill'] ?? false) || $d['kk_masked'] !== null) { ?>
+        <div class="btn-row">
+          <button class="btn btn--sm" type="button" data-reveal="/api/admin/renters/<?= (int) $d['id'] ?>/reveal">Tampilkan NIK/KK</button>
+          <span class="muted" data-reveal-note hidden>Disembunyikan lagi dalam 60 detik.</span>
+        </div>
+        <?php } ?>
 
         <details class="danger-zone"<?= ($d['nik_needs_refill'] ?? false) ? ' open' : '' ?>>
           <summary class="btn"><?= icon('pencil') ?>Lengkapi identitas</summary>
@@ -237,4 +244,21 @@ $link = static fn(array $over): string => '/penyewa' . (($p = array_filter($over
     </section>
     <?php } ?>
   </div>
+  <?php if ($detail !== null) { ?>
+  <dialog class="dialog" data-reauth aria-labelledby="reauth-title">
+    <form class="form" method="dialog">
+      <h2 id="reauth-title">Konfirmasi ulang</h2>
+      <p class="muted">Data identitas hanya bisa dibuka setelah akun dipastikan masih Anda.</p>
+      <p class="notice notice--danger" data-reauth-error hidden role="alert"></p>
+      <label class="field"><span class="field__label">Kata sandi</span>
+        <input class="input" type="password" name="password" autocomplete="current-password" required></label>
+      <label class="field"><span class="field__label">Kode MFA (bila akun memakai MFA)</span>
+        <input class="input input--mono" name="mfa_code" inputmode="numeric" autocomplete="one-time-code"></label>
+      <div class="btn-row">
+        <button class="btn btn--primary" type="submit">Lanjutkan</button>
+        <button class="btn btn--text" type="button" data-reauth-cancel>Batal</button>
+      </div>
+    </form>
+  </dialog>
+  <?php } ?>
 </main>

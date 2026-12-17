@@ -155,3 +155,7 @@ summary, label[for], select, input[type="checkbox"], input[type="radio"], input[
 .chip--bad b { color: var(--st-danger); }
 a.chip:hover { border-color: var(--line-strong); color: var(--ink); }
 @media (pointer: coarse) { .btn, .btn--sm, .input, .select, .chip { min-height: 44px; } }
+
+.dialog { width: min(400px, calc(100vw - 2 * var(--sp-4))); padding: var(--sp-4); border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); }
+.dialog::backdrop { background: color-mix(in srgb, var(--ink) 45%, transparent); }
+.dialog h2 { margin: 0; font-size: var(--fs-lg); }

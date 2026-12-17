@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace MotoGuard\Tests\Integration;
 
+use MotoGuard\Auth\Auth;
 use MotoGuard\Domain\Nik;
 use MotoGuard\Domain\Phone;
 use MotoGuard\Http\Request;
 use MotoGuard\Repo\RenterPrivateDataRepo;
+use MotoGuard\Security\MfaService;
 use MotoGuard\Support\Seeder;
+use OTPHP\TOTP;
 
 /** S7: NIK/KK terbaca admin — terenkripsi di DB, masked di layar, dibuka lewat reveal yang diaudit. */
 final class IdentityTest extends DbTestCase
@@ -196,5 +199,104 @@ final class IdentityTest extends DbTestCase
         $repo->upsert($first, array_merge($repo->find($first), ['address_ktp' => 'Diubah admin']));
         $seeder->run('sandi-demo-uji');
         self::assertSame('Diubah admin', $repo->find($first)['address_ktp']);
+    }
+
+    /** Petugas sungguhan yang login; bila $mfa, lewat verifikasi TOTP. */
+    private function loginPetugas(bool $mfa): ?TOTP
+    {
+        self::pdo()->prepare("INSERT INTO users (email, name, password_hash, role) VALUES ('teller@motoguard.test', 'Teller', ?, 'petugas')")
+            ->execute([Auth::hash('SandiTeller123!')]);
+        $totp = null;
+        if ($mfa) {
+            $userId = (int) self::pdo()->lastInsertId();
+            $service = new MfaService(self::pdo(), $this->clock);
+            $totp = TOTP::createFromSecret($service->beginEnrollment($userId, 'teller@motoguard.test')['secret']);
+            self::assertNotNull($service->confirmEnrollment($userId, $this->otp($totp)));
+        }
+        $this->api('POST', '/login', ['email' => 'teller@motoguard.test', 'password' => 'SandiTeller123!']);
+        if ($totp !== null) {
+            self::assertSame(200, $this->api('POST', '/api/auth/mfa-verify', ['code' => $this->otp($totp)])[0]);
+        }
+
+        return $totp;
+    }
+
+    private function otp(TOTP $totp): string
+    {
+        return $totp->at(max(1, $this->clock->now()->getTimestamp()));
+    }
+
+    private function renterWithNumbers(): int
+    {
+        $this->login();
+        [, $made] = $this->api('POST', '/api/renters', $this->form());
+        $this->session->destroy();
+
+        return (int) $made['id'];
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function auditRows(string $action): array
+    {
+        $st = self::pdo()->prepare('SELECT * FROM audit_logs WHERE action = ?');
+        $st->execute([$action]);
+
+        return $st->fetchAll();
+    }
+
+    public function testAdminRevealReturnsNumbersAndIsAudited(): void
+    {
+        $this->login();
+        [, $made] = $this->api('POST', '/api/renters', $this->form());
+
+        $res = $this->request('POST', "/api/admin/renters/{$made['id']}/reveal", [], [
+            'accept' => 'application/json', 'x-csrf-token' => $this->app()->csrf()->token(),
+        ]);
+        self::assertSame(200, $res->status);
+        self::assertSame(['nik' => $this->nik(), 'kk' => self::KK, 'hide_after_sec' => 60], $res->jsonBody());
+        self::assertSame('private, no-store', $res->headers['Cache-Control']);
+
+        $rows = $this->auditRows('renter_identity_revealed');
+        self::assertCount(1, $rows);
+        self::assertSame(['1', 'fields=nik,kk'], [(string) $rows[0]['actor_user_id'], $rows[0]['reason']]);
+        $this->assertNowhereInDb($this->nik());
+        $this->assertNowhereInDb(self::KK);
+    }
+
+    public function testRevealNeedsCsrfToken(): void
+    {
+        $this->login();
+        [, $made] = $this->api('POST', '/api/renters', $this->form());
+        $res = $this->request('POST', "/api/admin/renters/{$made['id']}/reveal", [], ['accept' => 'application/json']);
+        self::assertSame(403, $res->status);
+        self::assertCount(0, $this->auditRows('renter_identity_revealed'));
+    }
+
+    public function testPetugasWithoutMfaCannotReveal(): void
+    {
+        $id = $this->renterWithNumbers();
+        $this->loginPetugas(false);
+
+        [$st, $body] = $this->api('POST', "/api/admin/renters/{$id}/reveal");
+        self::assertSame(403, $st);
+        self::assertSame('FORBIDDEN', $body['error']['code']);
+        self::assertStringNotContainsString($this->nik(), (string) json_encode($body));
+        self::assertCount(0, $this->auditRows('renter_identity_revealed'));
+        self::assertSame('denied', $this->auditRows('renter_identity_reveal_denied')[0]['result']);
+    }
+
+    public function testPetugasNeedsMfaVerifiedWithinTenMinutes(): void
+    {
+        $id = $this->renterWithNumbers();
+        $totp = $this->loginPetugas(true);
+        self::assertNotNull($totp);
+        self::assertSame(200, $this->api('POST', "/api/admin/renters/{$id}/reveal")[0]);
+
+        $this->clock->advance('+11 minutes');
+        [$st, $body] = $this->api('POST', "/api/admin/renters/{$id}/reveal");
+        self::assertSame([403, 'MFA_REQUIRED'], [$st, $body['error']['code']]);
+
+        self::assertSame(200, $this->api('POST', '/api/auth/reauth', ['password' => 'SandiTeller123!', 'mfa_code' => $this->otp($totp)])[0]);
+        self::assertSame(200, $this->api('POST', "/api/admin/renters/{$id}/reveal")[0]);
     }
 }

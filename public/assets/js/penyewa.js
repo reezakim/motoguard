@@ -1,5 +1,5 @@
 // Verifikasi penyewa R1–R3 live: setiap isian berubah → POST /api/renters/check (debounce 300 ms).
-import { api, esc, icon } from './app.js';
+import { api, esc, icon, toast } from './app.js';
 
 const form = document.getElementById('renter-form');
 if (form) {
@@ -53,4 +53,65 @@ if (form) {
 
   form.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(run, 300); });
   form.addEventListener('change', () => { clearTimeout(timer); timer = setTimeout(run, 100); });
+}
+
+// ---- konfirmasi ulang + buka NIK/KK ----
+const dialog = document.querySelector('[data-reauth]');
+
+/** Buka dialog; true setelah server menerima, false bila dibatalkan. */
+const askReauth = () => new Promise((resolve) => {
+  const f = dialog.querySelector('form');
+  const error = dialog.querySelector('[data-reauth-error]');
+  let ok = false;
+  f.reset();
+  error.hidden = true;
+  f.onsubmit = async (ev) => {
+    ev.preventDefault();
+    try {
+      const data = await api('/api/auth/reauth', { method: 'POST', body: { password: f.elements.password.value, mfa_code: f.elements.mfa_code.value } });
+      document.querySelector('meta[name="csrf-token"]').content = data.csrf;
+      ok = true;
+      dialog.close();
+    } catch (err) {
+      error.textContent = err.message;
+      error.hidden = false;
+    }
+  };
+  dialog.querySelector('[data-reauth-cancel]').onclick = () => dialog.close();
+  dialog.onclose = () => resolve(ok);
+  dialog.showModal();
+});
+
+/** Jalankan aksi; bila server minta konfirmasi ulang, tanyakan lalu ulangi sekali. */
+const guarded = async (action) => {
+  try {
+    return await action();
+  } catch (err) {
+    if (err.code !== 'REAUTH_REQUIRED' && err.code !== 'MFA_REQUIRED') throw err;
+    return (await askReauth()) ? action() : null;
+  }
+};
+
+const revealBtn = document.querySelector('[data-reveal]');
+if (revealBtn) {
+  const note = document.querySelector('[data-reveal-note]');
+  revealBtn.addEventListener('click', async () => {
+    revealBtn.disabled = true;
+    try {
+      const data = await guarded(() => api(revealBtn.dataset.reveal, { method: 'POST' }));
+      if (!data) { revealBtn.disabled = false; return; }
+      const cells = [...document.querySelectorAll('[data-secret]')];
+      const masked = cells.map((c) => c.innerHTML);
+      cells.forEach((c) => { if (data[c.dataset.secret]) c.textContent = data[c.dataset.secret]; });
+      note.hidden = false;
+      setTimeout(() => {
+        cells.forEach((c, i) => { c.innerHTML = masked[i]; });
+        note.hidden = true;
+        revealBtn.disabled = false;
+      }, data.hide_after_sec * 1000);
+    } catch (err) {
+      toast(err.message || 'Gagal membuka data', 'danger');
+      revealBtn.disabled = false;
+    }
+  });
 }
