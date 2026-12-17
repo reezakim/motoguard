@@ -1,0 +1,113 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MotoGuard\Tests\Integration;
+
+use MotoGuard\Http\Request;
+use MotoGuard\Http\Response;
+
+/** S9: HP penyewa dilacak lewat Traccar Client selama masa sewa saja. */
+final class PhoneTrackingTest extends DbTestCase
+{
+    protected function setUp(): void
+    {
+        parent::setUp();
+        putenv('APP_ENV=prod');
+        putenv('GPS_TRACKING=true');
+        putenv('APP_URL=https://rental.contoh.test');
+        $this->login('admin');
+        self::pdo()->exec("INSERT INTO units (id, code, plate, model, daily_rate, status) VALUES (1, 'MTR-001', 'D 1001 AB', 'Honda Uji', 100000, 'tersedia')");
+        self::pdo()->exec("INSERT INTO renters (id, code, name, nik_hmac, nik_masked, phone_hmac, phone_masked, gender, birth_date, verification) VALUES
+            (1, 'PNY-001', 'Dadang', 'h', 'm', 'h', 'm', 'L', '1990-01-01', 'lolos')");
+    }
+
+    protected function tearDown(): void
+    {
+        putenv('APP_ENV');
+        putenv('GPS_TRACKING');
+        putenv('APP_URL');
+        putenv('DEMO_SIM');
+        parent::tearDown();
+    }
+
+    /** @return int id sewa aktif */
+    private function rent(bool $track = true): int
+    {
+        [$st, $b] = $this->api('POST', '/api/rentals', [
+            'renter_id' => 1, 'unit_id' => 1, 'activate' => true, 'track' => $track,
+            'start' => '2026-12-09T15:00', 'end' => '2026-12-10T15:00', 'payment' => 'lunas',
+        ]);
+        self::assertSame(201, $st, (string) json_encode($b));
+
+        return (int) $b['id'];
+    }
+
+    private function phoneId(): string
+    {
+        return (string) self::pdo()->query("SELECT id FROM devices WHERE kind = 'phone' ORDER BY created_at DESC LIMIT 1")->fetchColumn();
+    }
+
+    /** @param array<string, string> $extra */
+    private function ping(string $device, array $extra = [], float $lat = -6.9, float $lng = 107.6): Response
+    {
+        $this->clock->advance('+2 seconds');
+
+        return $this->app()->kernel()->handle(new Request('GET', '/ingest/osmand', $extra + [
+            'id' => $device, 'lat' => (string) $lat, 'lon' => (string) $lng, 'timestamp' => (string) $this->clock->now()->getTimestamp(),
+        ], [], ['accept' => 'application/json'], [], '10.0.0.9'));
+    }
+
+    private function scalar(string $sql): int
+    {
+        return (int) self::pdo()->query($sql)->fetchColumn();
+    }
+
+    public function testActivationWithTrackingCreatesUnguessablePhoneDevice(): void
+    {
+        $rental = $this->rent();
+        $d = self::pdo()->query("SELECT * FROM devices WHERE kind = 'phone'")->fetch();
+        self::assertMatchesRegularExpression('/^mg-[a-z2-7]{20}$/', (string) $d['id']);
+        self::assertSame(1, (int) $d['unit_id']);
+        self::assertSame($rental, (int) $d['rental_id']);
+        self::assertNull($d['revoked_at']);
+        self::assertSame(200, $this->ping((string) $d['id'])->status);
+        self::assertSame(1, $this->scalar('SELECT COUNT(*) FROM positions'));
+    }
+
+    public function testActivationWithoutTrackingCreatesNoDevice(): void
+    {
+        $this->rent(false);
+        self::assertSame(0, $this->scalar('SELECT COUNT(*) FROM devices'));
+    }
+
+    public function testIngestRejectsAnythingNotBoundToAnActiveRental(): void
+    {
+        self::pdo()->exec("INSERT INTO devices (id, unit_id, kind) VALUES ('alat-lepas', 1, 'tracker')");
+        self::assertSame(404, $this->ping('alat-lepas')->status, 'produksi hanya menerima HP yang terikat sewa aktif');
+
+        $this->rent();
+        $id = $this->phoneId();
+        self::pdo()->exec("UPDATE devices SET revoked_at = '2026-12-09 08:00:00' WHERE id = '{$id}'");
+        $res = $this->ping($id);
+        self::assertSame(404, $res->status);
+        self::assertSame($this->ping('tidak-ada')->jsonBody(), $res->jsonBody(), 'sama persis dengan perangkat tak dikenal');
+
+        self::pdo()->exec("UPDATE devices SET revoked_at = NULL WHERE id = '{$id}'");
+        self::pdo()->exec("UPDATE rentals SET status = 'selesai'");
+        self::assertSame(404, $this->ping($id)->status);
+        self::assertSame(0, $this->scalar('SELECT COUNT(*) FROM positions'));
+    }
+
+    public function testTrackingRequestIsRefusedWhenGpsOff(): void
+    {
+        putenv('GPS_TRACKING=false');
+        [$st, $b] = $this->api('POST', '/api/rentals', [
+            'renter_id' => 1, 'unit_id' => 1, 'activate' => true, 'track' => true,
+            'start' => '2026-12-09T15:00', 'end' => '2026-12-10T15:00',
+        ]);
+        self::assertSame(422, $st);
+        self::assertArrayHasKey('track', $b['error']['fields']);
+        self::assertSame(0, $this->scalar('SELECT COUNT(*) FROM rentals'));
+    }
+}

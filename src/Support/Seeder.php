@@ -110,7 +110,7 @@ final class Seeder
         $insUnit = $this->db->prepare('INSERT IGNORE INTO units (code, plate, model, daily_rate) VALUES (?, ?, ?, ?)');
         $unitId = $this->db->prepare('SELECT id FROM units WHERE code = ?');
         $insDev = $this->db->prepare(
-            "INSERT IGNORE INTO devices (id, unit_id, kind, label) VALUES (?, ?, 'sim', ?)",
+            "INSERT IGNORE INTO devices (id, unit_id, kind, label) VALUES (?, ?, 'tracker', ?)",
         );
         $insLive = $this->db->prepare(
             "INSERT IGNORE INTO unit_live (unit_id, lat, lng, live_state) VALUES (?, ?, ?, 'parkir')",

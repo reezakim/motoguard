@@ -100,7 +100,7 @@ final class Simulator
                     l.lat, l.lng
              FROM devices d JOIN units u ON u.id = d.unit_id
              LEFT JOIN unit_live l ON l.unit_id = u.id
-             WHERE d.kind = 'sim' AND u.status <> 'nonaktif'
+             WHERE d.kind = 'tracker' AND d.id LIKE 'sim-%' AND u.status <> 'nonaktif'
              ORDER BY u.id",
         )->fetchAll();
         $seen = [];

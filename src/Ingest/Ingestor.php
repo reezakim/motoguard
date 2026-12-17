@@ -23,7 +23,7 @@ final class Ingestor
     private UnitLiveRepo $live;
     private PacketRules $rules;
 
-    public function __construct(private PDO $db, private Clock $clock, int $overspeedKmh = 70)
+    public function __construct(private PDO $db, private Clock $clock, int $overspeedKmh = 70, private bool $allowTrackers = false)
     {
         $this->rules = new PacketRules($db, $overspeedKmh);
         $this->devices = new DeviceRepo($db);
@@ -34,6 +34,11 @@ final class Ingestor
     public function ingest(Packet $p): IngestResult
     {
         $device = $this->devices->find($p->deviceId) ?? throw new UnknownDevice($p->deviceId);
+        // HP penyewa: hanya selama sewanya aktif. Alat lain (simulator) hanya di mode demo.
+        $allowed = !$device['revoked'] && ($device['kind'] === 'phone' ? $device['rental_status'] === 'aktif' : $this->allowTrackers);
+        if (!$allowed) {
+            throw new UnknownDevice($p->deviceId);
+        }
         $unitId = $device['unit_id'];
         $now = $this->clock->now();
 

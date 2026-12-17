@@ -167,7 +167,7 @@ final class DemoController
         $rows = $this->app->db()->query(
             "SELECT u.id, u.plate, u.model, COALESCE(l.live_state, 'parkir') AS live_state, l.lat, l.lng,
                     EXISTS (SELECT 1 FROM rentals x WHERE x.unit_id = u.id AND x.status = 'aktif') AS rented
-             FROM units u JOIN devices d ON d.unit_id = u.id LEFT JOIN unit_live l ON l.unit_id = u.id
+             FROM units u JOIN devices d ON d.unit_id = u.id AND d.kind = 'tracker' LEFT JOIN unit_live l ON l.unit_id = u.id
              WHERE u.status <> 'nonaktif' ORDER BY rented DESC, u.plate",
         )->fetchAll();
 
