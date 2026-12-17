@@ -68,7 +68,7 @@ services:
   cloudflared:
     # Cloudflare Tunnel: satu-satunya pintu masuk dari internet (tanpa port terbuka di VPS).
     # Public hostname di dashboard Zero Trust → Service http://app:80
-    # Pastikan Cloudflare Cache Rule menonaktifkan cache untuk /api/* dan /customer/*.
+    # Pastikan Cloudflare Cache Rule menonaktifkan cache untuk /api/*.
     image: cloudflare/cloudflared:2026.11.2
     restart: unless-stopped
     command: ["tunnel", "--no-autoupdate", "run"]

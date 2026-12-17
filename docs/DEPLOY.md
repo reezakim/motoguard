@@ -1,6 +1,6 @@
 # DEPLOY — VPS + Cloudflare Tunnel (Produksi Operasional Non-GPS)
 
-Alur produksi: browser → Cloudflare (HTTPS, cache dinonaktifkan untuk `/api/*` & `/customer/*`) → `cloudflared` → `http://app:80` (jaringan internal Docker; tidak ada port 80/443/3306 yang dibuka ke internet).
+Alur produksi: browser → Cloudflare (HTTPS, cache dinonaktifkan untuk `/api/*`) → `cloudflared` → `http://app:80` (jaringan internal Docker; tidak ada port 80/443/3306 yang dibuka ke internet).
 
 ## 1. Persiapan Environment (`.env`, permission `600`)
 
@@ -24,7 +24,7 @@ Isi seluruh rahasia unik (jangan pernah commit `.env` ke Git):
 ## 2. Pengaturan Cloudflare Cache
 
 Buat **Cache Rule** di Cloudflare untuk hostname MotoGuard:
-- Bypass cache untuk `/api/*`, `/customer/*`, `/lokasi`, `/admin/*`, `/penyewa`, `/sewa`, `/login`, `/register`, `/mfa/*`.
+- Bypass cache untuk `/api/*`, `/lokasi`, `/admin/*`, `/penyewa`, `/sewa`, `/login`, `/mfa/*`.
 - Respons API lokasi dan dokumen juga mengirim `Cache-Control: private, no-store` dan `Pragma: no-cache`.
 
 ## 3. Build, Migrasi & Backfill Data Privat
