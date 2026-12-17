@@ -102,7 +102,9 @@ final class Kernel
 
         return implode('; ', [
             "default-src 'self'",
-            "script-src 'self'",
+            // 'wasm-unsafe-eval' + worker blob: hanya untuk OCR KTP (Tesseract.js) di browser.
+            "script-src 'self' 'wasm-unsafe-eval'",
+            "worker-src 'self' blob:",
             "style-src 'self'",
             "img-src 'self' data: {$tiles}",
             "font-src 'self'",
@@ -120,7 +122,7 @@ final class Kernel
             ->withHeader('X-Content-Type-Options', 'nosniff')
             ->withHeader('Referrer-Policy', 'strict-origin-when-cross-origin')
             ->withHeader('X-Frame-Options', 'DENY')
-            ->withHeader('Permissions-Policy', 'camera=(), microphone=(), ' . 'geolocation=()')
+            ->withHeader('Permissions-Policy', 'camera=(self), microphone=(), geolocation=()')
             ->withHeader('Cross-Origin-Opener-Policy', 'same-origin');
         if ($this->https) {
             $res->withHeader('Strict-Transport-Security', 'max-age=31536000');

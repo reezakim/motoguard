@@ -81,6 +81,16 @@ final class KernelTest extends TestCase
         self::assertArrayHasKey('Referrer-Policy', $res->headers);
     }
 
+    public function testCspAllowsLocalOcrOnly(): void
+    {
+        $res = $this->kernel()->handle(new Request('GET', '/halo'));
+        $csp = $res->headers['Content-Security-Policy'];
+        self::assertStringContainsString("script-src 'self' 'wasm-unsafe-eval';", $csp);
+        self::assertStringContainsString("worker-src 'self' blob:", $csp);
+        self::assertStringNotContainsString("'unsafe-eval'", $csp);
+        self::assertStringContainsString('camera=(self)', $res->headers['Permissions-Policy']);
+    }
+
     public function testEscapeHelper(): void
     {
         self::assertSame('&lt;script&gt;&quot;x&quot;&apos;', e('<script>"x"\''));
