@@ -102,6 +102,15 @@ Nama : ASEP`);
   assert.equal(sampah.readable, false);
 });
 
+test('sisa area foto di ujung baris dibuang, isi bercampur huruf kecil dibiarkan', () => {
+  const r = parse(`Nama : DEWI MISAL ANGGRAENI Sera
+Alamat : GG. SPESIMEN Ill NO. 7 Sa ii
+Pekerjaan : Wiraswasta`);
+  assert.equal(r.fields.name, 'DEWI MISAL ANGGRAENI');
+  assert.equal(r.fields.address_ktp, 'GG. SPESIMEN Ill NO. 7');
+  assert.equal(r.fields.occupation, 'Wiraswasta');
+});
+
 test('birthFromNik: perempuan +40, abad dipilih dari tahun berjalan, tanggal mustahil ditolak', () => {
   assert.deepEqual(birthFromNik('3273015708990002', today), { date: '1999-08-17', gender: 'P' });
   assert.deepEqual(birthFromNik('3273010101260001', today), { date: '2026-01-01', gender: 'L' });

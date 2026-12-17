@@ -26,11 +26,14 @@ $verif = [
     'belum' => ['off', 'Belum dicek'],
 ];
 $rentalPill = ['dipesan' => 'off', 'aktif' => 'move', 'selesai' => 'ok', 'batal' => 'off'];
-$showPanel = $isNew || $detail !== null;
+$showPanel = $detail !== null;
 $queryParams = array_filter(['status' => $filter !== 'semua' ? $filter : '', 'q' => $q], static fn(string $v): bool => $v !== '');
 $link = static fn(array $over): string => '/penyewa' . (($p = array_filter($over + $queryParams, static fn($v) => $v !== '' && $v !== 'semua')) !== [] ? '?' . http_build_query($p) : '');
 ?>
 <main class="page" id="main">
+  <?php if ($isNew) {
+      include dirname(__DIR__) . '/partials/renter-new.php';
+  } else { ?>
   <div class="page-head">
     <h1>Penyewa</h1>
     <a class="btn btn--primary" href="/penyewa?baru=1"><?= icon('plus') ?>Daftarkan penyewa</a>
@@ -82,57 +85,7 @@ $link = static fn(array $over): string => '/penyewa' . (($p = array_filter($over
       } ?>
     </div>
 
-    <?php if ($isNew) { ?>
-    <section class="panel">
-      <div class="panel__head"><h2>Daftarkan penyewa</h2></div>
-      <form class="panel__body form" id="renter-form" data-api="/api/renters" data-method="POST" data-redirect="/penyewa?id={id}" data-toast="Penyewa terdaftar" novalidate>
-        <p class="notice notice--danger" data-form-error hidden role="alert"></p>
-        <div class="form-grid">
-          <label class="field span-2"><span class="field__label">Nama lengkap (sesuai KTP)</span>
-            <input class="input" name="name" autocomplete="off" required autofocus>
-            <span class="field__error" data-error-for="name" hidden></span></label>
-          <label class="field span-2"><span class="field__label">NIK</span>
-            <input class="input input--mono" name="nik" inputmode="numeric" maxlength="20" autocomplete="off" placeholder="16 digit" required>
-            <span class="field__hint">Disimpan terenkripsi. Di layar tampil tersamar.</span>
-            <span class="field__error" data-error-for="nik" hidden></span></label>
-          <label class="field span-2"><span class="field__label">Nomor KK (opsional)</span>
-            <input class="input input--mono" name="kk" inputmode="numeric" maxlength="20" autocomplete="off" placeholder="16 digit">
-            <span class="field__error" data-error-for="kk" hidden></span></label>
-          <label class="field"><span class="field__label">Tanggal lahir</span>
-            <input class="input" type="date" name="birth_date" required>
-            <span class="field__error" data-error-for="birth_date" hidden></span></label>
-          <fieldset class="field"><legend class="field__label">Jenis kelamin</legend>
-            <div class="btn-row">
-              <label class="check"><input type="radio" name="gender" value="L" required>Laki-laki</label>
-              <label class="check"><input type="radio" name="gender" value="P">Perempuan</label>
-            </div>
-            <span class="field__error" data-error-for="gender" hidden></span></fieldset>
-          <?php $ktpValues = [];
-        include dirname(__DIR__) . '/partials/ktp-fields.php'; ?>
-          <label class="field"><span class="field__label">No HP / WhatsApp</span>
-            <input class="input" name="phone" inputmode="tel" autocomplete="off" placeholder="0812…" required>
-            <span class="field__error" data-error-for="phone" hidden></span></label>
-          <label class="field"><span class="field__label">SIM C berlaku s.d.</span>
-            <input class="input" type="date" name="sim_valid_until">
-            <span class="field__error" data-error-for="sim_valid_until" hidden></span></label>
-          <div class="field span-2">
-            <label class="check"><input type="checkbox" name="selfie">Foto selfie penyewa cocok dengan foto di KTP (dicek petugas).</label>
-            <span class="field__error" data-error-for="selfie" hidden></span>
-          </div>
-        </div>
-
-        <section class="verify" aria-live="polite" data-verify>
-          <div class="verify__result"><h3>Hasil verifikasi</h3><span class="pill pill--off" data-verify-result>Belum lengkap</span></div>
-          <div data-verify-rules><p class="muted">Isi NIK, tanggal lahir, jenis kelamin, dan no HP. Cek R1–R3 berjalan otomatis.</p></div>
-        </section>
-
-        <div class="btn-row">
-          <button class="btn btn--primary" type="submit">Simpan penyewa</button>
-          <a class="btn btn--text" href="/penyewa">Batal</a>
-        </div>
-      </form>
-    </section>
-    <?php } elseif ($detail !== null) {
+    <?php if ($detail !== null) {
         $d = $detail;
         [$pc, $pl] = $verif[$d['verification']] ?? ['off', $d['verification']]; ?>
     <section class="panel">
@@ -280,6 +233,7 @@ $link = static fn(array $over): string => '/penyewa' . (($p = array_filter($over
     </section>
     <?php } ?>
   </div>
+  <?php } ?>
   <?php if ($detail !== null) { ?>
   <dialog class="dialog" data-reauth aria-labelledby="reauth-title">
     <form class="form" method="dialog">

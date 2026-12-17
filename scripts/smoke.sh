@@ -43,6 +43,7 @@ if [[ "${body%$'\n'*}" == '{"ok":true,"db":true}' ]]; then ok "healthz db=true";
 check "GET /api/admin/renters tanpa sesi → 401" 401 "$(curl -s -o /dev/null -w '%{http_code}' "$BASE/api/admin/renters")"
 check "POST reveal NIK tanpa sesi → 401" 401 "$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Accept: application/json' "$BASE/api/admin/renters/1/reveal")"
 check "GET /register dihapus → 404" 404 "$(curl -s -o /dev/null -w '%{http_code}' "$BASE/register")"
+check "model OCR KTP tersaji lokal" 200 "$(curl -s -o /dev/null -w '%{http_code}' "$BASE/assets/vendor/tesseract/ind.traineddata.gz")"
 check "GET /rekap dihapus → 404" 404 "$(curl -s -o /dev/null -w '%{http_code}' "$BASE/rekap")"
 
 csrf="$(curl -s -c "$JAR" "$BASE/login" | grep -o 'name="_csrf" value="[^"]*"' | sed 's/.*value="//;s/"$//' || true)"

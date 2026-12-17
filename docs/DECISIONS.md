@@ -64,3 +64,4 @@
 - 2026-12-17 S7: browser mengirim lampiran dengan nama netral `lampiran.<ext>` supaya nama seperti "WhatsApp Image ... 10.00.00.jpeg" tidak kena aturan ekstensi ganda.
 - 2026-12-17 Domain produksi: motoguard.sangkat.web.id (Cloudflare Tunnel, satu-satunya akses ke VPS).
 - 2026-12-17 S8: Permissions-Policy `camera=()` menjadi `camera=(self)`; tanpa itu getUserMedia untuk Scan KTP selalu ditolak. Skrip vendor memakai Docker (`node:24-alpine`) tanpa package.json di repo; hanya core LSTM (simd, relaxed simd, non-simd).
+- 2026-12-17 S8: kamera, pra-proses, dan isi form (S8-03 s.d. S8-05) masuk satu commit karena satu modul. Kotak "selfie cocok" lama dipakai ulang sebagai "Saya sudah mencocokkan wajah dengan KTP". Tempat lahir ikut diparse tetapi tidak disimpan (belum ada kolomnya).
