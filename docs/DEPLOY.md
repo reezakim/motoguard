@@ -11,7 +11,7 @@ chmod 600 .env
 
 Isi seluruh rahasia unik (jangan pernah commit `.env` ke Git):
 
-- `APP_URL=https://motoguard.<domain>` (wajib HTTPS agar cookie `Secure`, HSTS, dan Browser Geolocation one-shot berjalan).
+- `APP_URL=https://motoguard.sangkat.web.id` (wajib HTTPS agar cookie `Secure`, HSTS, dan Browser Geolocation one-shot berjalan).
 - `APP_KEY=$(openssl rand -hex 32)` — kunci HMAC NIK/HP/nama (jangan diubah setelah ada data).
 - `DATA_ENCRYPTION_KEY=$(openssl rand -hex 32)` — kunci AES-256-GCM data privat, lokasi, dan secret MFA.
 - `DOCUMENT_ENCRYPTION_KEY=$(openssl rand -hex 32)` — kunci AES-256-GCM dokumen KTP/SIM/selfie.
