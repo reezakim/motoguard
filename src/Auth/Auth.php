@@ -18,12 +18,14 @@ use PDO;
 /**
  * Autentikasi berbasis sesi:
  * - Argon2id, rate limit 5 gagal / 15 menit per IP atau per email.
- * - Idle timeout & absolute timeout per role (admin/petugas 20 mnt idle / 8 jam abs; penyewa 30 mnt idle / 12 jam abs).
+ * - Idle timeout & absolute timeout per role (admin/petugas 20 mnt idle / 8 jam abs; peran lain tidak bisa masuk).
  * - MFA TOTP + recovery codes untuk akun yang mengaktifkan MFA.
  * - Re-authentication window (default 10 mnt) untuk aksi sensitif (dokumen, blacklist, ubah MFA).
  */
 final class Auth
 {
+    public const ROLES = ['admin', 'petugas'];
+
     public const MAX_FAILS = 5;
     public const WINDOW_SEC = 15 * 60;
     public const REAUTH_WINDOW_SEC = 10 * 60;
@@ -57,7 +59,8 @@ final class Auth
         $user = $st->fetch() ?: null;
         // Selalu verifikasi (hash dummy bila user tidak ada) supaya waktu respons seragam.
         $hash = is_array($user) ? (string) $user['password_hash'] : self::dummyHash();
-        if (!password_verify($password, $hash) || !is_array($user)) {
+        // Akun selain admin/petugas diperlakukan sama seperti sandi salah.
+        if (!password_verify($password, $hash) || !is_array($user) || !in_array($user['role'], self::ROLES, true)) {
             $this->db->prepare('INSERT INTO login_attempts (ip, email, at) VALUES (?, ?, ?)')
                 ->execute([$ip, $email, $this->now()]);
             $this->recordAudit(null, 'login_failed', 'auth', null, 'failure', 'invalid_credentials');
@@ -217,11 +220,16 @@ final class Auth
         }
         $user = $this->hydrateUser($u);
 
-        // Enforce idle timeout & absolute timeout per role.
+        if (!in_array($user['role'], self::ROLES, true)) {
+            $this->logout();
+
+            return null;
+        }
+
+        // Idle timeout & absolute timeout sesi.
         $nowTs = $this->clock->now()->getTimestamp();
-        $isStaff = in_array($user['role'], ['admin', 'petugas'], true);
-        $idleLimit = $isStaff ? Env::int('SESSION_ADMIN_IDLE_SEC', 20 * 60) : Env::int('SESSION_CUSTOMER_IDLE_SEC', 30 * 60);
-        $absLimit = $isStaff ? Env::int('SESSION_ADMIN_ABS_SEC', 8 * 3600) : Env::int('SESSION_CUSTOMER_ABS_SEC', 12 * 3600);
+        $idleLimit = Env::int('SESSION_ADMIN_IDLE_SEC', 20 * 60);
+        $absLimit = Env::int('SESSION_ADMIN_ABS_SEC', 8 * 3600);
 
         $loginAt = $this->session->get('auth_login_at');
         $lastActive = $this->session->get('auth_last_active');
@@ -254,7 +262,7 @@ final class Auth
 
     /**
      * Periksa apakah user memiliki izin eksplisit.
-     * Admin memiliki semua izin; petugas hanya izin yang diberikan secara eksplisit; penyewa tidak pernah.
+     * Admin memiliki semua izin; petugas hanya izin yang diberikan secara eksplisit.
      *
      * @param array<string, mixed> $user
      */
