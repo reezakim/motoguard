@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Smoke test end-to-end terhadap app operasional MotoGuard (non-GPS).
+# Smoke test end-to-end terhadap app operasional MotoGuard.
 # Pakai: scripts/smoke.sh [BASE_URL]   (default http://localhost:8080)
 # Kredensial: SMOKE_EMAIL + SMOKE_PASSWORD bila diberikan. Jika tidak, script membuat user
 # sementara (sandi acak) lewat container app dan menghapusnya di akhir — tidak membaca .env.
@@ -47,6 +47,9 @@ check "model OCR KTP tersaji lokal" 200 "$(curl -s -o /dev/null -w '%{http_code}
 asset="$(curl -s "$BASE/login" | grep -o '/assets/v-[0-9a-f]*/css/app\.css' | head -1 || true)"
 check "aset berversi tersaji" 200 "$(curl -s -o /dev/null -w '%{http_code}' "$BASE${asset:-/tanpa-versi}")"
 check "GET /rekap dihapus → 404" 404 "$(curl -s -o /dev/null -w '%{http_code}' "$BASE/rekap")"
+check "ingest aktif, paket kosong → 400" 400 "$(curl -s -o /dev/null -w '%{http_code}' "$BASE/ingest/osmand")"
+check "ingest perangkat tak dikenal → 404" 404 "$(curl -s -o /dev/null -w '%{http_code}' "$BASE/ingest/osmand?id=mg-tidakada&lat=-6.9&lon=107.6")"
+check "perintah mesin sudah dihapus → 404" 404 "$(curl -s -o /dev/null -w '%{http_code}' "$BASE/api/commands/1")"
 
 csrf="$(curl -s -c "$JAR" "$BASE/login" | grep -o 'name="_csrf" value="[^"]*"' | sed 's/.*value="//;s/"$//' || true)"
 if [[ -n "$csrf" ]]; then ok "token CSRF di /login"; else bad "token CSRF tidak ditemukan"; fi

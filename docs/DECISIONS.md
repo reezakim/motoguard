@@ -66,3 +66,9 @@
 - 2026-12-17 S8: Permissions-Policy `camera=()` menjadi `camera=(self)`; tanpa itu getUserMedia untuk Scan KTP selalu ditolak. Skrip vendor memakai Docker (`node:24-alpine`) tanpa package.json di repo; hanya core LSTM (simd, relaxed simd, non-simd).
 - 2026-12-17 S8: kamera, pra-proses, dan isi form (S8-03 s.d. S8-05) masuk satu commit karena satu modul. Kotak "selfie cocok" lama dipakai ulang sebagai "Saya sudah mencocokkan wajah dengan KTP". Tempat lahir ikut diparse tetapi tidak disimpan (belum ada kolomnya).
 - 2026-12-17 S8: URL aset diberi versi di path (`/assets/v-xxxxxxxx/`) karena Cloudflare menyimpan CSS/JS 4 jam dan setelah deploy S8 masih menyajikan berkas lama. Path (bukan `?v=`) agar impor antar modul ES ikut berversi tanpa modul termuat dua kali.
+- 2026-12-17 S9: `/ingest/*` hanya menerima HP (`kind=phone`) milik sewa aktif; perangkat `tracker` (simulator) diterima hanya bila `DEMO_SIM` aktif. ID perangkat `mg-` + 20 base32 acak adalah satu-satunya kredensialnya.
+- 2026-12-17 S9: satu centang "Lacak HP penyewa" = persetujuan sekaligus mengaktifkan pelacakan. Sewa tanpa zona memakai zona izin bawaan bila ada.
+- 2026-12-17 S9: QR berisi `<Server URL>?id=…&interval=30&accuracy=high` (format konfigurasi Traccar Client menurut ingatan, belum diuji di HP; teks di bawahnya cukup untuk pengisian manual).
+- 2026-12-17 S9: QR dibuat server dengan `chillerlan/php-qrcode`, SVG sendiri tanpa atribut style (CSP).
+- 2026-12-17 S9: prune umum `positions` > 30 hari tidak menyentuh posisi HP; posisi HP dihapus 30 hari setelah sewa selesai. Teks alert (yang memuat nama tempat/koordinat) tidak ikut dihapus.
+- 2026-12-17 S9: posisi HP terlihat oleh semua admin/petugas (tidak memakai izin `view_precise_location` seperti titik rumah), karena petugas teller yang memantau sewa.

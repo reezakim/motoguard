@@ -1,4 +1,4 @@
-# DEPLOY — VPS + Cloudflare Tunnel (Produksi Operasional Non-GPS)
+# DEPLOY — VPS + Cloudflare Tunnel
 
 Alur produksi: browser → Cloudflare (HTTPS, cache dinonaktifkan untuk `/api/*`) → `cloudflared` → `http://app:80` (jaringan internal Docker; tidak ada port 80/443/3306 yang dibuka ke internet).
 
@@ -19,7 +19,10 @@ Isi seluruh rahasia unik (jangan pernah commit `.env` ke Git):
 - `DB_PASS=$(openssl rand -hex 24)` dan `MYSQL_ROOT_PASSWORD=$(openssl rand -hex 24)`.
 - `BACKUP_AGE_RECIPIENT=age1...` — buat pasangan kunci dengan `age-keygen -o offline-backup-key.txt`, masukkan public key `age1...` ke `.env`, lalu simpan berkas private key **secara offline terpisah dari VPS dan media backup**.
 - `TUNNEL_TOKEN=<token Cloudflare Tunnel>`.
-- `DEMO_MODE=false` dan `LEGACY_GPS_DEMO=false` (juga dipaksa `false` oleh `compose.yaml`).
+- `DEMO_MODE=false` dan `DEMO_SIM=false` (juga dipaksa `false` oleh `compose.yaml`).
+- `GPS_TRACKING=true` (default) membuka `/ingest/osmand` untuk HP penyewa; `false` mematikan pelacakan.
+- `APP_URL=https://<domain>` harus benar: dipakai sebagai Server URL di petunjuk Traccar Client.
+- Cloudflare: jangan pasang challenge/WAF interaktif pada `/ingest/osmand`; aplikasi di HP tidak bisa menyelesaikannya.
 
 ## 2. Pengaturan Cloudflare Cache
 
