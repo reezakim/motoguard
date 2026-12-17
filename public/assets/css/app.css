@@ -264,3 +264,12 @@ kbd { font-family: var(--font-mono); font-size: var(--fs-xs); padding: 0 var(--s
 .fleet-card__left { font-size: var(--fs-sm); font-variant-numeric: tabular-nums; color: var(--ink-2); }
 .fleet-card__left.bad { color: var(--st-danger); font-weight: 600; }
 .fleet-card .pill { justify-self: start; }
+
+/* Detail sewa: peta mini dan kontrol segmen */
+.seg { display: inline-flex; border: 1px solid var(--line-strong); border-radius: var(--r-ctl); overflow: hidden; justify-self: start; }
+.seg__btn { height: 32px; padding: 0 var(--sp-3); border: 0; background: var(--surface); color: var(--ink-2); font: inherit; font-size: var(--fs-sm); cursor: pointer; }
+.seg__btn + .seg__btn { border-left: 1px solid var(--line-strong); }
+.seg__btn[aria-selected="true"] { background: var(--accent-soft); color: var(--accent-ink); font-weight: 600; }
+.seg__btn:focus-visible { outline: none; box-shadow: var(--focus); position: relative; }
+.minimap { width: 100%; height: 240px; border: 1px solid var(--line); border-radius: var(--r-ctl); background: var(--surface-sunk); }
+.minimap.is-osm .leaflet-tile-pane { filter: grayscale(1) contrast(.92); }
