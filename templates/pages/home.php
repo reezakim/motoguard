@@ -129,9 +129,9 @@ $incidentItem = $openAlerts > 0;
   </section>
 
   <section class="panel panel__body">
-    <h2>Pendaftaran penyewa terbaru</h2>
+    <h2>Penyewa terbaru</h2>
     <?php if ($recentRenters === []) { ?>
-      <p class="muted">Belum ada penyewa terdaftar. Penyewa baru dapat mendaftar melalui halaman <a href="/register">/register</a>.</p>
+      <p class="muted">Belum ada penyewa terdaftar. Daftarkan lewat menu <a href="/penyewa?baru=1">Penyewa</a>.</p>
     <?php } else { ?>
       <div class="table-wrap"><table class="table">
         <thead><tr><th>Kode</th><th>Nama</th><th>No HP</th><th>Status Verifikasi</th><th>Terdaftar (WIB)</th><th></th></tr></thead>

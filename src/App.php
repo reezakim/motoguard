@@ -12,10 +12,6 @@ use MotoGuard\Controllers\ApiLiveController;
 use MotoGuard\Controllers\ArmadaController;
 use MotoGuard\Controllers\AuthController;
 use MotoGuard\Controllers\AvailabilityController;
-use MotoGuard\Controllers\CustomerAuthController;
-use MotoGuard\Controllers\CustomerDocumentController;
-use MotoGuard\Controllers\CustomerLocationController;
-use MotoGuard\Controllers\CustomerPortalController;
 use MotoGuard\Controllers\DemoController;
 use MotoGuard\Controllers\EngineController;
 use MotoGuard\Controllers\HealthController;
@@ -138,7 +134,6 @@ final class App
         $docPerm = fn(): \Closure => $this->auth()->requireRoles(['admin', 'petugas'], 'view_documents');
         $blacklistPerm = fn(): \Closure => $this->auth()->requireRoles(['admin', 'petugas'], 'manage_blacklist');
         $reauth = fn(): \Closure => $this->auth()->requireRecentReauth();
-        $customer = fn(): \Closure => $this->auth()->requireCustomer();
         $csrf = fn(): \Closure => $this->csrf()->middleware();
         $lazy = static fn(\Closure $make): \Closure => static fn($req, $next) => $make()($req, $next);
 
@@ -153,8 +148,6 @@ final class App
         $docContentGet = [$lazy($docPerm), $lazy($reauth)];
         $docPost = [$lazy($docPerm), $lazy($csrf)];
         $blacklistPost = [$lazy($blacklistPerm), $lazy($csrf), $lazy($reauth)];
-        $custGet = [$lazy($customer)];
-        $custPost = [$lazy($customer), $lazy($csrf)];
 
         $r->get('/healthz', [HealthController::class, 'healthz']);
         if (self::legacyTelemetryEnabled()) {
@@ -170,27 +163,8 @@ final class App
         $r->post('/api/auth/mfa-verify', [MfaController::class, 'verifyLogin'], [$lazy($csrf)]);
         $r->post('/api/auth/reauth', [MfaController::class, 'reauth'], $anyAuthPost);
         $r->post('/logout', [AuthController::class, 'logout'], $anyAuthPost);
-        $r->get('/register', [CustomerAuthController::class, 'registerForm']);
-        $r->post('/register', [CustomerAuthController::class, 'register'], [$lazy($csrf)]);
-        $r->post('/api/customer/register', [CustomerAuthController::class, 'register'], [$lazy($csrf)]);
 
         // Portal penyewa (wajib role penyewa + ownership via users.renter_id)
-        $r->get('/customer', [CustomerPortalController::class, 'dashboard'], $custGet);
-        $r->get('/customer/profil', [CustomerPortalController::class, 'profilePage'], $custGet);
-        $r->get('/customer/katalog', [CustomerPortalController::class, 'catalogPage'], $custGet);
-        $r->get('/customer/riwayat', [CustomerPortalController::class, 'historyPage'], $custGet);
-        $r->get('/api/customer/profile', [CustomerPortalController::class, 'profile'], $custGet);
-        $r->add('PATCH|POST', '/api/customer/profile', [CustomerPortalController::class, 'updateProfile'], $custPost);
-        $r->get('/api/customer/units', [CustomerPortalController::class, 'catalogApi'], $custGet);
-        $r->get('/api/customer/rentals', [CustomerPortalController::class, 'rentals'], $custGet);
-        $r->post('/api/customer/rental-requests', [CustomerPortalController::class, 'createRentalRequest'], $custPost);
-        $r->post('/api/customer/rentals/{id:\d+}/cancel', [CustomerPortalController::class, 'cancelRentalRequest'], $custPost);
-        $r->get('/api/customer/locations', [CustomerLocationController::class, 'show'], $custGet);
-        $r->post('/api/customer/locations/registration', [CustomerLocationController::class, 'saveRegistration'], $custPost);
-        $r->post('/api/customer/locations/home', [CustomerLocationController::class, 'saveHome'], $custPost);
-        $r->get('/api/customer/documents', [CustomerDocumentController::class, 'index'], $custGet);
-        $r->get('/api/customer/documents/{id:\d+}', [CustomerDocumentController::class, 'show'], $custGet);
-        $r->post('/api/customer/documents', [CustomerDocumentController::class, 'upload'], $custPost);
 
         // Dashboard & API admin/petugas (menolak role penyewa)
         $r->get('/', [PageController::class, 'home'], $staffGet);

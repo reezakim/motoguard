@@ -1,4 +1,4 @@
-/* Kerangka aplikasi: sidebar admin, top bar portal, halaman data, login. */
+/* Kerangka aplikasi: sidebar, halaman data, login. */
 .critical-strip { position: fixed; inset: 0 0 auto 0; z-index: 1200; height: 3px; background: var(--st-critical); }
 body.has-side { display: grid; grid-template-columns: var(--side-w) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); min-height: 100vh; }
 body.has-side > :not(.side) { grid-column: 2; min-width: 0; }
@@ -30,11 +30,6 @@ body.has-side > main { grid-row: 1; }
 .clock { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .user { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); }
 .user .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-
-/* Portal penyewa memakai top bar horizontal. */
-.topbar { display: flex; align-items: center; gap: var(--sp-3); flex-wrap: wrap; padding: var(--sp-2) var(--sp-4); background: var(--surface); border-bottom: 1px solid var(--line); }
-.topbar .nav { flex-wrap: wrap; }
-.topbar__spacer { flex: 1; }
 
 @media (max-width: 800px) {
   body.has-side { display: block; }
@@ -203,15 +198,12 @@ kbd { font-family: var(--font-mono); font-size: var(--fs-xs); padding: 0 var(--s
 .section-head h2 { margin-right: auto; }
 
 .pager { display: flex; gap: var(--sp-3); flex-wrap: wrap; align-items: center; justify-content: space-between; }
-.login__form--wide { max-width: 560px; }
-.field-box { border: 1px solid var(--line); border-radius: var(--r-card); padding: var(--sp-3); gap: var(--sp-2); }
-.map-pick { height: 240px; border-radius: var(--r-panel); overflow: hidden; border: 1px solid var(--line); }
 .btn--block { width: 100%; }
 .demo-tag { justify-self: start; padding: 2px var(--sp-2); border-radius: var(--r-plate); background: var(--demo-bg); color: var(--demo-ink); font-size: var(--fs-xs); font-weight: 600; }
 .panel.empty { margin: 0; }
 .page > section { display: grid; gap: var(--sp-3); min-width: 0; }
 .page > section.panel { gap: var(--sp-3); }
-@media (max-width: 800px) { .split, .grid-2 { grid-template-columns: 1fr; } .page .table-wrap { overflow-x: auto; } .login__form .form-grid { grid-template-columns: 1fr; } }
+@media (max-width: 800px) { .split, .grid-2 { grid-template-columns: 1fr; } .page .table-wrap { overflow-x: auto; } }
 .split > * { min-width: 0; }
 .split .table td, .split .table th { padding-left: var(--sp-2); padding-right: var(--sp-2); }
 .page .search { min-width: 260px; }

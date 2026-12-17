@@ -24,6 +24,5 @@ declare(strict_types=1);
       <input class="input" type="password" name="password" autocomplete="current-password" required>
     </label>
     <button class="btn btn--primary" type="submit">Masuk</button>
-    <p class="login__foot">Belum punya akun penyewa? <a href="/register">Daftar di sini</a>.</p>
   </form>
 </main>
