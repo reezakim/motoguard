@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace MotoGuard\Rules;
 
-use MotoGuard\Domain\Fees;
 use MotoGuard\Domain\Ingest\Packet;
 use MotoGuard\Domain\Places;
 use MotoGuard\Repo\AlertRepo;
@@ -12,7 +11,7 @@ use PDO;
 
 /**
  * Aturan sinkron saat paket posisi masuk (dalam transaksi ingest): geofence (R4), ngebut,
- * aki dicabut, sinyal kembali. Menghasilkan kolom unit_live berikutnya; alert sekali per kejadian.
+ * sinyal kembali. Menghasilkan kolom unit_live berikutnya; alert sekali per kejadian.
  */
 final class PacketRules
 {
@@ -100,7 +99,7 @@ final class PacketRules
                         $rentalId,
                         'geofence_return',
                         'info',
-                        sprintf('%s kembali ke zona setelah %d mnt (biaya R4 %s).', $plate, (int) ceil($min), rupiah(Fees::zone($min))),
+                        sprintf('%s kembali ke zona setelah %d mnt.', $plate, (int) ceil($min)),
                         $pos + ['minutes' => round($min, 1)],
                         $at,
                     );
@@ -120,19 +119,6 @@ final class PacketRules
                     'overspeed',
                     'peringatan',
                     "{$plate} ngebut {$p->speedKmh} km/j {$where} (batas {$this->overspeedKmh}).",
-                    $pos,
-                    $at,
-                );
-            }
-
-            $prevBattery = isset($current['battery']) ? (int) $current['battery'] : null;
-            if (BatteryCut::detect($prevBattery, $p->battery, $p->charging)) {
-                $this->alerts->create(
-                    $unitId,
-                    $rentalId,
-                    'battery_cut',
-                    'bahaya',
-                    "{$plate}: daya GPS turun {$prevBattery}% → {$p->battery}% tanpa pengisian {$where}. Kemungkinan aki dicabut.",
                     $pos,
                     $at,
                 );

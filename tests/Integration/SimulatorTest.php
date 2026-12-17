@@ -54,19 +54,6 @@ final class SimulatorTest extends DbTestCase
         self::assertNotSame('park', $sim->bikes()[1]->mode());
     }
 
-    public function testCommandFromReplyIsExecutedAndAcked(): void
-    {
-        $sim = $this->sim();
-        $sim->step(1.0);
-        $this->http->reply = ['ok' => true, 'commands' => [['id' => 9, 'type' => 'engine_cut']]];
-        $sim->step(2.0);
-        $this->http->reply = ['ok' => true, 'commands' => []];
-        self::assertTrue($sim->bikes()[1]->engineCut);
-        $ack = array_values(array_filter($this->http->calls, static fn(array $c): bool => $c['method'] === 'POST'));
-        self::assertSame('http://app/ingest/commands/9/ack', $ack[0]['url']);
-        self::assertSame('sim-01', $ack[0]['params']['device']);
-    }
-
     public function testScenarioPickedUpFromSimControl(): void
     {
         $sim = $this->sim();
@@ -90,7 +77,7 @@ final class FakeTransport implements Transport
     public array $calls = [];
 
     /** @var array<string, mixed> */
-    public array $reply = ['ok' => true, 'commands' => []];
+    public array $reply = ['ok' => true];
 
     /** @return array<string, mixed> */
     public function send(string $url, array $params, string $method = 'GET'): array

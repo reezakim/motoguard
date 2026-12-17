@@ -3,7 +3,7 @@
 # Setelah composer.json berubah: tambah --renew-anon-volumes (-V) agar vendor ikut baru
 # App: http://localhost:8080 · MySQL: 127.0.0.1:3306 · tanpa cloudflared
 # Simulator demo sintetis (khusus dev lokal, tidak pernah di produksi):
-#   docker compose -f compose.yaml -f compose.dev.yaml --profile demo up -d simulator
+#   DEMO_SIM=true docker compose -f compose.yaml -f compose.dev.yaml --profile demo up -d
 # PENGAMAN: stack dev (APP_ENV=dev) tidak ada di jaringan `edge`, jadi cloudflared tidak bisa
 # menjangkaunya, termasuk container cloudflared sisa stack produksi (tunnel akan 502).
 # Untuk membuka lewat tunnel, pakai produksi: docker compose -f compose.yaml up -d --build
@@ -22,7 +22,8 @@ services:
       APP_ENV: dev
       APP_URL: http://localhost:8080
       DEMO_MODE: "false"
-      LEGACY_GPS_DEMO: "false"
+      DEMO_SIM: ${DEMO_SIM:-false}
+      GPS_TRACKING: "true"
       PRIVATE_STORAGE_DIR: /var/lib/motoguard/private
     ports: ["127.0.0.1:8080:80"]
     volumes:
@@ -35,7 +36,8 @@ services:
     environment:
       APP_ENV: dev
       DEMO_MODE: "false"
-      LEGACY_GPS_DEMO: "false"
+      DEMO_SIM: ${DEMO_SIM:-false}
+      GPS_TRACKING: "true"
     volumes: ["./:/var/www/app", "/var/www/app/vendor"]
   simulator:
     # Hanya untuk simulasi lokal/demo sintetis; tidak tersedia di compose.yaml produksi.
@@ -49,7 +51,8 @@ services:
       DB_HOST: db
       APP_ENV: dev
       DEMO_MODE: "true"
-      LEGACY_GPS_DEMO: "true"
+      DEMO_SIM: "true"
+      GPS_TRACKING: "true"
       INGEST_URL: http://app/ingest/osmand
     healthcheck: { disable: true }
     read_only: true

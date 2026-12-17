@@ -6,7 +6,7 @@ namespace MotoGuard\Rules;
 
 /**
  * Pola pelarian (kuis CT): sinyal hilang + (terakhir di luar zona ATAU menjauh dari garasi)
- * + (≤ 2 jam ke jatuh tempo, sudah lewat, ATAU aki baru dicabut) → curiga dicuri (kritis).
+ * + (≤ 2 jam ke jatuh tempo atau sudah lewat) → curiga dibawa kabur (kritis).
  */
 final class TheftPattern
 {
@@ -24,8 +24,8 @@ final class TheftPattern
         return $endAt->getTimestamp() - $now->getTimestamp() <= self::DUE_WINDOW_SEC;
     }
 
-    public static function matches(bool $signalLost, bool $outOfZone, bool $movingAway, bool $dueSoonOrLate, bool $batteryCutRecent): bool
+    public static function matches(bool $signalLost, bool $outOfZone, bool $movingAway, bool $dueSoonOrLate): bool
     {
-        return $signalLost && ($outOfZone || $movingAway) && ($dueSoonOrLate || $batteryCutRecent);
+        return $signalLost && ($outOfZone || $movingAway) && $dueSoonOrLate;
     }
 }

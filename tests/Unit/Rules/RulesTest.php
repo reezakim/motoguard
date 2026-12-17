@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace MotoGuard\Tests\Unit\Rules;
 
-use MotoGuard\Rules\BatteryCut;
 use MotoGuard\Rules\Geofence;
 use MotoGuard\Rules\LiveState;
 use MotoGuard\Rules\Overspeed;
@@ -49,14 +48,6 @@ final class RulesTest extends TestCase
         self::assertFalse(Overspeed::next(2, 90, 70, $now->modify('-60 seconds'), $now)['alert']);
         self::assertTrue(Overspeed::next(2, 90, 70, $now->modify('-121 seconds'), $now)['alert']);
         self::assertSame(0, Overspeed::next(5, 70, 70, null, $now)['count'], 'tepat batas bukan ngebut');
-    }
-
-    public function testBatteryCut(): void
-    {
-        self::assertTrue(BatteryCut::detect(84, 12, false));
-        self::assertFalse(BatteryCut::detect(84, 12, true), 'sedang mengisi');
-        self::assertFalse(BatteryCut::detect(84, 70, false));
-        self::assertFalse(BatteryCut::detect(null, 12, false));
     }
 
     public function testLiveStatePriority(): void

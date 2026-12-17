@@ -10,7 +10,7 @@ use Random\Randomizer;
 /**
  * Satu motor palsu (murni, tanpa I/O). Rencana perjalanan = antrian "leg": rute, diam (dwell), atau parkir.
  * Kecepatan target 25–50 km/j per 200–500 m, ≤15 km/j di tikungan (>35°), berhenti 5–25 dtk tiap ±1 km,
- * akselerasi ≤8 km/j per dtk. engine_cut → berhenti dalam ±5 dtk dan tidak bisa jalan sampai restore.
+ * akselerasi ≤8 km/j per dtk.
  */
 final class Bike
 {
@@ -26,7 +26,6 @@ final class Bike
     public float $heading = 0.0;
     public float $speed = 0.0;
     public float $battery = 100.0;
-    public bool $engineCut = false;
     public bool $silent = false;
     /** Aki diputus (skenario curi): charge=false. */
     public bool $powerCut = false;
@@ -45,7 +44,6 @@ final class Bike
     private float $stopLeft = 0.0;
     private float $fastLeft = 0.0;
     private float $fastTarget = 0.0;
-    private float $cutBrake = self::BRAKE;
     private ?float $powerCutIn = null;
     private bool $returnHome = false;
     private bool $finalPacketPending = false;
@@ -130,18 +128,7 @@ final class Bike
         $this->follow([Route::straight('pulang-garasi', $this->lat, $this->lng, $gLat, $gLng)], $scenario);
     }
 
-    // ---- perintah & skenario ------------------------------------------
-
-    public function cutEngine(): void
-    {
-        $this->engineCut = true;
-        $this->cutBrake = max(self::BRAKE, $this->speed / 5.0);
-    }
-
-    public function restoreEngine(): void
-    {
-        $this->engineCut = false;
-    }
+    // ---- skenario ------------------------------------------
 
     /** Ngebut selama $sec detik pada $min–$max km/j (abaikan tikungan & lampu merah). */
     public function speedUp(float $sec, float $min = 80, float $max = 95): void
@@ -168,7 +155,6 @@ final class Bike
 
     public function reset(): void
     {
-        $this->engineCut = false;
         $this->silent = false;
         $this->powerCut = false;
         $this->powerCutIn = null;
@@ -233,7 +219,7 @@ final class Bike
         $this->nextStopIn -= $move;
         if ($this->nextStopIn <= 0) {
             $this->nextStopIn = $this->rand(800, 1200);
-            if ($this->fastLeft <= 0 && !$this->engineCut) {
+            if ($this->fastLeft <= 0) {
                 $this->stopLeft = $this->rand(5, 25);
             }
         }
@@ -259,7 +245,7 @@ final class Bike
 
     private function desiredSpeed(Route $route, bool $loop): float
     {
-        if ($this->engineCut || $this->stopLeft > 0) {
+        if ($this->stopLeft > 0) {
             return 0.0;
         }
         if ($this->fastLeft > 0) {
@@ -285,7 +271,7 @@ final class Bike
         if ($target >= $this->speed) {
             $this->speed = min($target, $this->speed + self::ACCEL * $dt);
         } else {
-            $brake = $this->engineCut ? $this->cutBrake : max(self::BRAKE, ($this->speed - $target) / 3);
+            $brake = max(self::BRAKE, ($this->speed - $target) / 3);
             $this->speed = max($target, $this->speed - $brake * $dt);
         }
     }
@@ -342,7 +328,7 @@ final class Bike
 
     public function ignition(): bool
     {
-        return !$this->engineCut && !$this->powerCut && $this->mode() !== 'park';
+        return !$this->powerCut && $this->mode() !== 'park';
     }
 
     /** Perlu kirim cepat (bergerak atau baru berhenti ≤10 dtk) vs heartbeat. */

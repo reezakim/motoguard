@@ -8,7 +8,7 @@ export async function runScenario(scenario, unitId = null) {
     const res = await api('/api/demo/scenario', { method: 'POST', body: { scenario, unit_id: unitId ? String(unitId) : '' } });
     if (scenario === 'reset') {
       const r = res.reset;
-      toast(`Demo direset: ${r.alerts} alert ditangani, ${r.engines} mesin dihidupkan, ${r.rentals} sewa diperpanjang.`);
+      toast(`Demo direset: ${r.alerts} alert ditangani, ${r.rentals} sewa diperpanjang.`);
     } else {
       toast(`${res.unit.plate}: skenario dijalankan. Alert "${res.expect}" muncul ${res.wait}.`);
     }

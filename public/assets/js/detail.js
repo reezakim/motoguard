@@ -18,7 +18,7 @@ export function createDetail(root, { config, onClose, actions = [] }) {
 
   function render() {
     if (!unit) { root.hidden = true; root.innerHTML = ''; slotUnit = null; return; }
-    // Slot tindakan (konfirmasi matikan mesin, status perintah) bertahan saat data live masuk.
+    // Slot tindakan (mis. konfirmasi) bertahan saat data live masuk.
     const prevSlot = slotUnit === unit.id ? root.querySelector('[data-action-slot]') : null;
     const focused = prevSlot?.contains(document.activeElement) ? document.activeElement : null;
     const caret = focused && 'selectionStart' in focused ? [focused.selectionStart, focused.selectionEnd] : null;

@@ -22,14 +22,14 @@ pcntl_signal(SIGINT, static function () use (&$running): void {
     $running = false;
 });
 
-$legacyTelemetry = !MotoGuard\App::isProd() && Env::bool('LEGACY_GPS_DEMO');
+$gpsTracking = MotoGuard\App::gpsTracking();
 $worker = null;
 $totals = [];
 $lastLog = time();
-Log::info('worker: mulai', ['interval_sec' => $interval, 'escalate_sec' => Env::int('ESCALATE_SEC', 600), 'legacy_telemetry' => $legacyTelemetry]);
+Log::info('worker: mulai', ['interval_sec' => $interval, 'escalate_sec' => Env::int('ESCALATE_SEC', 600), 'gps_tracking' => $gpsTracking]);
 while ($running) {
     try {
-        $worker ??= new Worker(Db::connect(), new SystemClock(), Env::int('SIGNAL_LOST_SEC', 60), Env::int('ESCALATE_SEC', 600), $legacyTelemetry);
+        $worker ??= new Worker(Db::connect(), new SystemClock(), Env::int('SIGNAL_LOST_SEC', 60), Env::int('ESCALATE_SEC', 600), $gpsTracking);
         foreach ($worker->tick() as $k => $v) {
             $totals[$k] = ($totals[$k] ?? 0) + $v;
         }

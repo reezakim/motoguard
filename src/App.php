@@ -13,7 +13,6 @@ use MotoGuard\Controllers\ArmadaController;
 use MotoGuard\Controllers\AuthController;
 use MotoGuard\Controllers\AvailabilityController;
 use MotoGuard\Controllers\DemoController;
-use MotoGuard\Controllers\EngineController;
 use MotoGuard\Controllers\HealthController;
 use MotoGuard\Controllers\IngestController;
 use MotoGuard\Controllers\MfaController;
@@ -64,13 +63,16 @@ final class App
         return Env::get('APP_ENV', 'prod') === 'prod';
     }
 
-    /**
-     * Endpoint telematics/GPS legacy (ingest, live, replay, engine command)
-     * SELALU MATI di production; hanya bisa diaktifkan eksplisit di dev/demo.
-     */
-    public static function legacyTelemetryEnabled(): bool
+    /** Lacak HP penyewa selama sewa (ingest, /api/live, track, replay). Boleh aktif di production. */
+    public static function gpsTracking(): bool
     {
-        return !self::isProd() && Env::bool('LEGACY_GPS_DEMO');
+        return Env::bool('GPS_TRACKING');
+    }
+
+    /** Simulator & halaman /demo: data sintetis, tidak pernah di production. */
+    public static function demoSim(): bool
+    {
+        return !self::isProd() && Env::bool('DEMO_SIM');
     }
 
     /** Kunci HMAC NIK/HP (hex). */
@@ -150,9 +152,8 @@ final class App
         $blacklistPost = [$lazy($blacklistPerm), $lazy($csrf), $lazy($reauth)];
 
         $r->get('/healthz', [HealthController::class, 'healthz']);
-        if (self::legacyTelemetryEnabled()) {
+        if (self::gpsTracking()) {
             $r->add('GET|POST', '/ingest/osmand', [IngestController::class, 'osmand']);
-            $r->post('/ingest/commands/{id:\d+}/ack', [IngestController::class, 'ack']);
         }
 
         // Auth, MFA, re-auth & registrasi publik
@@ -198,10 +199,8 @@ final class App
         $r->add('PUT', '/api/units/{id:\d+}', [ArmadaController::class, 'update'], $staffPost);
         $r->add('DELETE', '/api/units/{id:\d+}', [ArmadaController::class, 'delete'], $staffPost);
         $r->post('/api/units/{id:\d+}/delete', [ArmadaController::class, 'delete'], $staffPost);
-        if (self::legacyTelemetryEnabled()) {
+        if (self::gpsTracking()) {
             $r->get('/api/live', [ApiLiveController::class, 'live'], $staffGet);
-            $r->post('/api/units/{id:\d+}/engine', [EngineController::class, 'command'], $staffPost);
-            $r->get('/api/commands/{id:\d+}', [EngineController::class, 'show'], $staffGet);
             $r->get('/api/units/{id:\d+}/track', [ReplayController::class, 'track'], $staffGet);
             $r->get('/replay', [ReplayController::class, 'page'], $staffGet);
         }
@@ -214,7 +213,7 @@ final class App
         $r->get('/api/rentals/{id:\d+}/return-preview', [RentalController::class, 'returnPreview'], $staffGet);
         $r->post('/api/rentals/{id:\d+}/return', [RentalController::class, 'return'], $staffPost);
         $r->get('/ketersediaan', [AvailabilityController::class, 'page'], $staffGet);
-        if (!self::isProd() && \MotoGuard\Http\Page::demoMode()) {
+        if (self::demoSim()) {
             $r->get('/demo', [DemoController::class, 'page'], $staffGet);
             $r->get('/api/demo/status', [DemoController::class, 'status'], $staffGet);
             $r->post('/api/demo/scenario', [DemoController::class, 'scenario'], $staffPost);

@@ -8,7 +8,7 @@ declare(strict_types=1);
   <section class="panel"><div class="panel__head"><h2>Tombol</h2></div><div class="panel__body btn-row">
     <button class="btn btn--primary" type="button">Simpan sewa</button>
     <button class="btn" type="button"><?= icon('plus') ?>Tambah unit</button>
-    <button class="btn btn--danger" type="button"><?= icon('engine-off') ?>Matikan mesin</button>
+    <button class="btn btn--danger" type="button"><?= icon('ban') ?>Blacklist</button>
     <button class="btn btn--text" type="button">Batal</button>
     <button class="btn btn--sm" type="button">Kecil</button>
     <button class="btn" type="button" disabled>Nonaktif</button>

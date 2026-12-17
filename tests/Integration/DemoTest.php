@@ -10,7 +10,7 @@ final class DemoTest extends DbTestCase
     {
         parent::setUp();
         putenv('APP_ENV=dev');
-        putenv('DEMO_MODE=true');
+        putenv('DEMO_SIM=true');
         $this->login();
         $this->unit(1, 'disewa');
         $this->unit(2, 'disewa');
@@ -25,12 +25,12 @@ final class DemoTest extends DbTestCase
     protected function tearDown(): void
     {
         putenv('APP_ENV');
-        putenv('DEMO_MODE');
+        putenv('DEMO_SIM');
     }
 
     public function testDisabledWithoutDemoMode(): void
     {
-        putenv('DEMO_MODE=false');
+        putenv('DEMO_SIM=false');
         self::assertSame(404, $this->api('POST', '/api/demo/scenario', ['scenario' => 'ngebut'])[0]);
         self::assertSame(404, $this->api('GET', '/api/demo/status')[0]);
         self::assertSame(404, $this->request('GET', '/demo')->status);
@@ -77,24 +77,19 @@ final class DemoTest extends DbTestCase
         self::assertSame(1, $this->api('POST', '/api/demo/scenario', ['scenario' => 'ngebut'])[1]['unit']['id']);
     }
 
-    public function testResetAcksAlertsRestoresEngineAndExtendsLateRental(): void
+    public function testResetAcksAlertsAndExtendsLateRental(): void
     {
         self::pdo()->exec("INSERT INTO alerts (unit_id, type, severity, message, created_at) VALUES
             (1, 'overspeed', 'peringatan', 'x', '2026-12-09 07:50:00'), (2, 'engine_cut', 'info', 'y', '2026-12-09 07:51:00')");
-        self::pdo()->exec("UPDATE unit_live SET engine_cut = 1, live_state = 'mesin_mati_paksa' WHERE unit_id = 2");
         $this->api('POST', '/api/demo/scenario', ['scenario' => 'telat', 'unit_id' => '1']);
 
         [$st, $b] = $this->api('POST', '/api/demo/scenario', ['scenario' => 'reset']);
         self::assertSame(201, $st);
-        self::assertSame(['alerts' => 2, 'engines' => 1, 'rentals' => 1], $b['reset']);
+        self::assertSame(['alerts' => 2, 'rentals' => 1], $b['reset']);
         self::assertSame(0, (int) self::pdo()->query('SELECT COUNT(*) FROM alerts WHERE ack_at IS NULL')->fetchColumn());
         self::assertSame(2, (int) self::pdo()->query("SELECT COUNT(*) FROM alert_actions WHERE note = 'Reset demo'")->fetchColumn());
-        self::assertSame(['sim-02', 'engine_restore'], self::pdo()->query('SELECT device_id, type FROM commands')->fetch(\PDO::FETCH_NUM));
         self::assertSame('2026-12-09 11:00:00.000', self::pdo()->query('SELECT end_at FROM rentals WHERE unit_id = 1')->fetchColumn());
         self::assertSame(1, (int) self::pdo()->query("SELECT COUNT(*) FROM sim_control WHERE scenario = 'reset' AND unit_id IS NULL")->fetchColumn());
-
-        // Reset kedua tidak menggandakan perintah hidupkan.
-        self::assertSame(0, $this->api('POST', '/api/demo/scenario', ['scenario' => 'reset'])[1]['reset']['engines']);
     }
 
     public function testStatusAndPage(): void

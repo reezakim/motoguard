@@ -1,6 +1,7 @@
 # Produksi di VPS: docker compose up -d --build
 # Catatan keamanan:
-# - APP_ENV=prod, DEMO_MODE=false, LEGACY_GPS_DEMO=false dipaksa aktif.
+# - APP_ENV=prod, DEMO_MODE=false, DEMO_SIM=false dipaksa aktif.
+# - GPS_TRACKING (default true): lacak HP penyewa selama sewa via Traccar Client.
 # - Tidak ada service simulator GPS pada stack produksi.
 # - Dokumen KTP/SIM/selfie disimpan terenkripsi pada volume `private_uploads` di luar webroot public/.
 name: motoguard
@@ -14,7 +15,9 @@ x-app: &app
     DB_HOST: db
     APP_ENV: prod
     DEMO_MODE: "false"
-    LEGACY_GPS_DEMO: "false"
+    DEMO_SIM: "false"
+    GPS_TRACKING: ${GPS_TRACKING:-true}
+    SIGNAL_LOST_SEC: "600"
     PRIVATE_STORAGE_DIR: /var/lib/motoguard/private
   depends_on:
     db:
@@ -46,7 +49,9 @@ services:
       DB_HOST: db
       APP_ENV: prod
       DEMO_MODE: "false"
-      LEGACY_GPS_DEMO: "false"
+      DEMO_SIM: "false"
+      GPS_TRACKING: ${GPS_TRACKING:-true}
+      SIGNAL_LOST_SEC: "600"
       RUN_MIGRATIONS: "true"
       PRIVATE_STORAGE_DIR: /var/lib/motoguard/private
     volumes:

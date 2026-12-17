@@ -13,7 +13,8 @@ final class IngestTest extends DbTestCase
     {
         parent::setUp();
         putenv('APP_ENV=dev');
-        putenv('LEGACY_GPS_DEMO=true');
+        putenv('GPS_TRACKING=true');
+        putenv('DEMO_SIM=true');
         $db = self::pdo();
         $db->exec("INSERT INTO units (id, code, plate, model, daily_rate) VALUES (1, 'MTR-001', 'D 4521 ABC', 'Honda Vario 160', 100000)");
         $db->exec("INSERT INTO devices (id, unit_id, kind) VALUES ('sim-01', 1, 'sim'), ('lepas', NULL, 'traccar')");
@@ -22,7 +23,8 @@ final class IngestTest extends DbTestCase
     protected function tearDown(): void
     {
         putenv('APP_ENV');
-        putenv('LEGACY_GPS_DEMO');
+        putenv('GPS_TRACKING');
+        putenv('DEMO_SIM');
         parent::tearDown();
     }
 
@@ -80,7 +82,7 @@ final class IngestTest extends DbTestCase
         ]]);
         $res = $this->ingest([], [], ['accept' => 'application/json', 'content-type' => 'application/json'], 'POST', (string) $body);
         self::assertSame(200, $res->status);
-        self::assertSame(['ok' => true, 'status' => 'stored', 'commands' => []], $res->jsonBody());
+        self::assertSame(['ok' => true, 'status' => 'stored'], $res->jsonBody());
         $live = $this->live();
         self::assertSame('parkir', $live['live_state']); // 0,5 m/s = 2 km/j
         self::assertSame(50, (int) $live['battery']);

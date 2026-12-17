@@ -8,8 +8,8 @@ use MotoGuard\Http\Request;
 
 /**
  * Uji hardening produksi (Phase 5):
- * - Semua endpoint telematics GPS, replay, engine command, demo, dan rekap keuangan mengembalikan 404 pada APP_ENV=prod.
- * - Bahkan bila DEMO_MODE=true / LEGACY_GPS_DEMO=true salah diset di env saat APP_ENV=prod, tetap fail-closed 404.
+ * - GPS_TRACKING membuka ingest/live/replay; kontrol mesin sudah tidak ada sama sekali.
+ * - Rute demo dan rekap keuangan 404 pada APP_ENV=prod walau env salah diset.
  * - Konfigurasi compose.yaml produksi tidak menjalankan simulator, menyetel DEMO_MODE=false, dan memakai volume privat di luar webroot.
  * - .env.example mendeklarasikan semua kunci enkripsi sebagai variabel kosong (tanpa nilai rahasia).
  */
@@ -20,7 +20,8 @@ final class ProductionHardeningTest extends DbTestCase
         parent::setUp();
         putenv('APP_ENV=prod');
         putenv('DEMO_MODE=false');
-        putenv('LEGACY_GPS_DEMO=false');
+        putenv('GPS_TRACKING=false');
+        putenv('DEMO_SIM=false');
         $this->login('admin');
         $this->unit(1, 'tersedia', 100000);
     }
@@ -29,23 +30,21 @@ final class ProductionHardeningTest extends DbTestCase
     {
         putenv('APP_ENV');
         putenv('DEMO_MODE');
-        putenv('LEGACY_GPS_DEMO');
+        putenv('GPS_TRACKING');
+        putenv('DEMO_SIM');
         parent::tearDown();
     }
 
-    public function testAllLegacyTelemetryDemoAndFinancialRoutesReturn404InProd(): void
+    public function testTrackingOffAndDemoRoutesReturn404InProd(): void
     {
-        // Uji juga skenario salah konfigurasi: APP_ENV=prod dengan DEMO_MODE=true & LEGACY_GPS_DEMO=true tetap harus 404!
+        // Salah konfigurasi (DEMO_MODE/DEMO_SIM=true di prod) tetap tidak boleh membuka rute demo.
         foreach ([false, true] as $misconfigured) {
             putenv('DEMO_MODE=' . ($misconfigured ? 'true' : 'false'));
-            putenv('LEGACY_GPS_DEMO=' . ($misconfigured ? 'true' : 'false'));
+            putenv('DEMO_SIM=' . ($misconfigured ? 'true' : 'false'));
 
             self::assertSame(404, $this->request('GET', '/ingest/osmand')->status);
             self::assertSame(404, $this->request('POST', '/ingest/osmand')->status);
-            self::assertSame(404, $this->request('POST', '/ingest/commands/1/ack')->status);
             self::assertSame(404, $this->api('GET', '/api/live')[0]);
-            self::assertSame(404, $this->api('POST', '/api/units/1/engine', ['action' => 'cut', 'plate' => 'D 1001 AB'])[0]);
-            self::assertSame(404, $this->api('GET', '/api/commands/1')[0]);
             self::assertSame(404, $this->api('GET', '/api/units/1/track')[0]);
             self::assertSame(404, $this->request('GET', '/replay')->status);
             self::assertSame(404, $this->request('GET', '/demo')->status);
@@ -57,18 +56,35 @@ final class ProductionHardeningTest extends DbTestCase
         }
     }
 
+    public function testGpsTrackingOpensIngestAndLiveInProdButNoEngineControl(): void
+    {
+        putenv('GPS_TRACKING=true');
+
+        self::assertSame(400, $this->request('GET', '/ingest/osmand')->status, 'rute ada, paket kosong ditolak validasi');
+        self::assertSame(200, $this->api('GET', '/api/live')[0]);
+        self::assertSame(200, $this->api('GET', '/api/units/1/track')[0]);
+        self::assertSame(200, $this->request('GET', '/replay')->status);
+        self::assertSame(404, $this->request('GET', '/demo')->status);
+        self::assertSame(404, $this->request('POST', '/ingest/commands/1/ack')->status);
+        self::assertSame(404, $this->api('POST', '/api/units/1/engine', ['action' => 'cut', 'plate' => 'D 1001 AB'])[0]);
+        self::assertSame(404, $this->api('GET', '/api/commands/1')[0]);
+    }
+
     public function testProductionComposeAndEnvExampleAreHardened(): void
     {
         $root = dirname(__DIR__, 2);
         $compose = (string) file_get_contents($root . '/compose.yaml');
         self::assertStringNotContainsString("\n  simulator:", $compose, 'compose.yaml produksi tidak boleh memuat service simulator');
         self::assertStringContainsString('DEMO_MODE: "false"', $compose);
-        self::assertStringContainsString('LEGACY_GPS_DEMO: "false"', $compose);
+        self::assertStringContainsString('DEMO_SIM: "false"', $compose);
+        self::assertStringContainsString('GPS_TRACKING: ${GPS_TRACKING:-true}', $compose);
+        self::assertStringContainsString('SIGNAL_LOST_SEC: "600"', $compose);
         self::assertStringContainsString('private_uploads:/var/lib/motoguard/private', $compose);
 
         $envEx = (string) file_get_contents($root . '/.env.example');
         self::assertStringContainsString('DEMO_MODE=false', $envEx);
-        self::assertStringContainsString('LEGACY_GPS_DEMO=false', $envEx);
+        self::assertStringContainsString('GPS_TRACKING=true', $envEx);
+        self::assertStringContainsString('DEMO_SIM=false', $envEx);
         self::assertStringContainsString("APP_KEY=\n", $envEx);
         self::assertStringContainsString("DATA_ENCRYPTION_KEY=\n", $envEx);
         self::assertStringContainsString("DOCUMENT_ENCRYPTION_KEY=\n", $envEx);
