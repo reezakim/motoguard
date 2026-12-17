@@ -62,3 +62,4 @@
 - 2026-12-17 S7: NIK ganda ditolak (tidak disimpan) dan R3 untuk NIK blacklist ikut menolak; nomor KK ganda tidak ditolak karena satu keluarga memang berbagi KK.
 - 2026-12-17 S7: unggah lampiran boleh petugas berizin `view_documents`; hapus (lunak, berkas tetap tersimpan) hanya admin. PDF dicek magic bytes dan disimpan apa adanya.
 - 2026-12-17 S7: browser mengirim lampiran dengan nama netral `lampiran.<ext>` supaya nama seperti "WhatsApp Image ... 10.00.00.jpeg" tidak kena aturan ekstensi ganda.
+- 2026-12-17 Domain produksi: motoguard.sangkat.web.id (Cloudflare Tunnel, satu-satunya akses ke VPS).
