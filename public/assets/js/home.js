@@ -1,30 +1,40 @@
-// Dashboard: saring kartu armada lewat chip status dan pencarian plat/model/penyewa.
+// Dashboard: pencarian kartu armada langsung saat mengetik. Saringan status dan pencarian ada di URL
+// (?f=disewa&q=vario), jadi tautan bisa dibagikan dan halaman tetap benar tanpa JS (Enter mengirim form).
 const root = document.querySelector('[data-fleet-section]');
+const form = root?.querySelector('[data-card-form]');
 
-// Armada kosong: chip dan pencarian tidak dirender.
-if (root?.querySelector('[data-card-filter]')) {
+if (form) {
+  const search = form.querySelector('[data-card-search]');
   const cards = [...root.querySelectorAll('[data-card]')];
-  const search = root.querySelector('[data-card-search]');
-  const empty = root.querySelector('[data-card-empty]');
-  let filter = 'semua';
+  const chips = [...root.querySelectorAll('[data-f]')];
+  const note = document.createElement('p');
+  note.className = 'panel empty';
+  note.hidden = true;
+  note.textContent = 'Tidak ada motor yang cocok dengan pencarian ini.';
+  root.append(note);
 
-  const render = () => {
-    const q = search.value.trim().toLowerCase();
+  const filterParam = new URL(location.href).searchParams.get('f');
+  const urlFor = (f, q) => {
+    const p = new URLSearchParams();
+    if (f && f !== 'semua') p.set('f', f);
+    if (q) p.set('q', q);
+    const qs = p.toString();
+    return qs ? `/?${qs}` : '/';
+  };
+
+  let timer = 0;
+  search.addEventListener('input', () => {
+    const q = search.value.trim();
+    const needle = q.toLowerCase();
     let shown = 0;
     for (const c of cards) {
-      const ok = (filter === 'semua' || c.dataset.state === filter) && c.textContent.toLowerCase().includes(q);
+      const ok = c.textContent.toLowerCase().includes(needle);
       c.hidden = !ok;
       if (ok) shown += 1;
     }
-    empty.hidden = shown > 0;
-  };
-
-  root.querySelector('[data-card-filter]').addEventListener('click', (ev) => {
-    const b = ev.target.closest('[data-f]');
-    if (!b) return;
-    filter = b.dataset.f;
-    root.querySelectorAll('[data-f]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
-    render();
+    note.hidden = shown > 0 || cards.length === 0;
+    chips.forEach((c) => { c.href = urlFor(c.dataset.f, q); });
+    clearTimeout(timer);
+    timer = setTimeout(() => history.replaceState(null, '', urlFor(filterParam, q)), 250);
   });
-  search.addEventListener('input', render);
 }

@@ -50,6 +50,9 @@ final class PageController
         $db = $this->app->db();
         $now = $this->app->clock()->now();
         $nowStr = $now->format('Y-m-d H:i:s.v');
+        $filter = (string) ($req->query['f'] ?? 'semua');
+        $filter = in_array($filter, ['semua', 'disewa', 'tersedia', 'bermasalah'], true) ? $filter : 'semua';
+        $q = mb_substr(trim((string) ($req->query['q'] ?? '')), 0, 60);
 
         $fleet = $db->query(
             "SELECT
@@ -85,13 +88,27 @@ final class PageController
         $openAlerts = (int) $db->query('SELECT COUNT(*) FROM alerts WHERE ack_at IS NULL')->fetchColumn();
         $openCritical = (int) $db->query("SELECT COUNT(*) FROM alerts WHERE ack_at IS NULL AND severity = 'kritis'")->fetchColumn();
         $units = $db->query(
-            "SELECT u.id, u.plate, u.model, u.status, x.id AS rental_id, x.end_at, COALESCE(r.name, r.code) AS renter_name
+            "SELECT u.id, u.plate, u.model, u.status, u.photo_path, x.id AS rental_id, x.end_at, COALESCE(r.name, r.code) AS renter_name,
+                    (SELECT COUNT(*) FROM alerts a WHERE a.unit_id = u.id AND a.ack_at IS NULL AND a.severity <> 'info') AS open_alerts
              FROM units u
              LEFT JOIN rentals x ON x.unit_id = u.id AND x.status = 'aktif'
              LEFT JOIN renters r ON r.id = x.renter_id
              WHERE u.status <> 'nonaktif'
              ORDER BY u.code",
         )->fetchAll();
+        // Masalah terbuka per jenis, untuk item "Perlu tindakan": plat unik per jenis.
+        $problems = ['geofence_exit' => [], 'signal_lost' => [], 'phone_battery_low' => []];
+        $probSt = $db->query(
+            "SELECT a.type, u.plate FROM alerts a JOIN units u ON u.id = a.unit_id
+             WHERE a.ack_at IS NULL AND a.type IN ('geofence_exit', 'signal_lost', 'phone_battery_low')
+             ORDER BY a.created_at DESC",
+        );
+        foreach ($probSt ? $probSt->fetchAll() : [] as $p) {
+            $problems[(string) $p['type']][(string) $p['plate']] = true;
+        }
+        $otherAlerts = (int) $db->query("SELECT COUNT(*) FROM alerts WHERE ack_at IS NULL AND type NOT IN ('geofence_exit', 'signal_lost', 'phone_battery_low')")->fetchColumn();
+        $problems = array_map(static fn(array $m): array => array_keys($m), $problems);
+        $nikRefill = $this->app->privateData()->renterIdsNeedingNik();
         $recentRenters = (new \MotoGuard\Repo\RenterRepo($db, $this->app->privateData()))->paginate('semua', '', 1, 5)['items'];
 
         return (new Page($this->app))->render($req, 'pages/home', 'Dashboard Operasional', 'dashboard', [
@@ -105,6 +122,11 @@ final class PageController
             'openAlerts' => $openAlerts,
             'openCritical' => $openCritical,
             'units' => $units,
+            'problems' => $problems,
+            'otherAlerts' => $otherAlerts,
+            'nikRefill' => $nikRefill,
+            'filter' => $filter,
+            'q' => $q,
             'recentRenters' => $recentRenters,
             'now' => $now,
         ]);
