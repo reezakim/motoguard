@@ -1,5 +1,5 @@
 // Peta mini di detail sewa: posisi terakhir HP penyewa, atau rute hari ini (00:00 WIB sampai sekarang).
-import { api } from './app.js';
+import { api, showRetry } from './app.js';
 
 const el = document.querySelector('[data-minimap]');
 if (el && window.L) {
@@ -38,7 +38,7 @@ if (el && window.L) {
           return;
         }
       } catch (err) {
-        say(`${err.message || 'Rute gagal dimuat.'} Pindah tab lalu coba lagi.`);
+        showRetry(note, err.message || 'Rute gagal dimuat.', showRoute);
         return;
       }
     }

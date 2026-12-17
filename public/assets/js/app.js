@@ -41,11 +41,24 @@ export async function api(url, { method = 'GET', body } = {}) {
     headers: { Accept: 'application/json', ...(body ? { 'Content-Type': 'application/json' } : {}), ...(method !== 'GET' ? { 'X-CSRF-Token': csrf() } : {}) },
     body: body ? JSON.stringify(body) : undefined,
     credentials: 'same-origin',
-  });
+  }).catch(() => { throw new Error('Koneksi terputus. Periksa jaringan Anda.'); });
   if (res.status === 401) { location.href = '/login'; throw new ApiError(401, null); }
   const data = res.headers.get('content-type')?.includes('json') ? await res.json() : null;
   if (!res.ok) throw new ApiError(res.status, data);
   return data;
+}
+
+/** Isi `el` dengan pesan gagal + tombol "Coba lagi" yang memanggil `retry`. */
+export function showRetry(el, message, retry) {
+  el.textContent = '';
+  el.append(`${message} `);
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'btn btn--sm';
+  b.textContent = 'Coba lagi';
+  b.addEventListener('click', () => { b.disabled = true; retry(); });
+  el.append(b);
+  el.hidden = false;
 }
 
 export function toast(msg, kind = '') {

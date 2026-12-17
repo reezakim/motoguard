@@ -159,3 +159,7 @@ a.chip:hover { border-color: var(--line-strong); color: var(--ink); }
 .dialog { width: min(400px, calc(100vw - 2 * var(--sp-4))); padding: var(--sp-4); border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); }
 .dialog::backdrop { background: color-mix(in srgb, var(--ink) 45%, transparent); }
 .dialog h2 { margin: 0; font-size: var(--fs-lg); }
+
+.skeleton-line { display: block; height: 12px; margin-block: var(--sp-3); border-radius: 2px; background: var(--surface-sunk); }
+.skeleton-line:nth-child(2) { width: 80%; }
+.skeleton-line:nth-child(3) { width: 60%; }

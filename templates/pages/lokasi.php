@@ -31,7 +31,7 @@ declare(strict_types=1);
       </div>
     </div>
     <ol class="fleet" data-loc-list></ol>
-    <p class="rail__empty muted" data-loc-loading role="status">Memuat lokasi penyewa...</p>
+    <div class="rail__empty muted" data-loc-loading role="status"><span class="sr-only">Memuat lokasi penyewa...</span><span class="skeleton-line"></span><span class="skeleton-line"></span><span class="skeleton-line"></span></div>
     <p class="rail__empty muted" data-loc-empty hidden>Belum ada lokasi penyewa yang cocok dengan filter.</p>
   </aside>
   <div class="mapwrap">
