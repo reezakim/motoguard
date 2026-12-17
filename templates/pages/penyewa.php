@@ -211,17 +211,16 @@ $link = static fn(array $over): string => '/penyewa' . (($p = array_filter($over
         <?php if ($canDocs) { ?>
         <h3>Lampiran</h3>
         <?php if ($documents === []) { ?><p class="muted">Belum ada lampiran.</p><?php } else { ?>
-        <table class="table table--compact">
-          <thead><tr><th>Jenis</th><th>Diunggah</th><th class="r">Ukuran</th><th></th></tr></thead>
-          <tbody><?php foreach ($documents as $doc) {
-              $name = $doc['label'] ?? \MotoGuard\Repo\DocumentRepo::TYPES[$doc['document_type']]; ?>
-            <tr><td><?= e($name) ?><?= $doc['mime_type'] === 'application/pdf' ? ' <span class="muted">PDF</span>' : '' ?></td>
-              <td class="mono muted"><?= e(wib($doc['uploaded_at'], 'd/m/y H:i')) ?></td>
-              <td class="r num"><?= (int) ceil($doc['file_size_bytes'] / 1024) ?> KB</td>
-              <td class="actions"><button class="btn btn--sm" type="button" data-doc="/api/admin/documents/<?= (int) $doc['id'] ?>/content">Lihat</button>
-                <?php if ($isAdmin) { ?><button class="btn btn--sm btn--danger" type="button" data-action="/api/admin/documents/<?= (int) $doc['id'] ?>/delete" data-confirm="Hapus lampiran <?= e($name) ?>?" data-redirect="reload" data-toast="Lampiran dihapus">Hapus</button><?php } ?></td></tr>
-          <?php } ?></tbody>
-        </table>
+        <ul class="attach"><?php foreach ($documents as $doc) {
+            $name = $doc['label'] ?? \MotoGuard\Repo\DocumentRepo::TYPES[$doc['document_type']]; ?>
+          <li>
+            <span><b><?= e($name) ?></b><br><span class="muted"><?= $doc['mime_type'] === 'application/pdf' ? 'PDF · ' : '' ?><?= (int) ceil($doc['file_size_bytes'] / 1024) ?> KB · <?= e(wib($doc['uploaded_at'], 'd/m/y H:i')) ?></span></span>
+            <span class="btn-row">
+              <button class="btn btn--sm" type="button" data-doc="/api/admin/documents/<?= (int) $doc['id'] ?>/content">Lihat</button>
+              <?php if ($isAdmin) { ?><button class="btn btn--sm btn--danger" type="button" data-action="/api/admin/documents/<?= (int) $doc['id'] ?>/delete" data-confirm="Hapus lampiran <?= e($name) ?>?" data-redirect="reload" data-toast="Lampiran dihapus">Hapus</button><?php } ?>
+            </span>
+          </li>
+        <?php } ?></ul>
         <?php } ?>
         <form class="form" data-upload="/api/admin/renters/<?= (int) $d['id'] ?>/documents" novalidate>
           <p class="notice notice--danger" data-form-error hidden role="alert"></p>

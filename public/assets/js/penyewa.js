@@ -73,7 +73,7 @@ const askReauth = () => new Promise((resolve) => {
       ok = true;
       dialog.close();
     } catch (err) {
-      error.textContent = err.message;
+      error.textContent = Object.values(err.fields ?? {})[0] ?? err.message;
       error.hidden = false;
     }
   };

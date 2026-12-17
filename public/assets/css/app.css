@@ -213,3 +213,6 @@ kbd { font-family: var(--font-mono); font-size: var(--fs-xs); padding: 0 var(--s
 .form, .form > * { min-width: 0; }
 .form { grid-template-columns: minmax(0, 1fr); }
 @media (max-width: 800px) { .btn { white-space: normal; height: auto; min-height: var(--row-h); max-width: 100%; text-align: center; } }
+
+.attach { list-style: none; margin: 0; padding: 0; }
+.attach li { display: flex; flex-wrap: wrap; gap: var(--sp-2); justify-content: space-between; align-items: center; padding: var(--sp-2) 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
