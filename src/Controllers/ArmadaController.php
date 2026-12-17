@@ -11,6 +11,7 @@ use MotoGuard\Http\Request;
 use MotoGuard\Http\Response;
 use MotoGuard\Repo\UnitRepo;
 use MotoGuard\Support\Seeder;
+use MotoGuard\Support\UnitPhoto;
 
 /** /armada — CRUD unit + pasang perangkat. */
 final class ArmadaController
@@ -50,6 +51,7 @@ final class ArmadaController
             'q' => $q,
             'edit' => $edit,
             'isNew' => ($req->query['baru'] ?? '') === '1',
+            'scripts' => ['/assets/js/armada.js'],
         ]);
     }
 
@@ -89,6 +91,69 @@ final class ArmadaController
         return Response::json(['ok' => true, 'id' => $id]);
     }
 
+    /** POST /api/units/{id}/photo — multipart `photo`; mengganti foto lama. */
+    public function photoUpload(Request $req): Response
+    {
+        $id = (int) $req->param('id');
+        $unit = $this->repo()->find($id) ?? throw HttpException::notFound('Unit tidak ditemukan');
+        $file = $req->files['photo'] ?? null;
+        if (!is_array($file) || ($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
+            throw HttpException::validation(['photo' => 'Pilih foto JPG, PNG, atau WebP (maksimal 3 MB).']);
+        }
+        $tmp = (string) ($file['tmp_name'] ?? '');
+        $raw = $tmp !== '' && is_file($tmp) ? @file_get_contents($tmp) : ($file['content'] ?? false);
+        if ($tmp !== '' && is_file($tmp)) {
+            @unlink($tmp);
+        }
+        if (!is_string($raw)) {
+            throw HttpException::validation(['photo' => 'Foto tidak dapat dibaca.']);
+        }
+        $photos = new UnitPhoto();
+        $key = $photos->store($raw, (string) ($file['name'] ?? ''));
+        $this->app->db()->prepare('UPDATE units SET photo_path = ? WHERE id = ?')->execute([$key, $id]);
+        if (is_string($unit['photo_path'] ?? null)) {
+            $photos->delete($unit['photo_path']);
+        }
+
+        return Response::json(['ok' => true, 'id' => $id, 'photo' => $key], 201);
+    }
+
+    /** POST /api/units/{id}/photo/delete */
+    public function photoDelete(Request $req): Response
+    {
+        $id = (int) $req->param('id');
+        $unit = $this->repo()->find($id) ?? throw HttpException::notFound('Unit tidak ditemukan');
+        $this->app->db()->prepare('UPDATE units SET photo_path = NULL WHERE id = ?')->execute([$id]);
+        if (is_string($unit['photo_path'] ?? null)) {
+            (new UnitPhoto())->delete($unit['photo_path']);
+        }
+
+        return Response::json(['ok' => true, 'id' => $id]);
+    }
+
+    /** GET /api/units/{id}/photo?s=thumb|full&v=<kunci> — ber-auth; v di URL membuat cache aman diperpanjang. */
+    public function photo(Request $req): Response
+    {
+        $unit = $this->repo()->find((int) $req->param('id'));
+        $key = is_array($unit) && is_string($unit['photo_path'] ?? null) ? $unit['photo_path'] : null;
+        $size = $req->str('s') === 'thumb' ? 'thumb' : 'full';
+        $bytes = $key !== null ? (new UnitPhoto())->read($key, $size) : null;
+        if ($key === null || $bytes === null) {
+            throw HttpException::notFound('Foto tidak ada');
+        }
+        $etag = '"' . $key . '-' . $size . '"';
+        $headers = [
+            'ETag' => $etag,
+            'Cache-Control' => 'private, max-age=86400',
+            'X-Content-Type-Options' => 'nosniff',
+        ];
+        if ($req->header('if-none-match') === $etag) {
+            return new Response(304, '', $headers);
+        }
+
+        return new Response(200, $bytes, $headers + ['Content-Type' => 'image/webp', 'Content-Length' => (string) strlen($bytes)]);
+    }
+
     /** Hapus unit tanpa riwayat; unit dengan riwayat sewa dinonaktifkan saja. */
     public function delete(Request $req): Response
     {
@@ -105,6 +170,9 @@ final class ArmadaController
             return Response::json(['ok' => true, 'id' => $id, 'action' => 'nonaktif']);
         }
         $this->app->db()->prepare('DELETE FROM units WHERE id = ?')->execute([$id]);
+        if (is_string($unit['photo_path'] ?? null)) {
+            (new UnitPhoto())->delete($unit['photo_path']);
+        }
 
         return Response::json(['ok' => true, 'id' => $id, 'action' => 'hapus']);
     }

@@ -244,3 +244,13 @@ kbd { font-family: var(--font-mono); font-size: var(--fs-xs); padding: 0 var(--s
 .steps { margin: var(--sp-2) 0 var(--sp-3); padding-left: var(--sp-4); }
 .qr { width: 168px; height: 168px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-ctl); }
 .qr path { fill: var(--ink); }
+
+/* Foto motor */
+.side-stack { display: grid; gap: var(--sp-4); min-width: 0; }
+.thumb-cell { width: 80px; padding-right: 0; }
+.thumb { display: block; width: 64px; height: 48px; object-fit: cover; border-radius: var(--r-ctl); border: 1px solid var(--line); background: var(--surface-sunk); }
+.thumb--none { display: grid; place-items: center; color: var(--ink-3); }
+.photo-box__img { display: block; width: 100%; height: auto; max-height: 300px; object-fit: cover; border-radius: var(--r-ctl); border: 1px solid var(--line); }
+.photo-box__none { display: grid; justify-items: center; gap: var(--sp-2); padding: var(--sp-5) var(--sp-3); border: 1px dashed var(--line-strong); border-radius: var(--r-ctl); color: var(--ink-3); }
+.photo-box__none .icon { width: 32px; height: 32px; }
+[data-photo-upload] { display: grid; gap: var(--sp-3); }

@@ -42,10 +42,17 @@ $queryParams = array_filter(['status' => $status !== 'semua' ? $status : '', 'q'
         <div class="empty"><?= icon('motorbike') ?><?= $q !== '' || $status !== 'semua' ? 'Tidak ada motor yang cocok dengan filter ini.' : 'Belum ada motor terdaftar.' ?></div>
       <?php } else { ?>
       <table class="table">
-        <thead><tr><th>Kode</th><th>Plat</th><th>Model</th><th>Status</th><th class="r">Tarif/hari</th><th>Catatan</th><th></th></tr></thead>
+        <thead><tr><th><span class="sr-only">Foto</span></th><th>Kode</th><th>Plat</th><th>Model</th><th>Status</th><th class="r">Tarif/hari</th><th>Catatan</th><th></th></tr></thead>
         <tbody>
         <?php foreach ($units as $row) { ?>
           <tr>
+            <td class="thumb-cell">
+              <?php if (is_string($row['photo_path'] ?? null) && $row['photo_path'] !== '') { ?>
+                <img class="thumb" src="/api/units/<?= (int) $row['id'] ?>/photo?s=thumb&amp;v=<?= e($row['photo_path']) ?>" alt="Foto <?= e($row['model']) ?> <?= e($row['plate']) ?>" width="64" height="48" loading="lazy">
+              <?php } else { ?>
+                <span class="thumb thumb--none" role="img" aria-label="Belum ada foto"><?= icon('motorbike') ?></span>
+              <?php } ?>
+            </td>
             <td class="mono"><?= e($row['code']) ?></td>
             <td><span class="plate"><?= e($row['plate']) ?></span></td>
             <td><?= e($row['model']) ?></td>
@@ -65,6 +72,7 @@ $queryParams = array_filter(['status' => $status !== 'semua' ? $status : '', 'q'
       } ?>
     </div>
     <?php if ($showForm) { ?>
+    <div class="side-stack">
     <section class="panel">
       <div class="panel__head"><h2><?= $edit !== null ? 'Ubah unit ' . e($edit['code']) : 'Tambah unit' ?></h2></div>
       <form class="panel__body form" data-api="<?= $edit !== null ? '/api/units/' . (int) $edit['id'] : '/api/units' ?>" data-method="<?= $edit !== null ? 'PUT' : 'POST' ?>" data-redirect="/armada" data-toast="Unit tersimpan" novalidate>
@@ -105,6 +113,35 @@ $queryParams = array_filter(['status' => $status !== 'semua' ? $status : '', 'q'
         </div>
       </form>
     </section>
+    <?php if ($edit !== null) { ?>
+    <section class="panel">
+      <div class="panel__head"><h2>Foto motor</h2></div>
+      <div class="panel__body form">
+        <?php $hasPhoto = is_string($edit['photo_path'] ?? null) && $edit['photo_path'] !== ''; ?>
+        <div class="photo-box">
+          <?php if ($hasPhoto) { ?>
+            <img class="photo-box__img" src="/api/units/<?= (int) $edit['id'] ?>/photo?v=<?= e($edit['photo_path']) ?>" alt="Foto <?= e($edit['model']) ?> <?= e($edit['plate']) ?>" width="400" height="300">
+          <?php } else { ?>
+            <div class="photo-box__none"><?= icon('motorbike') ?><span class="plate"><?= e($edit['plate']) ?></span><span class="muted">Belum ada foto</span></div>
+          <?php } ?>
+        </div>
+        <form data-photo-upload="/api/units/<?= (int) $edit['id'] ?>/photo" novalidate>
+          <label class="field"><span class="field__label"><?= $hasPhoto ? 'Ganti foto' : 'Unggah foto' ?></span>
+            <input class="input" type="file" name="photo" accept="image/jpeg,image/png,image/webp" required>
+            <span class="field__hint">JPG, PNG, atau WebP, maksimal 3 MB. Data lokasi di foto dibuang.</span>
+            <span class="field__error" data-error-for="photo" hidden></span></label>
+          <img class="photo-box__img" data-photo-preview alt="Pratinjau foto yang dipilih" hidden>
+          <div class="btn-row">
+            <button class="btn btn--primary" type="submit" disabled>Simpan foto</button>
+            <?php if ($hasPhoto) { ?>
+              <button class="btn btn--danger" type="button" data-action="/api/units/<?= (int) $edit['id'] ?>/photo/delete" data-confirm="Hapus foto <?= e($edit['plate']) ?>?" data-redirect="reload" data-toast="Foto dihapus">Hapus foto</button>
+            <?php } ?>
+          </div>
+        </form>
+      </div>
+    </section>
+    <?php } ?>
+    </div>
     <?php } ?>
   </div>
 </main>
