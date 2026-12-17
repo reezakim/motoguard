@@ -19,18 +19,18 @@ $pageUrl = static function (int $p) use ($basePath, $queryParams): string {
     return $basePath . '?' . http_build_query($params);
 };
 ?>
-<nav class="btn-row" aria-label="Navigasi halaman" style="margin-top:12px;align-items:center;justify-content:space-between">
+<nav class="pager" aria-label="Navigasi halaman">
   <span class="muted">Halaman <?= $page ?> dari <?= $totalPages ?> (<?= $totalItems ?> data)</span>
   <div class="btn-row">
     <?php if ($page > 1) { ?>
       <a class="btn btn--sm" href="<?= e($pageUrl($page - 1)) ?>">Sebelumnya</a>
     <?php } else { ?>
-      <span class="btn btn--sm" aria-disabled="true" style="opacity:.45">Sebelumnya</span>
+      <span class="btn btn--sm" aria-disabled="true">Sebelumnya</span>
     <?php } ?>
     <?php if ($page < $totalPages) { ?>
       <a class="btn btn--sm" href="<?= e($pageUrl($page + 1)) ?>">Berikutnya</a>
     <?php } else { ?>
-      <span class="btn btn--sm" aria-disabled="true" style="opacity:.45">Berikutnya</span>
+      <span class="btn btn--sm" aria-disabled="true">Berikutnya</span>
     <?php } ?>
   </div>
 </nav>

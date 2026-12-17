@@ -36,13 +36,13 @@ $link = static fn(array $over): string => '/penyewa' . (($p = array_filter($over
   <form class="filters" method="get" action="/penyewa">
     <label class="search"><span class="sr-only">Cari penyewa</span><?= icon('search', 'icon--sm') ?>
       <input class="input" type="search" name="q" value="<?= e($q) ?>" placeholder="Cari nama atau kode penyewa"></label>
-    <label class="field" style="margin:0"><span class="sr-only">Status verifikasi</span>
+    <label class="field"><span class="sr-only">Status verifikasi</span>
       <select class="select" name="status" aria-label="Status verifikasi">
         <?php foreach (\MotoGuard\Controllers\RenterController::FILTERS as $k => $label) { ?>
           <option value="<?= e($k) ?>"<?= $filter === $k ? ' selected' : '' ?>><?= e($label) ?></option>
         <?php } ?>
       </select></label>
-    <button class="btn btn--primary btn--sm" type="submit">Filter</button>
+    <button class="btn" type="submit">Filter</button>
     <?php if ($filter !== 'semua' || $q !== '') { ?>
       <a class="btn btn--sm" href="/penyewa">Reset</a>
     <?php } ?>
@@ -102,7 +102,7 @@ $link = static fn(array $over): string => '/penyewa' . (($p = array_filter($over
             </div>
             <span class="field__error" data-error-for="gender" hidden></span></fieldset>
           <label class="field"><span class="field__label">No HP / WhatsApp</span>
-            <input class="input input--mono" name="phone" inputmode="tel" autocomplete="off" placeholder="0812…" required>
+            <input class="input" name="phone" inputmode="tel" autocomplete="off" placeholder="0812…" required>
             <span class="field__error" data-error-for="phone" hidden></span></label>
           <label class="field"><span class="field__label">SIM C berlaku s.d.</span>
             <input class="input" type="date" name="sim_valid_until">
@@ -143,7 +143,7 @@ $link = static fn(array $over): string => '/penyewa' . (($p = array_filter($over
           <dt>NIK</dt><dd class="mono"><?= e($d['nik_masked']) ?></dd>
           <dt>No HP</dt><dd class="mono"><?= e($d['phone_masked']) ?></dd>
           <dt>Lahir</dt><dd><?= e((new DateTimeImmutable($d['birth_date']))->format('d/m/Y')) ?> · <?= $d['gender'] === 'P' ? 'Perempuan' : 'Laki-laki' ?></dd>
-          <dt>SIM C</dt><dd><?= $d['sim_valid_until'] !== null ? 's.d. ' . e((new DateTimeImmutable($d['sim_valid_until']))->format('d/m/Y')) : '<span class="muted">—</span>' ?></dd>
+          <dt>SIM C</dt><dd><?= $d['sim_valid_until'] !== null ? 's.d. ' . e((new DateTimeImmutable($d['sim_valid_until']))->format('d/m/Y')) : '<span class="muted">-</span>' ?></dd>
           <dt>Terdaftar</dt><dd><?= e(wib($d['created_at'], 'd M Y')) ?></dd>
         </dl>
 
@@ -177,7 +177,7 @@ $link = static fn(array $over): string => '/penyewa' . (($p = array_filter($over
           <tbody><?php foreach ($history as $h) { ?>
             <tr title="<?= e($h['code']) ?>"><td class="mono muted"><?= e(wib($h['start_at'], 'd/m/y')) ?></td><td><span class="plate"><?= e($h['plate']) ?></span></td>
               <td><span class="pill pill--<?= $rentalPill[$h['status']] ?? 'off' ?>"><?= e(ucfirst((string) $h['status'])) ?></span></td>
-              <td class="r num"><?= (int) $h['total'] > 0 ? rupiah((int) $h['total']) : '—' ?></td></tr>
+              <td class="r num"><?= (int) $h['total'] > 0 ? rupiah((int) $h['total']) : '-' ?></td></tr>
           <?php } ?></tbody>
         </table>
         <?php } ?>

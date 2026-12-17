@@ -19,13 +19,13 @@ $homeAddr = is_array($home['address'] ?? null) ? $home['address'] : [];
 
   <section class="panel panel__body">
     <h2>Data Identitas</h2>
-    <dl class="kv">
+    <dl class="dl">
       <dt>Email</dt><dd class="mono"><?= e((string) $profile['email']) ?></dd>
       <dt>NIK (tersamar)</dt><dd class="mono"><?= e((string) $profile['nik_masked']) ?></dd>
       <dt>No HP tersamar</dt><dd class="mono"><?= e((string) $profile['phone_masked']) ?></dd>
       <dt>Tanggal lahir</dt><dd class="mono"><?= e((string) $profile['birth_date']) ?></dd>
     </dl>
-    <form id="customer-profile-form" data-customer-profile>
+    <form class="form" id="customer-profile-form" data-customer-profile>
       <label class="field">
         <span class="field__label">Nama lengkap</span>
         <input class="input" type="text" name="name" value="<?= e((string) $profile['name']) ?>" required maxlength="120">
@@ -52,16 +52,16 @@ $homeAddr = is_array($home['address'] ?? null) ? $home['address'] : [];
         (sumber: <span class="mono"><?= e((string) $reg['source']) ?></span><?= $reg['accuracy_m'] !== null ? ', akurasi ±' . e((string) $reg['accuracy_m']) . ' m' : '' ?>, status: <b><?= e((string) $reg['verification_status']) ?></b>).
       </p>
     <?php } else { ?>
-      <form id="reg-location-form" data-reg-location>
+      <form class="form" id="reg-location-form" data-reg-location>
         <label class="check">
           <input type="checkbox" name="consent" value="1" required>
           Saya menyetujui pencatatan satu titik lokasi pendaftaran ini untuk keperluan verifikasi administrasi rental.
         </label>
-        <div class="btn-row" style="margin:12px 0">
+        <div class="btn-row">
           <button type="button" class="btn" data-reg-gps>Ambil lokasi pendaftaran sekarang</button>
           <span class="muted">atau klik peta di bawah untuk memilih pin manual.</span>
         </div>
-        <div id="reg-map" style="height:260px;border-radius:8px;overflow:hidden;margin-bottom:10px" aria-label="Peta lokasi pendaftaran"></div>
+        <div id="reg-map" class="map-pick" aria-label="Peta lokasi pendaftaran"></div>
         <input type="hidden" name="lat" data-reg-lat>
         <input type="hidden" name="lng" data-reg-lng>
         <input type="hidden" name="source" value="map_pin" data-reg-source>
@@ -82,12 +82,12 @@ $homeAddr = is_array($home['address'] ?? null) ? $home['address'] : [];
         (sumber: <span class="mono"><?= e((string) $home['source']) ?></span>, status: <b><?= e((string) $home['verification_status']) ?></b>). Anda dapat memperbarui alamat/titik rumah di bawah (setiap perubahan dicatat di audit).
       </p>
     <?php } ?>
-    <form id="home-location-form" data-home-location>
+    <form class="form" id="home-location-form" data-home-location>
       <label class="field">
         <span class="field__label">Jalan &amp; Nomor Rumah (domisili saat ini)</span>
         <input class="input" type="text" name="street" value="<?= e((string) ($homeAddr['street'] ?? '')) ?>" required maxlength="200">
       </label>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+      <div class="form-grid">
         <label class="field"><span class="field__label">RT / RW</span><input class="input" type="text" name="rt_rw" value="<?= e((string) ($homeAddr['rt_rw'] ?? '')) ?>" maxlength="30"></label>
         <label class="field"><span class="field__label">Kelurahan / Desa</span><input class="input" type="text" name="kelurahan" value="<?= e((string) ($homeAddr['kelurahan'] ?? '')) ?>" maxlength="100"></label>
         <label class="field"><span class="field__label">Kecamatan</span><input class="input" type="text" name="kecamatan" value="<?= e((string) ($homeAddr['kecamatan'] ?? '')) ?>" maxlength="100"></label>
@@ -95,11 +95,11 @@ $homeAddr = is_array($home['address'] ?? null) ? $home['address'] : [];
         <label class="field"><span class="field__label">Provinsi</span><input class="input" type="text" name="province" value="<?= e((string) ($homeAddr['province'] ?? '')) ?>" maxlength="100"></label>
         <label class="field"><span class="field__label">Kode Pos</span><input class="input mono" type="text" name="postal_code" value="<?= e((string) ($homeAddr['postal_code'] ?? '')) ?>" maxlength="15"></label>
       </div>
-      <div class="btn-row" style="margin:12px 0">
-        <button type="button" class="btn" data-home-gps>Saya sedang berada di rumah — gunakan lokasi perangkat</button>
+      <div class="btn-row">
+        <button type="button" class="btn" data-home-gps>Saya sedang berada di rumah, gunakan lokasi perangkat</button>
         <span class="muted">atau klik/geser pin pada peta secara manual.</span>
       </div>
-      <div id="home-map" style="height:280px;border-radius:8px;overflow:hidden;margin-bottom:10px" aria-label="Peta titik rumah"></div>
+      <div id="home-map" class="map-pick" aria-label="Peta titik rumah"></div>
       <input type="hidden" name="lat" data-home-lat>
       <input type="hidden" name="lng" data-home-lng>
       <input type="hidden" name="source" value="map_pin" data-home-source>
@@ -114,13 +114,13 @@ $homeAddr = is_array($home['address'] ?? null) ? $home['address'] : [];
         <input type="checkbox" name="home_declaration" value="1" required>
         Saya menyatakan titik ini adalah alamat rumah/domisili saya saat ini.
       </label>
-      <button class="btn btn--primary" type="submit" style="margin-top:10px">Simpan titik rumah</button>
+      <button class="btn btn--primary" type="submit">Simpan titik rumah</button>
     </form>
   </section>
   <section class="panel panel__body" id="dokumen-identitas">
     <h2>3. Unggah Dokumen Identitas (Privat &amp; Terenkripsi)</h2>
     <p class="muted">Unggah foto KTP, SIM C, dan selfie dalam format JPG, PNG, atau WebP (maksimal 5 MB per berkas). Metadata EXIF dihapus otomatis, file dienkripsi di luar webroot publik, dan hanya dapat diperiksa secara manual oleh petugas berwenang.</p>
-    <form id="doc-upload-form" data-doc-upload enctype="multipart/form-data">
+    <form class="form" id="doc-upload-form" data-doc-upload enctype="multipart/form-data">
       <label class="field">
         <span class="field__label">Jenis dokumen</span>
         <select class="input" name="document_type" required>
@@ -137,9 +137,9 @@ $homeAddr = is_array($home['address'] ?? null) ? $home['address'] : [];
         <input type="checkbox" name="consent" value="1" required>
         Saya menyetujui pemrosesan dan penyimpanan terenkripsi dokumen identitas ini hanya untuk verifikasi manual rental.
       </label>
-      <button class="btn btn--primary" type="submit" style="margin-top:10px">Unggah dokumen</button>
+      <button class="btn btn--primary" type="submit">Unggah dokumen</button>
     </form>
-    <div data-doc-list style="margin-top:12px"></div>
+    <div data-doc-list></div>
   </section>
 </main>
 <script type="application/json" id="loc-boot"><?= json_encode($boot, JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) ?></script>

@@ -17,7 +17,7 @@ declare(strict_types=1);
   <section class="panel panel__body prose">
     <h2>Kejujuran Data &amp; Ruang Lingkup</h2>
     <?php if ($demo) { ?>
-      <p class="notice notice--warn"><b>SIMULASI — BUKAN LOKASI NYATA.</b> Mode demo lokal aktif. Semua data penyewa, NIK, nomor HP, dan transaksi bawaan adalah data sintetis fiktif.</p>
+      <p class="notice notice--demo"><b>SIMULASI, BUKAN LOKASI NYATA.</b> Mode demo lokal aktif. Semua data penyewa, NIK, nomor HP, dan transaksi bawaan adalah data sintetis fiktif.</p>
     <?php } ?>
     <ul>
       <li><b>Tidak ada GPS fisik kendaraan.</b> MotoGuard tidak melacak pergerakan motor selama masa sewa dan tidak menyediakan kontrol mesin jarak jauh.</li>

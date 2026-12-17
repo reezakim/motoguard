@@ -45,7 +45,7 @@ export function createTicker(root, { onView, onNew }) {
     let strip = document.querySelector('[data-critical-strip]');
     if (critical && !strip) {
       strip = document.createElement('div'); strip.className = 'critical-strip'; strip.dataset.criticalStrip = '';
-      document.body.insertBefore(strip, document.querySelector('.topbar'));
+      document.body.append(strip);
     } else if (!critical && strip) strip.remove();
     const badge = document.querySelector('[data-open-alerts]');
     if (badge) badge.textContent = alerts.length || '';

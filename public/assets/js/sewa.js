@@ -21,7 +21,7 @@ if (form) {
     const opt = unitSel.selectedOptions[0];
     const rate = Number(opt?.dataset.rate ?? 0);
     const d = days();
-    if (!rate || !d) { totalEl.textContent = '—'; detailEl.textContent = d ? 'pilih unit' : 'periksa waktu mulai/kembali'; return; }
+    if (!rate || !d) { totalEl.textContent = '-'; detailEl.textContent = d ? 'pilih unit' : 'periksa waktu mulai/kembali'; return; }
     totalEl.textContent = rupiah(d * rate);
     detailEl.textContent = `${d} hari × ${rupiah(rate)}`;
   };
@@ -35,7 +35,7 @@ if (form) {
       if (mine !== seq) return;
       const keep = unitSel.value;
       unitSel.innerHTML = '<option value="">Pilih unit…</option>' + data.units.map((u) => {
-        const why = u.available ? '' : ` — ${u.reason === 'perawatan' ? 'perawatan' : 'bentrok'}`;
+        const why = u.available ? '' : `, ${u.reason === 'perawatan' ? 'perawatan' : 'bentrok'}`;
         return `<option value="${u.id}" data-rate="${u.daily_rate}"${u.available ? '' : ' disabled'}${u.available && String(u.id) === keep ? ' selected' : ''}>${esc(`${u.plate} · ${u.model} · ${rupiah(u.daily_rate)}/hari${why}`)}</option>`;
       }).join('');
       hint.textContent = `${data.available} unit tersedia di rentang ini.`;

@@ -52,7 +52,7 @@ declare(strict_types=1);
             <?php if ($u['available'] && $profile['can_request_rental']) { ?>
               <button type="button" class="btn btn--primary btn--sm" data-request-unit="<?= (int) $u['id'] ?>" data-unit-label="<?= e($u['model']) ?>" data-start="<?= e($startLocal) ?>" data-end="<?= e($endLocal) ?>">Ajukan sewa</button>
             <?php } else { ?>
-              <span class="muted">—</span>
+              <span class="muted">-</span>
             <?php } ?>
           </td>
         </tr>

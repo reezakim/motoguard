@@ -73,7 +73,7 @@ final class Kernel
         $head = $heads[$status] ?? 'Terjadi kesalahan';
         $html = '<!doctype html><html lang="id"><head><meta charset="utf-8">'
             . '<meta name="viewport" content="width=device-width,initial-scale=1">'
-            . '<title>' . e($head) . ' — MotoGuard</title>'
+            . '<title>' . e($head) . ' · MotoGuard</title>'
             . '<link rel="stylesheet" href="/assets/css/tokens.css"><link rel="stylesheet" href="/assets/css/fonts.css">'
             . '<link rel="stylesheet" href="/assets/css/base.css"><link rel="stylesheet" href="/assets/css/app.css"></head>'
             . '<body class="is-bare"><main class="error-box panel" id="main">'

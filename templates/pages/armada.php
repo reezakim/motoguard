@@ -25,13 +25,13 @@ $queryParams = array_filter(['status' => $status !== 'semua' ? $status : '', 'q'
   <form class="filters" method="get" action="/armada">
     <label class="search"><span class="sr-only">Cari unit motor</span><?= icon('search', 'icon--sm') ?>
       <input class="input" type="search" name="q" value="<?= e($q) ?>" placeholder="Cari kode, plat, atau model"></label>
-    <label class="field" style="margin:0"><span class="sr-only">Status armada</span>
+    <label class="field"><span class="sr-only">Status armada</span>
       <select class="select" name="status" aria-label="Status armada">
         <?php foreach (\MotoGuard\Controllers\ArmadaController::FILTER_STATUSES as $k => $label) { ?>
           <option value="<?= e($k) ?>"<?= $status === $k ? ' selected' : '' ?>><?= e($label) ?></option>
         <?php } ?>
       </select></label>
-    <button class="btn btn--primary btn--sm" type="submit">Filter</button>
+    <button class="btn" type="submit">Filter</button>
     <?php if ($status !== 'semua' || $q !== '') { ?>
       <a class="btn btn--sm" href="/armada">Reset</a>
     <?php } ?>
@@ -51,7 +51,7 @@ $queryParams = array_filter(['status' => $status !== 'semua' ? $status : '', 'q'
             <td><?= e($row['model']) ?></td>
             <td><span class="pill pill--<?= $statusPill[$row['status']] ?? 'off' ?>"><?= e(ucfirst((string) $row['status'])) ?></span></td>
             <td class="r"><?= rupiah((int) $row['daily_rate']) ?></td>
-            <td class="muted"><?= $row['notes'] !== null && $row['notes'] !== '' ? e((string) $row['notes']) : '—' ?></td>
+            <td class="muted"><?= $row['notes'] !== null && $row['notes'] !== '' ? e((string) $row['notes']) : '-' ?></td>
             <td class="actions">
               <a class="btn btn--sm" href="/armada?edit=<?= (int) $row['id'] ?>">Ubah</a>
             </td>
@@ -71,7 +71,7 @@ $queryParams = array_filter(['status' => $status !== 'semua' ? $status : '', 'q'
         <p class="notice notice--danger" data-form-error hidden role="alert"></p>
         <div class="form-grid">
           <label class="field"><span class="field__label">Kode unit</span>
-            <input class="input input--mono" name="code" value="<?= e($u['code']) ?>" placeholder="MTR-009" required autofocus>
+            <input class="input" name="code" value="<?= e($u['code']) ?>" placeholder="MTR-009" required autofocus>
             <span class="field__error" data-error-for="code" hidden></span></label>
           <label class="field"><span class="field__label">Plat nomor</span>
             <input class="input input--mono" name="plate" value="<?= e($u['plate']) ?>" placeholder="D 1234 ABC" required>

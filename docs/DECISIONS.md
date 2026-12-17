@@ -55,3 +55,5 @@
 - 2026-12-14 — Sanitasi dokumen unggahan wajib GD decode/re-encode (`ext-gd`) dan penyimpanan privat luar webroot (`PRIVATE_STORAGE_DIR`) — membuang EXIF/metadata dan menolak upload secara fail-closed bila decode gagal.
 - 2026-12-14 — Penghapusan modul Rekap Keuangan (`/rekap`, `/api/rekap`) dan pematikan endpoint telematics/GPS (`/ingest/*`, `/api/live`, `/replay`, `/api/units/*/engine`, `/demo*`) di production (`APP_ENV=prod` → 404) secara non-destruktif terhadap tabel legacy.
 - 2026-12-14 — Backup DB & private storage dienkripsi streaming dengan `age` (`umask 077`, fail-closed tanpa `BACKUP_AGE_RECIPIENT`, tanpa dump plaintext di disk) dan diverifikasi dengan restore drill.
+
+- 2026-12-17 DESIGN.md (Arah A) diterapkan ke UI yang ada tanpa prototipe (`docs/design/prototype/` tidak ada di repo). Foto motor 4:3 dan peta mini dashboard tidak dibuat: fiturnya belum ada (S9/S10), tidak diganti placeholder. Mode malam dihapus (tidak ada tombol pemakainya).

@@ -25,7 +25,7 @@ export function createReplay(map, root, opt) {
     <div class="replay__row">
       <button class="btn btn--icon" type="button" data-play title="Putar/jeda (spasi)">${icon('player-play')}<span class="sr-only">Putar</span></button>
       <input class="replay__slider" type="range" min="0" max="1000" value="0" step="1" aria-label="Waktu replay" data-slider>
-      <span class="mono replay__time" data-time>—</span>
+      <span class="mono replay__time" data-time>-</span>
     </div>
     <div class="replay__row replay__opts">
       <div class="chips" role="group" aria-label="Kecepatan putar">

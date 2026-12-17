@@ -23,8 +23,8 @@ $sprite = (string) file_get_contents(dirname(__DIR__) . '/public/assets/icons/sp
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="csrf-token" content="<?= e($csrf) ?>">
-  <title><?= e($title) ?> — Portal Penyewa MotoGuard</title>
-  <link rel="preload" href="/assets/fonts/ibm-plex-sans-400.woff2" as="font" type="font/woff2" crossorigin>
+  <title><?= e($title) ?> · Portal Penyewa MotoGuard</title>
+  <link rel="preload" href="/assets/fonts/plus-jakarta-sans-400.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/assets/css/tokens.css">
   <link rel="stylesheet" href="/assets/css/fonts.css">
   <link rel="stylesheet" href="/assets/css/base.css">

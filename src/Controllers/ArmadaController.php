@@ -131,7 +131,7 @@ final class ArmadaController
             $err['code'] = "Kode {$code} sudah dipakai unit lain.";
         }
         if (preg_match('/^[A-Z]{1,2} \d{1,4} [A-Z]{1,3}$/', $plate) !== 1) {
-            $err['plate'] = 'Format plat: huruf wilayah, angka, huruf akhir — mis. D 4521 ABC.';
+            $err['plate'] = 'Format plat: huruf wilayah, angka, huruf akhir, contoh D 4521 ABC.';
         } elseif ($this->repo()->plateTaken($plate, $id)) {
             $err['plate'] = "Plat {$plate} sudah terdaftar.";
         }

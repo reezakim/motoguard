@@ -13,6 +13,7 @@ if (bootEl && mapEl && window.L) {
   const layer = L.layerGroup().addTo(map);
   const listEl = document.querySelector('[data-loc-list]');
   const emptyEl = document.querySelector('[data-loc-empty]');
+  const loadingEl = document.querySelector('[data-loc-loading]');
   const detailEl = document.querySelector('[data-loc-detail]');
   const searchEl = document.querySelector('[data-loc-search]');
 
@@ -28,20 +29,20 @@ if (bootEl && mapEl && window.L) {
     admin_pin: 'Koreksi petugas',
   };
 
-  function pinIcon(color) {
+  function pinIcon(mod) {
     return L.divIcon({
       className: 'loc-pin',
-      html: `<span style="display:inline-block;width:16px;height:16px;border-radius:50%;background:${color};border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.4)"></span>`,
+      html: `<span class="pin ${mod}"></span>`,
       iconSize: [16, 16],
       iconAnchor: [8, 8],
     });
   }
 
   function formatAddress(addr) {
-    if (!addr || typeof addr !== 'object') return '—';
+    if (!addr || typeof addr !== 'object') return '-';
     return [addr.street, addr.rt_rw, addr.kelurahan, addr.kecamatan, addr.city, addr.province, addr.postal_code]
       .filter(Boolean)
-      .join(', ') || '—';
+      .join(', ') || '-';
   }
 
   function showDetail(p) {
@@ -56,11 +57,11 @@ if (bootEl && mapEl && window.L) {
         <button type="button" class="btn btn--text btn--sm" data-close-detail>Tutup</button>
       </div>
       <div class="panel__body">
-        <dl class="kv">
+        <dl class="dl">
           <dt>Kategori titik</dt><dd>${esc(kindLabel)}</dd>
           <dt>Sumber data</dt><dd>${esc(SOURCE_LABEL[p.source] || p.source)}</dd>
           <dt>Waktu tercatat (UTC)</dt><dd class="mono">${esc(p.received_at)}</dd>
-          <dt>Akurasi</dt><dd class="mono">${p.accuracy_m !== null ? `±${esc(String(p.accuracy_m))} m` : '—'}</dd>
+          <dt>Akurasi</dt><dd class="mono">${p.accuracy_m !== null ? `±${esc(String(p.accuracy_m))} m` : '-'}</dd>
           <dt>Status alamat</dt><dd><b>${esc(p.verification_status === 'reviewed' ? 'Diperiksa petugas' : 'Belum diverifikasi petugas')}</b></dd>
           ${p.location_type === 'home' ? `<dt>Alamat domisili</dt><dd>${esc(formatAddress(p.address))}</dd>` : ''}
         </dl>
@@ -76,7 +77,7 @@ if (bootEl && mapEl && window.L) {
 
     // 1. Pin cabang rental
     const b = data.branch || boot.branch;
-    L.marker([b.lat, b.lng], { icon: pinIcon('#d97706') })
+    L.marker([b.lat, b.lng], { icon: pinIcon('pin--base') })
       .bindPopup(`<b>${esc(b.name)}</b><br>${esc(b.address)}<br><small>Cabang rental</small>`)
       .addTo(layer);
 
@@ -85,14 +86,14 @@ if (bootEl && mapEl && window.L) {
 
     for (const p of points) {
       if (p.lat === null || p.lng === null) continue;
-      const color = p.location_type === 'home' ? '#16a34a' : '#2563eb';
-      const marker = L.marker([p.lat, p.lng], { icon: pinIcon(color) }).addTo(layer);
+      const mod = p.location_type === 'home' ? 'pin--home' : '';
+      const marker = L.marker([p.lat, p.lng], { icon: pinIcon(mod) }).addTo(layer);
       marker.on('click', () => showDetail(p));
 
       const li = document.createElement('li');
       li.className = 'fleet__row';
       li.innerHTML = `
-        <button type="button" class="btn btn--text" style="width:100%;text-align:left;justify-content:space-between">
+        <button type="button" class="btn btn--text loc-row">
           <span><b>${esc(p.renter_code)}</b> ${esc(p.renter_name)}</span>
           <span class="pill pill--${p.location_type === 'home' ? 'ok' : 'move'}">${p.location_type === 'home' ? 'Rumah' : 'Daftar'}</span>
         </button>`;
@@ -108,8 +109,10 @@ if (bootEl && mapEl && window.L) {
     const qs = new URLSearchParams({ status: statusFilter, type: typeFilter, q: query });
     try {
       const data = await api(`/api/admin/locations?${qs.toString()}`);
+      if (loadingEl) loadingEl.hidden = true;
       render(data);
     } catch (e) {
+      if (loadingEl) { loadingEl.hidden = false; loadingEl.textContent = 'Lokasi gagal dimuat. Muat ulang halaman untuk mencoba lagi.'; }
       toast(e.message || 'Gagal memuat peta lokasi penyewa', 'danger');
     }
   }
