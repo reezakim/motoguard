@@ -64,7 +64,7 @@ final class Ingestor
             $id = $this->positions->insert($p, $unitId, $now);
             $this->devices->touch($p->deviceId, $now);
             if ($unitId !== null && $status === IngestResult::STORED) {
-                $this->live->applyPacket($unitId, $p, $this->rules->onPacket($unitId, $p, $current, $now), $now);
+                $this->live->applyPacket($unitId, $p, $this->rules->onPacket($unitId, $p, $current, $now, $device['kind'] === 'phone'), $now);
             }
             $this->db->commit();
         } catch (\Throwable $e) {

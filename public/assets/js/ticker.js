@@ -3,7 +3,7 @@ import { api, esc, fmt, icon, parseUtc, toast } from './app.js';
 
 const ICON = {
   geofence_exit: 'flag', geofence_return: 'map-pin', overspeed: 'gauge', signal_lost: 'antenna-bars-off',
-  signal_back: 'antenna-bars-5', overdue: 'clock', battery_cut: 'plug-connected-x', theft_suspect: 'alert-triangle',
+  signal_back: 'antenna-bars-5', overdue: 'clock', battery_cut: 'plug-connected-x', theft_suspect: 'alert-triangle', phone_battery_low: 'alert-triangle',
   engine_cut: 'engine-off', engine_restore: 'engine',
 };
 
