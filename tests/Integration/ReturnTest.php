@@ -29,6 +29,17 @@ final class ReturnTest extends DbTestCase
             (1, 1, 'geofence_exit', 'bahaya', 'x', '2026-12-09 03:00'), (1, 1, 'overspeed', 'peringatan', 'x', '2026-12-09 07:00')");
     }
 
+    public function testReturnFormHasConfirmationStepWithSummary(): void
+    {
+        $this->at('2026-12-10 03:00:00');
+        $res = $this->app()->kernel()->handle(new \MotoGuard\Http\Request('GET', '/sewa', ['id' => '1', 'kembali' => '1'], [], []));
+        self::assertSame(200, $res->status);
+        self::assertStringContainsString('data-return-confirm', $res->body);
+        self::assertStringContainsString('Selesaikan pengembalian?', $res->body);
+        self::assertStringContainsString('data-rc-yes', $res->body);
+        self::assertStringContainsString('data-return-submit', $res->body);
+    }
+
     public function testOutsideMinutesLegacyHelper(): void
     {
         $t = static fn(string $s) => new \DateTimeImmutable($s, new \DateTimeZone('UTC'));

@@ -87,6 +87,16 @@ final class RentalController
         if ($vars['detail'] !== null) {
             $vars['estimate'] = self::estimate($vars['detail'], $now);
             $vars += $this->trackingVars($vars['detail']);
+            if ($vars['setup'] !== null && is_array($vars['position']) && $vars['position']['lat'] !== null) {
+                $wibMidnight = $now->setTimezone(new \DateTimeZone('Asia/Jakarta'))->setTime(0, 0);
+                $vars += [
+                    'styles' => ['/assets/vendor/leaflet/leaflet.css'],
+                    'classicScripts' => ['/assets/vendor/leaflet/leaflet.js'],
+                    'boot' => PageController::mapBoot($this->app),
+                    'todayMins' => max(1, min(ReplayController::MAX_MINUTES, intdiv($now->getTimestamp() - $wibMidnight->getTimestamp(), 60) + 1)),
+                ];
+                $vars['scripts'][] = '/assets/js/sewa-map.js';
+            }
             if (($req->query['kembali'] ?? '') === '1' && $vars['detail']['status'] === 'aktif') {
                 $vars['ret'] = (new Returns($db))->preview($vars['detail'], $now);
             }

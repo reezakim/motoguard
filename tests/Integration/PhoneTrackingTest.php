@@ -146,6 +146,22 @@ final class PhoneTrackingTest extends DbTestCase
         self::assertStringContainsString('/replay?unit=1', $this->page('/sewa', ['id' => (string) $rental]));
     }
 
+    public function testMiniMapWithTwoViewsAppearsOnlyOnceAPositionExists(): void
+    {
+        $rental = $this->rent();
+        $before = $this->page('/sewa', ['id' => (string) $rental]);
+        self::assertStringNotContainsString('data-minimap', $before);
+
+        $this->ping($this->phoneId());
+        $html = $this->page('/sewa', ['id' => (string) $rental]);
+        self::assertStringContainsString('data-minimap', $html);
+        self::assertStringContainsString('Posisi terakhir', $html);
+        self::assertStringContainsString('Rute hari ini', $html);
+        self::assertStringContainsString('vendor/leaflet/leaflet.js', $html);
+        self::assertStringContainsString('/js/sewa-map.js', $html);
+        self::assertMatchesRegularExpression('/data-mins="\d+"/', $html);
+    }
+
     public function testTrackingCheckboxOnlyWhenGpsOn(): void
     {
         self::assertStringContainsString('name="track"', $this->page('/sewa', ['baru' => '1']));

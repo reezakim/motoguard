@@ -11,6 +11,8 @@ use MotoGuard\Domain\Places;
  * @var array{id: string, revoked_at: ?string, last_seen_at: ?string} $phone
  * @var array<string, mixed>|null $position baris unit_live
  * @var array{url: string, qr: string, whatsapp: string}|null $setup  hanya saat pelacakan berjalan
+ * @var int|null $todayMins menit sejak 00:00 WIB, ada bila peta mini dipakai
+ * @var array<string, mixed>|null $boot
  */
 ?>
 <section class="track" aria-labelledby="track-title">
@@ -21,7 +23,16 @@ use MotoGuard\Domain\Places;
     <p class="field__hint">Yang terlacak adalah HP penyewa, bukan motor. Bila HP ditinggal, dimatikan, atau tanpa internet, posisi motor tidak diketahui.</p>
     <?php if ($position !== null && $position['lat'] !== null && $position['recorded_at'] !== null) { ?>
       <p><b>Posisi terakhir HP:</b> <?= e(Places::describe((float) $position['lat'], (float) $position['lng'])) ?>, <span class="mono"><?= e(wib($position['recorded_at'], 'd/m H:i')) ?></span> WIB<?= $position['battery'] !== null ? ', baterai ' . (int) $position['battery'] . '%' : '' ?>.
-        <a href="/replay?unit=<?= (int) $d['unit_id'] ?>&amp;mins=60">Lihat di peta</a></p>
+        <a href="/replay?unit=<?= (int) $d['unit_id'] ?>&amp;mins=60">Buka peta penuh</a></p>
+      <?php if (isset($todayMins, $boot)) { ?>
+      <div class="seg" role="tablist" aria-label="Tampilan peta" data-map-tabs>
+        <button class="seg__btn" type="button" role="tab" aria-selected="true" data-view="last">Posisi terakhir</button>
+        <button class="seg__btn" type="button" role="tab" aria-selected="false" data-view="route">Rute hari ini</button>
+      </div>
+      <div class="minimap" data-minimap data-unit="<?= (int) $d['unit_id'] ?>" data-mins="<?= (int) $todayMins ?>" data-lat="<?= e((string) $position['lat']) ?>" data-lng="<?= e((string) $position['lng']) ?>" role="application" aria-label="Peta posisi HP penyewa"></div>
+      <p class="field__hint" data-map-note hidden role="status"></p>
+      <script type="application/json" id="boot"><?= json_script($boot) ?></script>
+      <?php } ?>
     <?php } else { ?>
       <p><b>Belum ada posisi masuk.</b> Muat ulang halaman setelah HP penyewa dipasang.</p>
     <?php } ?>

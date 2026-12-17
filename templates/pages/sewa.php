@@ -251,10 +251,27 @@ $dur = static function (DateTimeImmutable $a, DateTimeImmutable $b): string {
             <p class="notice notice--danger" data-k="suggest"<?= $ret['suggest_blacklist'] ? '' : ' hidden' ?>>Skor mencapai ambang <?= \MotoGuard\Rules\RiskScore::BLACKLIST_THRESHOLD ?>. Pertimbangkan memasukkan <?= e($d['renter_name']) ?> ke blacklist di halaman <a href="/penyewa?id=<?= (int) $d['renter_id'] ?>">Penyewa</a>.</p>
           </div>
           <div class="btn-row">
-            <button class="btn btn--primary" type="submit"><?= icon('check') ?>Selesaikan pengembalian</button>
+            <button class="btn btn--primary" type="submit" data-return-submit><?= icon('check') ?>Selesaikan pengembalian</button>
             <a class="btn btn--text" href="<?= e($link(['id' => (int) $d['id']])) ?>">Batal</a>
           </div>
         </form>
+        <dialog class="dialog" data-return-confirm aria-labelledby="rc-title">
+          <div class="form">
+            <h2 id="rc-title">Selesaikan pengembalian?</h2>
+            <p class="muted">Periksa ringkasan. Setelah diselesaikan, unit tersedia lagi dan tagihan dikunci.</p>
+            <dl class="dl">
+              <dt>Unit</dt><dd><span class="plate"><?= e($d['plate']) ?></span></dd>
+              <dt>Penyewa</dt><dd><?= e($d['renter_name']) ?></dd>
+              <dt>Kondisi</dt><dd data-rc="condition"></dd>
+              <dt>Pembayaran</dt><dd data-rc="payment"></dd>
+              <dt>Total tagihan</dt><dd class="num" data-rc="total"></dd>
+            </dl>
+            <div class="btn-row">
+              <button class="btn btn--primary" type="button" data-rc-yes><?= icon('check') ?>Ya, selesaikan</button>
+              <button class="btn btn--text" type="button" data-rc-no>Kembali ke formulir</button>
+            </div>
+          </div>
+        </dialog>
         <?php } ?>
       </div>
     </section>

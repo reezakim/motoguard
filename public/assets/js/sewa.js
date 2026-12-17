@@ -97,3 +97,28 @@ if (ret) {
   ret.elements.extra_fee?.addEventListener('input', refresh);
   ret.elements.return_condition?.addEventListener('change', refresh);
 }
+
+// Langkah konfirmasi sebelum pengembalian dikunci: ringkasan dulu, baru kirim.
+if (ret) {
+  const dlg = document.querySelector('[data-return-confirm]');
+  let confirmed = false;
+  const text = (sel) => ret.querySelector(sel)?.selectedOptions?.[0]?.textContent.trim() ?? '';
+  ret.addEventListener('submit', (ev) => {
+    if (confirmed || !dlg?.showModal) return;
+    // Berhenti di sini supaya penangan form umum di app.js tidak mengirim sebelum petugas yakin.
+    ev.preventDefault();
+    ev.stopPropagation();
+    dlg.querySelector('[data-rc="condition"]').textContent = text('select[name="return_condition"]');
+    dlg.querySelector('[data-rc="payment"]').textContent = text('select[name="payment"]');
+    dlg.querySelector('[data-rc="total"]').textContent = ret.querySelector('[data-k="total"]').textContent;
+    dlg.showModal();
+    dlg.querySelector('[data-rc-yes]').focus();
+  });
+  dlg?.querySelector('[data-rc-no]').addEventListener('click', () => dlg.close());
+  dlg?.querySelector('[data-rc-yes]').addEventListener('click', () => {
+    confirmed = true;
+    dlg.close();
+    ret.requestSubmit(ret.querySelector('[data-return-submit]'));
+    confirmed = false;
+  });
+}
