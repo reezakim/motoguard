@@ -1,7 +1,8 @@
 // Dashboard: saring kartu armada lewat chip status dan pencarian plat/model/penyewa.
 const root = document.querySelector('[data-fleet-section]');
 
-if (root) {
+// Armada kosong: chip dan pencarian tidak dirender.
+if (root?.querySelector('[data-card-filter]')) {
   const cards = [...root.querySelectorAll('[data-card]')];
   const search = root.querySelector('[data-card-search]');
   const empty = root.querySelector('[data-card-empty]');
