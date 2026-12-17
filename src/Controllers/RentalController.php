@@ -12,6 +12,7 @@ use MotoGuard\Http\Page;
 use MotoGuard\Http\Request;
 use MotoGuard\Http\Response;
 use MotoGuard\Rental\Returns;
+use MotoGuard\Repo\DeviceRepo;
 use MotoGuard\Repo\RentalRepo;
 use MotoGuard\Repo\RenterRepo;
 
@@ -161,6 +162,13 @@ final class RentalController
         if (!isset(self::PAYMENTS[$payment])) {
             $err['payment'] = 'Pilih status pembayaran.';
         }
+        $activate = filter_var($req->input('activate', false), FILTER_VALIDATE_BOOL);
+        $track = filter_var($req->input('track', false), FILTER_VALIDATE_BOOL);
+        if ($track && !App::gpsTracking()) {
+            $err['track'] = 'Pelacakan HP sedang dimatikan di server ini.';
+        } elseif ($track && !$activate) {
+            $err['track'] = 'Pelacakan baru dimulai saat unit diserahkan. Centang serah terima, atau aktifkan nanti.';
+        }
         if ($err !== []) {
             throw HttpException::validation($err, 'Sewa belum bisa disimpan. Periksa isian yang ditandai.');
         }
@@ -178,8 +186,8 @@ final class RentalController
             $unit['daily_rate'], $base, $base, $actorId, $handoverLoc !== '' ? $handoverLoc : null, self::ts($now),
         ]);
         $id = (int) $db->lastInsertId();
-        if (filter_var($req->input('activate', false), FILTER_VALIDATE_BOOL)) {
-            $this->doActivate($id, $actorId, $handoverLoc !== '' ? $handoverLoc : null);
+        if ($activate) {
+            $this->doActivate($id, $actorId, $handoverLoc !== '' ? $handoverLoc : null, $track);
         }
 
         return Response::json(['ok' => true, 'id' => $id, 'code' => $code, 'base_fee' => $base], 201);
@@ -189,7 +197,11 @@ final class RentalController
     {
         $actorId = is_int($this->app->auth()->user()['id'] ?? null) ? $this->app->auth()->user()['id'] : null;
         $handoverLoc = mb_substr($req->str('handover_location'), 0, 255);
-        $this->doActivate((int) $req->param('id'), $actorId, $handoverLoc !== '' ? $handoverLoc : null);
+        $track = filter_var($req->input('track', false), FILTER_VALIDATE_BOOL);
+        if ($track && !App::gpsTracking()) {
+            throw HttpException::validation(['track' => 'Pelacakan HP sedang dimatikan di server ini.']);
+        }
+        $this->doActivate((int) $req->param('id'), $actorId, $handoverLoc !== '' ? $handoverLoc : null, $track);
 
         return Response::json(['ok' => true, 'id' => (int) $req->param('id')]);
     }
@@ -272,7 +284,7 @@ final class RentalController
     }
 
     /** dipesan → aktif; unit → disewa; catat petugas & waktu serah terima. */
-    private function doActivate(int $id, ?int $actorId = null, ?string $handoverLoc = null): void
+    private function doActivate(int $id, ?int $actorId = null, ?string $handoverLoc = null, bool $track = false): void
     {
         $db = $this->app->db();
         $now = $this->app->clock()->now();
@@ -299,6 +311,9 @@ final class RentalController
             "UPDATE rentals SET status = 'aktif', start_at = ?, handover_by = ?, handover_at = ?, handover_location = COALESCE(?, handover_location) WHERE id = ?",
         )->execute([self::ts($start), $actorId, $nowTs, $handoverLoc, $id]);
         $db->prepare("UPDATE units SET status = 'disewa' WHERE id = ?")->execute([$r['unit_id']]);
+        if ($track) {
+            (new DeviceRepo($db))->createPhone((int) $r['unit_id'], $id);
+        }
         $db->commit();
         $this->app->audit()->record($actorId, 'rental_activated', 'rental', $id, 'success', "unit_id={$r['unit_id']}");
     }

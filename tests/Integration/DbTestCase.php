@@ -87,7 +87,7 @@ abstract class DbTestCase extends TestCase
         $db = self::pdo();
         $db->prepare('INSERT INTO units (id, code, plate, model, daily_rate, status) VALUES (?, ?, ?, ?, ?, ?)')
             ->execute([$id, sprintf('MTR-%03d', $id), sprintf('D %d AB', 1000 + $id), 'Honda Uji', $rate, $status]);
-        $db->prepare("INSERT INTO devices (id, unit_id, kind) VALUES (?, ?, 'sim')")->execute([sprintf('sim-%02d', $id), $id]);
+        $db->prepare("INSERT INTO devices (id, unit_id, kind) VALUES (?, ?, 'tracker')")->execute([sprintf('sim-%02d', $id), $id]);
         $db->prepare("INSERT INTO unit_live (unit_id, lat, lng, live_state, recorded_at) VALUES (?, -6.8915, 107.617, 'parkir', ?)")
             ->execute([$id, $this->clock->now()->format('Y-m-d H:i:s.v')]);
     }

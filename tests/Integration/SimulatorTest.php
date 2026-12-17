@@ -20,7 +20,7 @@ final class SimulatorTest extends DbTestCase
         $db = self::pdo();
         $db->exec("INSERT INTO units (id, code, plate, model, daily_rate, status) VALUES
             (1, 'MTR-001', 'D 1 A', 'X', 1, 'disewa'), (2, 'MTR-002', 'D 2 B', 'X', 1, 'tersedia')");
-        $db->exec("INSERT INTO devices (id, unit_id, kind) VALUES ('sim-01', 1, 'sim'), ('sim-02', 2, 'sim')");
+        $db->exec("INSERT INTO devices (id, unit_id, kind) VALUES ('sim-01', 1, 'tracker'), ('sim-02', 2, 'tracker')");
         $db->exec("INSERT INTO renters (id, code, name, nik_hmac, nik_masked, phone_hmac, phone_masked, gender, birth_date)
             VALUES (1, 'PNY-001', 'Uji', 'h', 'm', 'h', 'm', 'L', '1990-01-01')");
         $db->exec("INSERT INTO rentals (code, unit_id, renter_id, start_at, end_at, status, daily_rate)

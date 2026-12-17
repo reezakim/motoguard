@@ -16,7 +16,7 @@ final class UnitRepo
         return $this->db->query(
             'SELECT u.*, d.id AS device_id, d.kind AS device_kind, d.last_seen_at, l.live_state,
                     (SELECT COUNT(*) FROM rentals r WHERE r.unit_id = u.id) AS rental_count
-             FROM units u LEFT JOIN devices d ON d.unit_id = u.id LEFT JOIN unit_live l ON l.unit_id = u.id
+             FROM units u LEFT JOIN devices d ON d.unit_id = u.id AND d.kind = \'tracker\' LEFT JOIN unit_live l ON l.unit_id = u.id
              ORDER BY u.code',
         )->fetchAll();
     }
@@ -51,7 +51,7 @@ final class UnitRepo
         $st = $this->db->prepare(
             "SELECT u.*, d.id AS device_id, d.kind AS device_kind, d.last_seen_at, l.live_state,
                     (SELECT COUNT(*) FROM rentals r WHERE r.unit_id = u.id) AS rental_count
-             FROM units u LEFT JOIN devices d ON d.unit_id = u.id LEFT JOIN unit_live l ON l.unit_id = u.id
+             FROM units u LEFT JOIN devices d ON d.unit_id = u.id AND d.kind = 'tracker' LEFT JOIN unit_live l ON l.unit_id = u.id
              WHERE {$whereSql}
              ORDER BY u.code
              LIMIT {$perPage} OFFSET {$offset}",
@@ -64,7 +64,7 @@ final class UnitRepo
     /** @return array<string, mixed>|null */
     public function find(int $id): ?array
     {
-        $st = $this->db->prepare('SELECT u.*, d.id AS device_id FROM units u LEFT JOIN devices d ON d.unit_id = u.id WHERE u.id = ?');
+        $st = $this->db->prepare('SELECT u.*, d.id AS device_id FROM units u LEFT JOIN devices d ON d.unit_id = u.id AND d.kind = \'tracker\' WHERE u.id = ?');
         $st->execute([$id]);
         $r = $st->fetch();
 
@@ -100,7 +100,7 @@ final class UnitRepo
     /** Pasang device ke unit (buat bila belum ada); string kosong = lepas. */
     public function pairDevice(int $unitId, string $deviceId, string $kind): void
     {
-        $this->db->prepare('UPDATE devices SET unit_id = NULL WHERE unit_id = ? AND id <> ?')->execute([$unitId, $deviceId]);
+        $this->db->prepare("UPDATE devices SET unit_id = NULL WHERE unit_id = ? AND id <> ? AND kind = 'tracker'")->execute([$unitId, $deviceId]);
         if ($deviceId === '') {
             return;
         }

@@ -29,7 +29,7 @@ final class IngestController
         }
         try {
             $packet = OsmandParser::parse($params, $this->app->clock()->now());
-            $result = (new Ingestor($this->app->db(), $this->app->clock(), Env::int('OVERSPEED_KMH', 70)))->ingest($packet);
+            $result = (new Ingestor($this->app->db(), $this->app->clock(), Env::int('OVERSPEED_KMH', 70), App::demoSim()))->ingest($packet);
         } catch (InvalidPacket $e) {
             throw new HttpException(400, 'VALIDATION', 'Paket posisi tidak valid', $e->fields);
         } catch (UnknownDevice $e) {

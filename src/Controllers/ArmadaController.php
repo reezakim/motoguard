@@ -163,7 +163,7 @@ final class ArmadaController
         return [
             'code' => $code, 'plate' => $plate, 'model' => $model, 'daily_rate' => (int) $rate, 'status' => $status,
             'notes' => $req->str('notes') !== '' ? mb_substr($req->str('notes'), 0, 500) : null,
-            'device_id' => $device, 'device_kind' => str_starts_with($device, 'sim-') ? 'sim' : 'traccar',
+            'device_id' => $device, 'device_kind' => 'tracker',
         ];
     }
 }

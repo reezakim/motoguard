@@ -34,12 +34,12 @@ final class ApiLiveController
                     r.id AS rental_id, r.code AS rental_code, r.start_at AS rental_start_at,
                     r.end_at AS rental_end_at, r.daily_rate AS rental_daily_rate, r.zone_minutes AS rental_zone_minutes,
                     p.id AS renter_id, p.name AS renter_name, p.phone_masked AS renter_phone,
-                    d.id AS device_id
+                    (SELECT d.id FROM devices d WHERE d.unit_id = u.id AND d.revoked_at IS NULL
+                        ORDER BY d.kind = 'phone' DESC LIMIT 1) AS device_id
              FROM units u
              LEFT JOIN unit_live l ON l.unit_id = u.id
              LEFT JOIN rentals r ON r.unit_id = u.id AND r.status = 'aktif'
              LEFT JOIN renters p ON p.id = r.renter_id
-             LEFT JOIN devices d ON d.unit_id = u.id
              WHERE u.status <> 'nonaktif'" . ($full ? '' : ' AND l.updated_at > :since') . '
              ORDER BY u.code';
         $st = $this->app->db()->prepare($sql);
