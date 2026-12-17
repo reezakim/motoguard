@@ -47,12 +47,18 @@ final class ReplayController
         $f = $from->format('Y-m-d H:i:s.v');
         $t = $to->format('Y-m-d H:i:s.v');
 
+        // Selagi ada HP penyewa yang aktif, jejaknya tidak boleh tercampur jejak penyewa sebelumnya di unit ini.
+        $phone = $db->prepare("SELECT id FROM devices WHERE unit_id = ? AND kind = 'phone' AND revoked_at IS NULL ORDER BY created_at DESC LIMIT 1");
+        $phone->execute([$unitId]);
+        $deviceId = $phone->fetchColumn();
+
         $st = $db->prepare(
             "SELECT UNIX_TIMESTAMP(recorded_at) * 1000 AS t, lat, lng, speed_kmh, heading FROM positions
              WHERE unit_id = ? AND recorded_at BETWEEN ? AND ? AND JSON_EXTRACT(COALESCE(attrs, '{}'), '$.outlier') IS NULL
-             ORDER BY recorded_at",
+             AND (? IS NULL OR device_id = ?) ORDER BY recorded_at",
         );
-        $st->execute([$unitId, $f, $t]);
+        $active = $deviceId === false ? null : $deviceId;
+        $st->execute([$unitId, $f, $t, $active, $active]);
         $rows = $st->fetchAll(\PDO::FETCH_NUM);
         $step = max(1, (int) ceil(count($rows) / self::MAX_POINTS));
         $points = [];

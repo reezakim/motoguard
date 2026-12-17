@@ -14,7 +14,8 @@ declare(strict_types=1);
   <div class="mapwrap">
     <div class="map" id="map" data-map role="application" aria-label="Peta replay rute"></div>
     <form class="replay-head" method="get" action="/replay">
-      <a class="btn btn--sm btn--text" href="/<?= $unit !== null ? '#unit-' . (int) $unit['id'] : '' ?>"><?= icon('chevron-left', 'icon--sm') ?>Peta live</a>
+      <a class="btn btn--sm btn--text" href="/sewa?f=semua"><?= icon('chevron-left', 'icon--sm') ?>Sewa</a>
+      <span class="muted">Jejak HP penyewa, bukan motor</span>
       <label><span class="sr-only">Unit</span>
         <select class="select select--sm" name="unit">
           <?php if ($unit === null) { ?><option value="">Pilih unit…</option><?php } ?>

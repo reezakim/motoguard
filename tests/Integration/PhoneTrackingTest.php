@@ -268,4 +268,20 @@ final class PhoneTrackingTest extends DbTestCase
         self::assertSame(2, $worker()['pruned_phone']);
         self::assertSame(0, $this->scalar('SELECT COUNT(*) FROM positions'));
     }
+
+    public function testTrackShowsOnlyTheCurrentRentersPhone(): void
+    {
+        $first = $this->rent();
+        $this->ping($this->phoneId());
+        $this->api('POST', "/api/rentals/{$first}/return", ['payment' => 'lunas', 'return_condition' => 'baik']);
+        $points = fn(): int => count($this->api('GET', '/api/units/1/track?mins=60')[1]['points']);
+        self::assertSame(1, $points(), 'riwayat sewa selesai tetap bisa dilihat');
+
+        $this->clock->advance('+2 seconds');
+        $this->rent();
+        $active = (string) self::pdo()->query("SELECT id FROM devices WHERE kind = 'phone' AND revoked_at IS NULL")->fetchColumn();
+        self::assertSame(0, $points(), 'jejak penyewa sebelumnya tidak tercampur');
+        $this->ping($active, [], -6.91, 107.61);
+        self::assertSame(1, $points());
+    }
 }
