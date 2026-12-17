@@ -41,6 +41,7 @@ check "GET /healthz" 200 "${body##*$'\n'}"
 if [[ "${body%$'\n'*}" == '{"ok":true,"db":true}' ]]; then ok "healthz db=true"; else bad "healthz body: ${body%$'\n'*}"; fi
 
 check "GET /api/admin/renters tanpa sesi → 401" 401 "$(curl -s -o /dev/null -w '%{http_code}' "$BASE/api/admin/renters")"
+check "POST reveal NIK tanpa sesi → 401" 401 "$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Accept: application/json' "$BASE/api/admin/renters/1/reveal")"
 check "GET /register dihapus → 404" 404 "$(curl -s -o /dev/null -w '%{http_code}' "$BASE/register")"
 check "GET /rekap dihapus → 404" 404 "$(curl -s -o /dev/null -w '%{http_code}' "$BASE/rekap")"
 

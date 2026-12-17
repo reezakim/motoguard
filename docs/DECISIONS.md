@@ -59,3 +59,6 @@
 - 2026-12-17 DESIGN.md (Arah A) diterapkan ke UI yang ada tanpa prototipe (`docs/design/prototype/` tidak ada di repo). Foto motor 4:3 dan peta mini dashboard tidak dibuat: fiturnya belum ada (S9/S10), tidak diganti placeholder. Mode malam dihapus (tidak ada tombol pemakainya).
 - 2026-12-17 Stack dev dikeluarkan dari jaringan `edge` dan tunnel-quick dipindah ke compose.yaml, supaya app `APP_ENV=dev` tidak pernah terjangkau cloudflared (termasuk container tunnel sisa stack produksi).
 - 2026-12-17 S6: akun `penyewa` ditolak di login dan sesi lama dibuang, data tidak dihapus. Unggah dokumen dipertahankan sebagai `Support\DocumentIntake` untuk S7. Dev dijalankan sebagai project `motoguard-dev` dengan image `:dev` agar produksi tidak terganti.
+- 2026-12-17 S7: NIK ganda ditolak (tidak disimpan) dan R3 untuk NIK blacklist ikut menolak; nomor KK ganda tidak ditolak karena satu keluarga memang berbagi KK.
+- 2026-12-17 S7: unggah lampiran boleh petugas berizin `view_documents`; hapus (lunak, berkas tetap tersimpan) hanya admin. PDF dicek magic bytes dan disimpan apa adanya.
+- 2026-12-17 S7: browser mengirim lampiran dengan nama netral `lampiran.<ext>` supaya nama seperti "WhatsApp Image ... 10.00.00.jpeg" tidak kena aturan ekstensi ganda.
