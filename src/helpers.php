@@ -76,3 +76,19 @@ if (!function_exists('asset')) {
         return '/assets/v-' . $version . substr($path, strlen('/assets'));
     }
 }
+
+if (!function_exists('sisa_waktu')) {
+    /** "5 j 20 mnt" / "2 hari 3 j" dari selisih detik (dibulatkan ke bawah ke menit). */
+    function sisa_waktu(int $seconds): string
+    {
+        $m = intdiv(abs($seconds), 60);
+        if ($m >= 1440) {
+            return intdiv($m, 1440) . ' hari ' . intdiv($m % 1440, 60) . ' j';
+        }
+        if ($m >= 60) {
+            return intdiv($m, 60) . ' j ' . ($m % 60) . ' mnt';
+        }
+
+        return $m . ' mnt';
+    }
+}

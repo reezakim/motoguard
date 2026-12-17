@@ -71,6 +71,23 @@ final class RenterPrivateDataRepo
         ]);
     }
 
+    /**
+     * Penyewa yang NIK-nya belum ada di data terenkripsi (data lama), harus diisi ulang petugas.
+     *
+     * @return list<int>
+     */
+    public function renterIdsNeedingNik(): array
+    {
+        $ids = [];
+        foreach ($this->db->query('SELECT id FROM renters ORDER BY id')->fetchAll(PDO::FETCH_COLUMN) as $id) {
+            if (!isset($this->find((int) $id)['nik'])) {
+                $ids[] = (int) $id;
+            }
+        }
+
+        return $ids;
+    }
+
     /** @return array<string, mixed>|null */
     public function find(int $renterId): ?array
     {
