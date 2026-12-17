@@ -1,5 +1,5 @@
 # PROGRESS
-Sprint aktif: **S7** · Task berikut: **S7-01**
+Sprint aktif: **S8** · Task berikut: **S8-01**
 (Perbarui 2 baris di atas setiap selesai task. Centang task di file sprint-nya, bukan di sini.)
 
 ## Ringkasan per sprint (≤8 baris per sprint: jadi, ditunda, cara coba)
@@ -56,8 +56,14 @@ Sprint aktif: **S7** · Task berikut: **S7-01**
 - Belum: tidak ada jalur unggah dokumen di UI sampai S7; kolom `customer_note` dan peran `penyewa` tetap ada di DB (tanpa migrasi penghapusan). Produksi belum di-deploy ulang.
 - Coba (dev, tanpa mengganggu produksi): `COMPOSE_PROJECT_NAME=motoguard-dev docker compose -f compose.yaml -f compose.dev.yaml up -d --build -V`
 
+### S7: Data penyewa ala teller (selesai 2026-12-17)
+- Jadi: migrasi 011; NIK/KK/alamat KTP terenkripsi + HMAC; NIK ganda ditolak; badge "NIK perlu diisi ulang"; reveal NIK/KK teraudit (petugas wajib MFA ≤ 10 mnt); unggah/lihat/hapus lampiran (gambar tanpa EXIF, PDF).
+- Test: 217 lulus, lint bersih, smoke hijau (project `motoguard-dev`); alur diuji di Chromium 1366 dan 390 px.
+- Belum: pratinjau PDF di browser sungguhan; foto HP bisa tampil miring (orientasi EXIF dibuang); belum ada UI daftar MFA; produksi belum di-deploy.
+- Coba: `/penyewa?baru=1` → simpan → Detail → "Tampilkan NIK/KK" dan "Unggah lampiran".
+
 ## Blocker
-- `docs/sprints/S7.md` s.d. `S11.md` dan `docs/design/prototype/` belum ada di repo. S6.md disusun dari CLAUDE.md atas persetujuan pemilik.
+- `docs/design/prototype/` belum ada di repo (dibutuhkan S10).
 
 ## Keputusan otonom S2–S5 (1 baris per keputusan)
 - Ikon: sprite Tabler di-inline di layout (bukan `<use href="file.svg#">` eksternal) — stroke ikut CSS `.icon`, tanpa masalah lintas-dokumen.
