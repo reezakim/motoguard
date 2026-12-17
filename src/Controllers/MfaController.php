@@ -49,11 +49,10 @@ final class MfaController
             ]), $e->status);
         }
 
-        $dest = AuthController::homeFor($user);
 
         return $req->wantsJson()
-            ? Response::json(['ok' => true, 'role' => $user['role'], 'redirect' => $dest, 'csrf' => $this->app->csrf()->token()])
-            : Response::redirect($dest);
+            ? Response::json(['ok' => true, 'role' => $user['role'], 'redirect' => '/', 'csrf' => $this->app->csrf()->token()])
+            : Response::redirect('/');
     }
 
     /** POST /api/auth/reauth — konfirmasi ulang kata sandi (+ MFA jika aktif) sebelum aksi sensitif. */

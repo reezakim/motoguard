@@ -242,12 +242,6 @@ final class Auth
         return $this->cached = $user;
     }
 
-    /** Mulai sesi terautentikasi (dipakai setelah login atau registrasi akun). */
-    public function loginUser(int $userId): void
-    {
-        $this->establishSession($userId);
-    }
-
     public function logout(): void
     {
         $uid = $this->session->get('user_id');
@@ -333,36 +327,6 @@ final class Auth
                 throw HttpException::forbidden('Izin tidak mencukupi untuk aksi ini.');
             }
             $req->attrs['user'] = $user;
-
-            return $next($req);
-        };
-    }
-
-    /**
-     * Middleware khusus portal penyewa: wajib role `penyewa` dan terhubung 1:1 ke `users.renter_id`.
-     * Menetapkan `$req->attrs['renter_id']` dari sesi (tidak pernah dari input klien).
-     */
-    public function requireCustomer(): \Closure
-    {
-        return function (Request $req, callable $next): Response {
-            $user = $this->user();
-            if ($user === null) {
-                if ($req->wantsJson()) {
-                    throw HttpException::unauthorized();
-                }
-
-                return Response::redirect('/login');
-            }
-            if (($user['role'] ?? '') !== 'penyewa' || !is_int($user['renter_id'] ?? null) || $user['renter_id'] <= 0) {
-                Log::warn('authz_customer_denied', [
-                    'user_id' => $user['id'],
-                    'role' => (string) ($user['role'] ?? ''),
-                    'path' => $req->path,
-                ]);
-                throw HttpException::forbidden('Halaman ini khusus untuk akun penyewa.');
-            }
-            $req->attrs['user'] = $user;
-            $req->attrs['renter_id'] = (int) $user['renter_id'];
 
             return $next($req);
         };

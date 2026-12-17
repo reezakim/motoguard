@@ -164,8 +164,6 @@ $link = static fn(array $over): string => '/penyewa' . (($p = array_filter($over
           <label class="field"><span class="field__label">Alasan pemeriksaan (min 5 karakter)</span>
             <input class="input" name="reason" required placeholder="mis. Identitas dan data penyewa sudah diperiksa.">
             <span class="field__error" data-error-for="reason" hidden></span></label>
-          <label class="field"><span class="field__label">Pesan aman untuk penyewa (opsional)</span>
-            <input class="input" name="customer_note" placeholder="Kosongkan untuk memakai pesan standar yang aman."></label>
           <button class="btn btn--primary" type="submit"><?= icon('check') ?>Simpan keputusan verifikasi</button>
         </form>
         <?php } ?>

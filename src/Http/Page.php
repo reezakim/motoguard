@@ -23,30 +23,9 @@ final class Page
         'tentang' => ['/tentang', 'info-circle', 'Tentang'],
     ];
 
-    public const CUSTOMER_NAV = [
-        'ringkasan' => ['/customer', 'shield-check', 'Ringkasan'],
-        'profil' => ['/customer/profil', 'users', 'Profil & Lokasi'],
-        'katalog' => ['/customer/katalog', 'motorbike', 'Katalog Motor'],
-        'riwayat' => ['/customer/riwayat', 'receipt', 'Riwayat Sewa'],
-    ];
-
     public const PROBLEM_STATES = ['luar_zona', 'ngebut', 'sinyal_hilang', 'mesin_mati_paksa', 'telat'];
 
     public function __construct(private App $app) {}
-
-    /** @param array<string, mixed> $vars */
-    public function renderCustomer(Request $req, string $template, string $title, string $active, array $vars = [], int $status = 200): Response
-    {
-        $html = $this->app->view()->render($template, $vars + [
-            'title' => $title,
-            'active' => $active,
-            'nav' => self::CUSTOMER_NAV,
-            'user' => $req->attrs['user'] ?? null,
-            'csrf' => $this->app->csrf()->token(),
-        ], 'layout_customer');
-
-        return Response::html($html, $status);
-    }
 
     /** @param array<string, mixed> $vars */
     public function render(Request $req, string $template, string $title, string $active, array $vars = [], int $status = 200): Response

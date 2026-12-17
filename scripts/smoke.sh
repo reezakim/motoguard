@@ -41,8 +41,7 @@ check "GET /healthz" 200 "${body##*$'\n'}"
 if [[ "${body%$'\n'*}" == '{"ok":true,"db":true}' ]]; then ok "healthz db=true"; else bad "healthz body: ${body%$'\n'*}"; fi
 
 check "GET /api/admin/renters tanpa sesi → 401" 401 "$(curl -s -o /dev/null -w '%{http_code}' "$BASE/api/admin/renters")"
-check "GET /api/customer/profile tanpa sesi → 401" 401 "$(curl -s -o /dev/null -w '%{http_code}' "$BASE/api/customer/profile")"
-check "GET /register publik → 200" 200 "$(curl -s -o /dev/null -w '%{http_code}' "$BASE/register")"
+check "GET /register dihapus → 404" 404 "$(curl -s -o /dev/null -w '%{http_code}' "$BASE/register")"
 check "GET /rekap dihapus → 404" 404 "$(curl -s -o /dev/null -w '%{http_code}' "$BASE/rekap")"
 
 csrf="$(curl -s -c "$JAR" "$BASE/login" | grep -o 'name="_csrf" value="[^"]*"' | sed 's/.*value="//;s/"$//' || true)"
@@ -55,7 +54,6 @@ check "POST /login → 303" 303 "$(curl -s -o /dev/null -w '%{http_code}' -b "$J
   --data-urlencode "email=$EMAIL" --data-urlencode "password=$PASS" --data-urlencode "_csrf=$csrf" "$BASE/login")"
 
 check "GET / dashboard dengan sesi petugas → 200" 200 "$(curl -s -o /dev/null -w '%{http_code}' -b "$JAR" "$BASE/")"
-check "GET /customer dengan sesi petugas → 403" 403 "$(curl -s -o /dev/null -w '%{http_code}' -b "$JAR" "$BASE/customer")"
 check "GET /api/admin/locations tanpa izin khusus → 403" 403 "$(curl -s -o /dev/null -w '%{http_code}' -b "$JAR" "$BASE/api/admin/locations")"
 
 if [[ $fail -ne 0 ]]; then echo "SMOKE GAGAL"; exit 1; fi

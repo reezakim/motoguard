@@ -185,10 +185,9 @@ final class RenterController
         $now = $this->app->clock()->now();
         $note = sprintf('Diloloskan %s oleh %s: %s', wib($now, 'd/m/Y H:i'), $user['name'] ?? '?', $reason);
         $this->app->db()->prepare(
-            "UPDATE renters SET verification = 'lolos', verification_note = ?, customer_note = ?, reviewed_by = ?, reviewed_at = ? WHERE id = ?",
+            "UPDATE renters SET verification = 'lolos', verification_note = ?, reviewed_by = ?, reviewed_at = ? WHERE id = ?",
         )->execute([
             $note,
-            'Identitas Anda telah diverifikasi dan disetujui petugas.',
             $user['id'] ?? null,
             $now->format('Y-m-d H:i:s.v'),
             $r['id'],
@@ -212,23 +211,14 @@ final class RenterController
         if (mb_strlen($reason) < 5) {
             throw HttpException::validation(['reason' => 'Tulis alasan keputusan minimal 5 karakter.']);
         }
-        $customerMsg = mb_substr($req->str('customer_note'), 0, 300);
-        if ($customerMsg === '') {
-            $customerMsg = match ($decision) {
-                'lolos' => 'Identitas Anda telah diverifikasi dan disetujui petugas.',
-                'perlu_perbaikan' => 'Mohon perbarui data atau dokumen identitas Anda lalu kirim ulang untuk pemeriksaan.',
-                'ditolak' => 'Pendaftaran belum dapat disetujui. Hubungi admin rental untuk informasi lebih lanjut.',
-            };
-        }
         $user = $this->app->auth()->user();
         $now = $this->app->clock()->now();
         $note = sprintf('[%s] %s oleh %s: %s', $decision, wib($now, 'd/m/Y H:i'), $user['name'] ?? '?', $reason);
         $this->app->db()->prepare(
-            'UPDATE renters SET verification = ?, verification_note = ?, customer_note = ?, reviewed_by = ?, reviewed_at = ? WHERE id = ?',
+            'UPDATE renters SET verification = ?, verification_note = ?, reviewed_by = ?, reviewed_at = ? WHERE id = ?',
         )->execute([
             $decision,
             $note,
-            $customerMsg,
             $user['id'] ?? null,
             $now->format('Y-m-d H:i:s.v'),
             $r['id'],

@@ -4,130 +4,43 @@ declare(strict_types=1);
 
 namespace MotoGuard\Tests\Integration;
 
-use MotoGuard\Support\Seeder;
-
 /**
  * Uji Phase 2: lokasi pendaftaran one-shot, titik rumah, consent, enkripsi di DB,
  * isolasi role/permission pada /api/admin/locations, Cache-Control, audit tanpa PII,
  * dan Permissions-Policy selektif.
  */
+use MotoGuard\Repo\LocationRepo;
+
 final class LocationPrivacyTest extends DbTestCase
 {
-    private function registerCustomer(string $email, string $name, string $birth, string $gender, int $serial, string $phone): int
+    private function renterWithHome(): void
     {
-        [$st] = $this->api('POST', '/api/customer/register', [
-            'email' => $email,
-            'password' => 'SandiKuat123!',
-            'name' => $name,
-            'nik' => Seeder::syntheticNik('05', $birth, $gender, $serial),
-            'birth_date' => $birth,
-            'gender' => $gender,
-            'phone' => $phone,
-        ]);
-        self::assertSame(201, $st);
-
-        return (int) $this->session->get('user_id');
+        self::pdo()->prepare(
+            "INSERT INTO renters (code, name, nik_hmac, nik_masked, phone_hmac, phone_masked, gender, birth_date, verification)
+             VALUES ('PNY-001', 'Dewi Anggraini', ?, '3273********0042', ?, '0812****0042', 'P', '1994-09-21', 'lolos')",
+        )->execute([hash('sha256', 'nik'), hash('sha256', 'hp')]);
+        (new LocationRepo(self::pdo(), $this->clock))->save(
+            (int) self::pdo()->lastInsertId(),
+            'home',
+            'map_pin',
+            ['lat' => -6.920001, 'lng' => 107.615002, 'address' => ['street' => 'Jl. Mawar No. 7', 'city' => 'Bandung']],
+            null,
+            null,
+        );
     }
 
-    public function testRegistrationAndHomeLocationAreEncryptedAndConsented(): void
+    public function testStoredLocationIsEncrypted(): void
     {
-        $custId = $this->registerCustomer('loc1@motoguard.test', 'Rudi Hartono', '1991-04-12', 'L', 41, '081288880041');
-
-        // Tanpa consent ditolak 422.
-        [$badSt] = $this->api('POST', '/api/customer/locations/registration', [
-            'consent' => false,
-            'source' => 'browser_gps',
-            'lat' => -6.901234,
-            'lng' => 107.621234,
-        ]);
-        self::assertSame(422, $badSt);
-
-        // Simpan lokasi pendaftaran valid.
-        [$regSt, $regBody] = $this->api('POST', '/api/customer/locations/registration', [
-            'consent' => true,
-            'source' => 'browser_gps',
-            'lat' => -6.901234,
-            'lng' => 107.621234,
-            'accuracy_m' => 18.5,
-            'captured_at' => '2026-12-10T08:00:00Z',
-        ]);
-        self::assertSame(201, $regSt);
-        self::assertSame('unverified', $regBody['verification_status']);
-
-        // Immutable bagi penyewa: kirim ulang lokasi pendaftaran → 409.
-        [$dupSt] = $this->api('POST', '/api/customer/locations/registration', [
-            'consent' => true,
-            'source' => 'map_pin',
-            'lat' => -6.91,
-            'lng' => 107.63,
-        ]);
-        self::assertSame(409, $dupSt);
-
-        // Simpan titik rumah + alamat (wajib consent + home_declaration).
-        [$homeSt] = $this->api('POST', '/api/customer/locations/home', [
-            'consent' => true,
-            'home_declaration' => true,
-            'source' => 'map_pin',
-            'lat' => -6.914567,
-            'lng' => 107.609876,
-            'street' => 'Jl. Rahasia Domisili No. 88',
-            'city' => 'Bandung',
-            'province' => 'Jawa Barat',
-        ]);
-        self::assertSame(201, $homeSt);
-
-        // Verifikasi ciphertext di DB tidak mengandung plaintext alamat atau koordinat!
-        $rows = self::pdo()->query('SELECT payload_ciphertext FROM renter_locations')->fetchAll(\PDO::FETCH_COLUMN);
-        self::assertCount(2, $rows);
-        foreach ($rows as $blob) {
-            self::assertStringNotContainsString('Rahasia Domisili', (string) $blob);
-            self::assertStringNotContainsString('-6.901234', (string) $blob);
-            self::assertStringNotContainsString('-6.914567', (string) $blob);
-        }
-
-        // Consent tercatat terpisah untuk identitas/privasi, registration_location, dan home_location.
-        $consents = self::pdo()->query('SELECT consent_type FROM consent_records ORDER BY id')->fetchAll(\PDO::FETCH_COLUMN);
-        self::assertSame(['identity_documents', 'registration_location', 'home_location'], $consents);
-
-        // Update titik rumah membuat versi baru (versi lama is_current = 0).
-        [$updSt] = $this->api('POST', '/api/customer/locations/home', [
-            'consent' => true,
-            'home_declaration' => true,
-            'source' => 'browser_gps_at_home',
-            'lat' => -6.915000,
-            'lng' => 107.610000,
-            'street' => 'Jl. Domisili Baru No. 99',
-            'city' => 'Bandung',
-        ]);
-        self::assertSame(201, $updSt);
-        self::assertSame(1, (int) self::pdo()->query("SELECT COUNT(*) FROM renter_locations WHERE location_type = 'home' AND is_current = 1")->fetchColumn());
-        self::assertSame(2, (int) self::pdo()->query("SELECT COUNT(*) FROM renter_locations WHERE location_type = 'home'")->fetchColumn());
-
-        // Permissions-Policy membuka geolocation=(self) hanya pada /customer/profil.
-        $this->session->set('user_id', $custId);
-        $profRes = $this->request('GET', '/customer/profil');
-        self::assertSame(200, $profRes->status);
-        self::assertStringContainsString('geolocation=(self)', $profRes->headers['Permissions-Policy']);
-        $dashRes = $this->request('GET', '/customer');
-        self::assertStringContainsString('geolocation=()', $dashRes->headers['Permissions-Policy']);
+        $this->renterWithHome();
+        $blob = (string) self::pdo()->query('SELECT payload_ciphertext FROM renter_locations')->fetchColumn();
+        self::assertNotSame('', $blob);
+        self::assertStringNotContainsString('Mawar', $blob);
+        self::assertStringNotContainsString('-6.920001', $blob);
     }
 
     public function testAdminLocationMapEnforcesPermissionsCacheHeadersAndAuditWithoutPii(): void
     {
-        $custId = $this->registerCustomer('loc2@motoguard.test', 'Dewi Anggraini', '1994-09-21', 'P', 42, '081288880042');
-        $this->api('POST', '/api/customer/locations/home', [
-            'consent' => true,
-            'home_declaration' => true,
-            'source' => 'map_pin',
-            'lat' => -6.920001,
-            'lng' => 107.615002,
-            'street' => 'Jl. Mawar No. 7',
-            'city' => 'Bandung',
-        ]);
-
-        // Penyewa ditolak 403 pada /api/admin/locations dan /lokasi.
-        self::assertSame(403, $this->api('GET', '/api/admin/locations')[0]);
-        self::assertSame(403, $this->request('GET', '/lokasi')->status);
+        $this->renterWithHome();
 
         // Petugas tanpa izin `view_precise_location` ditolak 403.
         self::pdo()->exec("INSERT INTO users (email, name, password_hash, role) VALUES ('staff1@motoguard.test', 'Staf Biasa', 'x', 'petugas')");
@@ -174,6 +87,5 @@ final class LocationPrivacyTest extends DbTestCase
         foreach (glob(dirname(__DIR__, 2) . '/public/assets/js/*.js') ?: [] as $js) {
             self::assertStringNotContainsString('watchPosition', (string) file_get_contents($js), basename($js));
         }
-        self::assertGreaterThan(0, $custId);
     }
 }

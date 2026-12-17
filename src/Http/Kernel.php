@@ -116,12 +116,11 @@ final class Kernel
 
     private function secure(Response $res, Request $req): Response
     {
-        $geoPolicy = in_array($req->path, ['/register', '/customer/profil'], true) ? 'geolocation=(self)' : 'geolocation=()';
         $res->withHeader('Content-Security-Policy', self::csp())
             ->withHeader('X-Content-Type-Options', 'nosniff')
             ->withHeader('Referrer-Policy', 'strict-origin-when-cross-origin')
             ->withHeader('X-Frame-Options', 'DENY')
-            ->withHeader('Permissions-Policy', 'camera=(), microphone=(), ' . $geoPolicy)
+            ->withHeader('Permissions-Policy', 'camera=(), microphone=(), ' . 'geolocation=()')
             ->withHeader('Cross-Origin-Opener-Policy', 'same-origin');
         if ($this->https) {
             $res->withHeader('Strict-Transport-Security', 'max-age=31536000');

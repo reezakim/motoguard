@@ -5,8 +5,11 @@ declare(strict_types=1);
 namespace MotoGuard\Tests\Integration;
 
 use MotoGuard\Auth\Auth;
+use MotoGuard\Http\HttpException;
 use MotoGuard\Http\Request;
-use MotoGuard\Support\Seeder;
+use MotoGuard\Repo\DocumentRepo;
+use MotoGuard\Security\DocumentStorage;
+use MotoGuard\Support\DocumentIntake;
 
 /**
  * Uji keamanan dokumen privat:
@@ -49,52 +52,34 @@ final class DocumentSecurityTest extends DbTestCase
         return (string) ob_get_clean();
     }
 
-    private function registerCustomer(string $email, string $name, int $serial, string $phone): int
+    private function renter(string $code): int
     {
-        [$st] = $this->api('POST', '/api/customer/register', [
-            'email' => $email,
-            'password' => 'SandiKuat123!',
-            'name' => $name,
-            'nik' => Seeder::syntheticNik('05', '1993-03-15', 'L', $serial),
-            'birth_date' => '1993-03-15',
-            'gender' => 'L',
-            'phone' => $phone,
-        ]);
-        self::assertSame(201, $st);
+        self::pdo()->prepare(
+            "INSERT INTO renters (code, name, nik_hmac, nik_masked, phone_hmac, phone_masked, gender, birth_date, verification)
+             VALUES (?, 'Penyewa Uji', ?, '3273********0001', ?, '0812****0001', 'L', '1993-03-15', 'lolos')",
+        )->execute([$code, hash('sha256', 'nik' . $code), hash('sha256', 'hp' . $code)]);
 
-        return (int) $this->session->get('user_id');
+        return (int) self::pdo()->lastInsertId();
     }
 
-    /** @return array{0: int, 1: mixed} */
-    private function upload(string $docType, string $filename, string $bytes, bool $consent = true): array
+    /** @return array{0: int, 1: array<string, mixed>|null} */
+    private function upload(int $renterId, string $filename, string $bytes): array
     {
-        $res = $this->app()->kernel()->handle(new Request(
-            'POST',
-            '/api/customer/documents',
-            [],
-            ['document_type' => $docType, 'consent' => $consent ? '1' : '0'],
-            ['accept' => 'application/json', 'x-csrf-token' => $this->app()->csrf()->token()],
-            [],
-            '10.0.0.1',
-            '',
-            ['file' => ['name' => $filename, 'error' => UPLOAD_ERR_OK, 'content' => $bytes]],
-        ));
-
-        return [$res->status, $res->jsonBody()];
+        $intake = new DocumentIntake(new DocumentRepo(self::pdo(), $this->clock, new DocumentStorage()));
+        try {
+            return [201, $intake->accept($renterId, 'ktp', ['name' => $filename, 'error' => UPLOAD_ERR_OK, 'content' => $bytes])];
+        } catch (HttpException $e) {
+            return [$e->status, null];
+        }
     }
 
     public function testValidImageIsReencodedEncryptedOutsideWebrootAndProtected(): void
     {
-        $userA = $this->registerCustomer('docA@motoguard.test', 'Penyewa Doc A', 61, '081266660061');
         $png = $this->samplePng();
 
-        // Tanpa consent ditolak.
-        self::assertSame(422, $this->upload('ktp', 'ktp.png', $png, false)[0]);
-
-        // Upload valid berhasil.
-        [$st, $body] = $this->upload('ktp', 'ktp.png', $png, true);
+        [$st, $meta] = $this->upload($this->renter('PNY-001'), 'ktp.png', $png);
         self::assertSame(201, $st);
-        $docId = (int) $body['document']['id'];
+        $docId = (int) $meta['id'];
 
         // File di disk berada di privateDir (di luar public/) dan terenkripsi (bukan PNG plaintext).
         $row = self::pdo()->query("SELECT * FROM renter_documents WHERE id = {$docId}")->fetch();
@@ -103,12 +88,6 @@ final class DocumentSecurityTest extends DbTestCase
         self::assertStringNotContainsString('/public/', $diskPath);
         $diskBytes = (string) file_get_contents($diskPath);
         self::assertStringNotContainsString("\x89PNG", $diskBytes);
-
-        // Penyewa B tidak bisa membaca metadata dokumen milik A.
-        $this->api('POST', '/logout');
-        $this->registerCustomer('docB@motoguard.test', 'Penyewa Doc B', 62, '081266660062');
-        self::assertSame(404, $this->api('GET', "/api/customer/documents/{$docId}")[0]);
-        self::assertSame(403, $this->api('GET', "/api/admin/documents/{$docId}/content")[0]);
 
         // Petugas tanpa izin `view_documents` ditolak 403.
         self::pdo()->prepare("INSERT INTO users (email, name, password_hash, role) VALUES ('staf-nodoc@motoguard.test', 'Staf', ?, 'petugas')")
@@ -152,23 +131,22 @@ final class DocumentSecurityTest extends DbTestCase
         $tamperedRes = $this->app()->kernel()->handle(new Request('GET', "/api/admin/documents/{$docId}/content", [], [], ['accept' => 'application/json']));
         self::assertSame(503, $tamperedRes->status);
         self::assertSame('CRYPTO_UNAVAILABLE', $tamperedRes->jsonBody()['error']['code']);
-        self::assertGreaterThan(0, $userA);
     }
 
     public function testMaliciousAndInvalidUploadsAreRejected(): void
     {
-        $this->registerCustomer('docbad@motoguard.test', 'Penyewa Uji Upload', 63, '081266660063');
+        $renterId = $this->renter('PNY-009');
         $png = $this->samplePng();
 
         // SVG ditolak
-        self::assertSame(422, $this->upload('ktp', 'img.svg', '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>')[0]);
+        self::assertSame(422, $this->upload($renterId, 'img.svg', '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>')[0]);
         // HTML menyamar sebagai .jpg ditolak
-        self::assertSame(422, $this->upload('ktp', 'fake.jpg', '<html><body>xss</body></html>')[0]);
+        self::assertSame(422, $this->upload($renterId, 'fake.jpg', '<html><body>xss</body></html>')[0]);
         // Ekstensi ganda ditolak
-        self::assertSame(422, $this->upload('ktp', 'shell.php.png', $png)[0]);
+        self::assertSame(422, $this->upload($renterId, 'shell.php.png', $png)[0]);
         // Gambar rusak dengan magic bytes PNG ditolak
-        self::assertSame(422, $this->upload('ktp', 'broken.png', "\x89PNG\r\n\x1A\nnot-real-png-data")[0]);
+        self::assertSame(422, $this->upload($renterId, 'broken.png', "\x89PNG\r\n\x1A\nnot-real-png-data")[0]);
         // Melebihi 5 MB ditolak
-        self::assertSame(422, $this->upload('ktp', 'huge.png', str_repeat('A', 5 * 1024 * 1024 + 10))[0]);
+        self::assertSame(422, $this->upload($renterId, 'huge.png', str_repeat('A', 5 * 1024 * 1024 + 10))[0]);
     }
 }

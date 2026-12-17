@@ -18,7 +18,7 @@ final class AuthController
     {
         $user = $this->app->auth()->user();
         if ($user !== null) {
-            return Response::redirect(self::homeFor($user));
+            return Response::redirect('/');
         }
 
         return $this->page();
@@ -49,17 +49,10 @@ final class AuthController
                 : Response::redirect('/mfa/verify');
         }
         Log::info('login', ['user_id' => $user['id'], 'role' => $user['role'], 'ip' => $req->ip]);
-        $dest = self::homeFor($user);
 
         return $req->wantsJson()
-            ? Response::json(['ok' => true, 'role' => $user['role'], 'redirect' => $dest, 'csrf' => $this->app->csrf()->token()])
-            : Response::redirect($dest);
-    }
-
-    /** @param array<string, mixed> $user */
-    public static function homeFor(array $user): string
-    {
-        return ($user['role'] ?? '') === 'penyewa' ? '/customer' : '/';
+            ? Response::json(['ok' => true, 'role' => $user['role'], 'redirect' => '/', 'csrf' => $this->app->csrf()->token()])
+            : Response::redirect('/');
     }
 
     public function logout(Request $req): Response
