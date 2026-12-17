@@ -129,7 +129,7 @@ document.addEventListener('submit', async (ev) => {
   const form = ev.target.closest('form[data-api]');
   if (!form) return;
   ev.preventDefault();
-  const btn = form.querySelector('[type="submit"]');
+  const btn = ev.submitter ?? form.querySelector('[type="submit"]');
   btn?.setAttribute('disabled', '');
   const summary = form.querySelector('[data-form-error]');
   if (summary) summary.hidden = true;

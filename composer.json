@@ -11,6 +11,7 @@
         "ext-openssl": "*",
         "ext-pdo": "*",
         "ext-pdo_mysql": "*",
+        "chillerlan/php-qrcode": "^5.0",
         "spomky-labs/otphp": "^11.6"
     },
     "require-dev": {

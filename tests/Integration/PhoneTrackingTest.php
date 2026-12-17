@@ -110,4 +110,55 @@ final class PhoneTrackingTest extends DbTestCase
         self::assertArrayHasKey('track', $b['error']['fields']);
         self::assertSame(0, $this->scalar('SELECT COUNT(*) FROM rentals'));
     }
+
+    public function testConsentIsRecordedPerRentalOnlyWhenTracked(): void
+    {
+        $rental = $this->rent();
+        $c = self::pdo()->query('SELECT * FROM consent_records')->fetch();
+        self::assertSame('phone_tracking', $c['consent_type']);
+        self::assertSame($rental, (int) $c['rental_id']);
+        self::assertSame(1, (int) $c['recorded_by']);
+        self::assertNotSame('', (string) $c['policy_version']);
+        self::assertSame(64, strlen((string) $c['purpose_text_hash']));
+        self::assertNotNull($c['accepted_at']);
+
+        self::pdo()->exec("UPDATE rentals SET status = 'selesai'");
+        self::pdo()->exec("UPDATE units SET status = 'tersedia'");
+        $this->rent(false);
+        self::assertSame(1, $this->scalar('SELECT COUNT(*) FROM consent_records'));
+    }
+
+    public function testRentalDetailShowsPhoneSetupWithQrAndWhatsappLink(): void
+    {
+        $rental = $this->rent();
+        $id = $this->phoneId();
+        $html = $this->page('/sewa', ['id' => (string) $rental]);
+        self::assertStringContainsString('Pasang di HP penyewa', $html);
+        self::assertStringContainsString('https://rental.contoh.test/ingest/osmand', $html);
+        self::assertStringContainsString($id, $html);
+        self::assertStringContainsString('<svg class="qr"', $html);
+        self::assertStringContainsString('https://wa.me/?text=', $html);
+        self::assertStringContainsString('bukan motor', $html);
+        self::assertStringContainsString('Belum ada posisi masuk', $html);
+        self::assertStringNotContainsString('style=', $html, 'CSP memblokir atribut style');
+
+        $this->ping($id);
+        self::assertStringContainsString('/replay?unit=1', $this->page('/sewa', ['id' => (string) $rental]));
+    }
+
+    public function testTrackingCheckboxOnlyWhenGpsOn(): void
+    {
+        self::assertStringContainsString('name="track"', $this->page('/sewa', ['baru' => '1']));
+        putenv('GPS_TRACKING=false');
+        self::assertStringNotContainsString('name="track"', $this->page('/sewa', ['baru' => '1']));
+    }
+
+    /** @param array<string, string> $query */
+    private function page(string $path, array $query = []): string
+    {
+        $res = $this->app()->kernel()->handle(new Request('GET', $path, $query));
+        self::assertSame(200, $res->status);
+
+        return $res->body;
+    }
 }
