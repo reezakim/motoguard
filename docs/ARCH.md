@@ -17,7 +17,7 @@ src/                 MotoGuard\ (PSR-4)
   Repo/              RenterRepo, RenterPrivateDataRepo, LocationRepo, DocumentRepo, ConsentRepo,
                      AuditRepo, RentalRepo, UnitRepo, AlertRepo (+ legacy: Device*, Position*, UnitLive*, Command*)
   Rental/            Returns (pengembalian operasional non-GPS)
-  Rules/             RiskScore (R6 operasional), Escalation (+ legacy dev-only GPS rules)
+  Rules/             RiskScore (R6), Escalation, aturan posisi HP (zona, ngebut, sinyal, baterai)
   Worker/            Worker (default produksi: overdue timestamp + eskalasi operasional)
   Support/           Db, Env, Clock, Log (redaksi PII rekursif), Migrator, Seeder, DocumentIntake (unggah dokumen)
 templates/           layout.php, pages/, partials/
@@ -28,14 +28,15 @@ tests/               Unit/, Integration/ (termasuk RoleIsolation, AdminOnly, Loc
                      DocumentSecurity, MfaAndSessionSecurity, PrivateDataBackfill, ProductionHardening)
 ```
 
-## Skema Database Tambahan (Migrasi 006–011)
+## Skema Database Tambahan (Migrasi 006–012)
 
 - `006_customer_portal_roles.sql`: role `penyewa`, `users.renter_id` (unique FK 1:1), `users.permissions` JSON, status verifikasi penyewa (`menunggu_verifikasi`, `perlu_perbaikan`), `customer_note`, `reviewed_by`, `reviewed_at`, kolom pengajuan & serah terima pada `rentals`.
 - `007_locations_consents_audit.sql`: `renter_locations` (payload koordinat & alamat terenkripsi AES-256-GCM), `consent_records`, `audit_logs` (append-only), `branch_settings`.
 - `008_private_data_documents_mfa.sql`: `renter_private_data` (payload `full_name`, `birth_date`, `gender`, `phone_number` terenkripsi + blind index `name_hmac`), `renter_documents` (metadata dokumen privat), `user_mfa`, `user_recovery_codes`, kolom legacy `renters.{name,gender,birth_date}` dijadikan nullable pasca-backfill.
 - `009_operational_rentals_incidents.sql`: `rentals.{extra_fee,extra_fee_reason,extra_fee_by,return_condition,return_note,handover_by,handover_at}`, `risk_events.{source,reason,recorded_by}`, tipe insiden operasional non-GPS pada `alerts`.
 - `011_renter_identity_documents.sql`: `renters.kk_hmac`, jenis lampiran `kk`/`lainnya` + `renter_documents.label`. Payload `renter_private_data` kini juga memuat `nik`, `kk`, `address_ktp`, `rt_rw`, `kel_desa`, `kecamatan`, `religion`, `occupation`.
-- Tabel GPS lama (`positions`, `unit_live`, `commands`, `devices`, `sim_control`, `zones`) dipertahankan secara non-destruktif untuk kompatibilitas historis; tidak digunakan pada alur produksi.
+- `012_phone_tracking.sql`: `devices.kind` (`tracker`/`phone`), `devices.{rental_id,revoked_at}`, `consent_records` jenis `phone_tracking` + `rental_id`/`recorded_by`, alert `phone_battery_low`.
+- `positions`, `unit_live`, `devices`, `zones` dipakai untuk pelacakan HP penyewa; `commands` tidak dipakai lagi (dipertahankan, tidak dihapus).
 
 ## Pemisahan Kunci Kriptografi
 

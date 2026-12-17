@@ -4,7 +4,7 @@
 
 MotoGuard adalah aplikasi operasional rental motor untuk satu usaha rental, dipakai **hanya oleh admin/petugas** (model teller). Tidak ada portal penyewa.
 
-MotoGuard **tidak** melacak posisi kendaraan setelah diserahkan kepada penyewa. Sistem tidak terintegrasi dengan GPS fisik kendaraan, Traccar, SIM card, geofence otomatis, deteksi kecepatan/aki, atau matikan mesin jarak jauh.
+MotoGuard tidak memasang GPS di kendaraan dan tidak bisa mematikan mesin. Bila penyewa setuju, **HP penyewa** dilacak lewat aplikasi Traccar Client selama masa sewa saja (keluar zona, ngebut, sinyal hilang, baterai rendah). Yang terlacak adalah HP, bukan motor.
 
 ## Peran Pengguna
 
@@ -29,6 +29,6 @@ MotoGuard **tidak** melacak posisi kendaraan setelah diserahkan kepada penyewa. 
 
 ## Di Luar Ruang Lingkup
 
-- GPS fisik kendaraan, real-time vehicle tracking, geofence otomatis (R4), signal-lost/battery-cut (R5), overspeed, route replay, remote engine cut.
+- GPS fisik kendaraan, remote engine cut, deteksi aki, biaya zona otomatis (R4).
 - OCR cloud / face recognition pihak ketiga pada MVP.
 - Laporan keuangan / rekap pendapatan (`/rekap` dihapus).

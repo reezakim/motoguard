@@ -1,5 +1,5 @@
 # PROGRESS
-Sprint aktif: **S9** · Task berikut: **S9-01**
+Sprint aktif: **S10** · Task berikut: **S10-01** (S9-07 uji HP sungguhan masih menunggu)
 (Perbarui 2 baris di atas setiap selesai task. Centang task di file sprint-nya, bukan di sini.)
 
 ## Ringkasan per sprint (≤8 baris per sprint: jadi, ditunda, cara coba)
@@ -69,6 +69,13 @@ Sprint aktif: **S9** · Task berikut: **S9-01**
 - Belum: diuji dengan foto KTP asli dan kamera HP sungguhan (akurasi nyata kemungkinan lebih rendah); izin kamera ditolak diuji dengan stub; tempat lahir tidak disimpan.
 - Produksi: di-deploy 2026-12-17 (smoke hijau, scan spesimen lewat domain 10 isian; image lama `motoguard-app:pra-s8`). Aset kini berversi di path (cache Cloudflare). Tes PHP menjadi 219.
 - Coba (dev): http://localhost:8080/penyewa?baru=1 → "Scan KTP" atau unggah foto.
+
+### S9: Lacak HP penyewa selama sewa (selesai 2026-12-17, kecuali S9-07)
+- Jadi: `GPS_TRACKING`/`DEMO_SIM`, kontrol mesin dihapus, migrasi 012, perangkat per sewa + persetujuan, QR/instruksi/WA di detail sewa, berhenti saat kembali, alert baterai HP, retensi 30 hari.
+- Test: 224 lulus, lint bersih, smoke hijau (`motoguard-dev`); Chromium: buat sewa → paket simulasi → peta → kembali → paket 404, console bersih.
+- **Belum (S9-07):** uji Traccar Client di HP asli (butuh produksi di-deploy). QR Traccar belum diuji di HP. Produksi belum di-deploy; deploy berikutnya menyalakan GPS_TRACKING.
+- Cara uji HP: deploy → Sewa → Buat sewa + centang "Lacak HP penyewa" → pasang Traccar Client sesuai panel → jalan 10 menit → Tandai kembali. Catat paket masuk, paket ditolak, alert.
+- Catatan: teks alert lama tidak ikut dihapus oleh retensi; `/api/live` belum punya halaman pemakai (peta di S10).
 
 ## Blocker
 - `docs/design/prototype/` belum ada di repo (dibutuhkan S10).

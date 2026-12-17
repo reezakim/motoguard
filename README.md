@@ -2,7 +2,7 @@
 
 Aplikasi operasional rental motor yang dipakai admin/petugas (tanpa portal penyewa).
 
-> **Catatan Kejujuran Ruang Lingkup:** MotoGuard **bukan** aplikasi pelacak motor real-time. Tidak ada integrasi GPS fisik kendaraan, Traccar, SIM card, geofence otomatis, atau matikan mesin jarak jauh pada aplikasi produksi. Peta admin hanya menampilkan **lokasi cabang rental**, serta **titik lokasi pendaftaran** dan **titik rumah/domisili** yang sudah tersimpan.
+> **Catatan Kejujuran Ruang Lingkup:** MotoGuard **tidak** memasang GPS di motor dan **tidak** bisa mematikan mesin. Yang bisa dilacak hanya **HP penyewa**, lewat aplikasi Traccar Client, dengan persetujuannya, **selama masa sewa saja**. Bila HP ditinggal atau mati, posisi motor tidak diketahui. Peta Lokasi Penyewa (`/lokasi`) tetap statis.
 
 Stack: PHP 8.5 + Apache (tanpa framework, `ext-openssl`, `ext-fileinfo`, `ext-gd`), MySQL 8.4, vanilla JS + Leaflet, Docker Compose, Cloudflare Tunnel, backup terenkripsi `age`.
 
@@ -12,7 +12,7 @@ Stack: PHP 8.5 + Apache (tanpa framework, `ext-openssl`, `ext-fileinfo`, `ext-gd
   - Verifikasi identitas dan dokumen privat secara manual (akses konten dokumen wajib izin `view_documents` + re-autentikasi + audit).
   - Peta Lokasi Penyewa statis (cabang, lokasi pendaftaran, titik rumah; wajib izin `view_precise_location`, `Cache-Control: private, no-store`, dicatat audit tanpa koordinat).
   - Manajemen armada, aktivasi/serah terima sewa, deteksi keterlambatan berbasis timestamp (`end_at`), pencatatan insiden operasional manual, pengembalian + pemeriksaan kondisi + biaya tambahan manual beralasan, dan pembaruan skor risiko (R1–R3, R6) serta blacklist.
-  - Menu laporan keuangan (`/rekap`) dan seluruh endpoint telematics/GPS (`/ingest/*`, `/api/live`, `/replay`, `/api/units/*/engine`, `/demo*`) **tidak aktif (404)** pada produksi.
+  - Pelacakan HP penyewa (`GPS_TRACKING=true`): `/ingest/osmand` hanya menerima HP yang terikat ke sewa aktif; posisi dihapus 30 hari setelah sewa selesai. `/demo*` hanya di dev (`DEMO_SIM=true`). Laporan keuangan (`/rekap`) sudah dihapus.
 
 ## Keamanan Data Pelanggan
 
