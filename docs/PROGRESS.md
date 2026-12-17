@@ -1,5 +1,5 @@
 # PROGRESS
-Sprint aktif: **S8** · Task berikut: **S8-01**
+Sprint aktif: **S9** · Task berikut: **S9-01**
 (Perbarui 2 baris di atas setiap selesai task. Centang task di file sprint-nya, bukan di sini.)
 
 ## Ringkasan per sprint (≤8 baris per sprint: jadi, ditunda, cara coba)
@@ -61,6 +61,13 @@ Sprint aktif: **S8** · Task berikut: **S8-01**
 - Test: 217 lulus, lint bersih, smoke hijau (project `motoguard-dev`); alur diuji di Chromium 1366 dan 390 px.
 - Belum: pratinjau PDF di browser sungguhan; foto HP bisa tampil miring (orientasi EXIF dibuang); belum ada UI daftar MFA; produksi di-deploy 2026-12-17 (smoke hijau lewat domain; image lama `motoguard-app:pra-s7`).
 - Coba: https://motoguard.sangkat.web.id/penyewa?baru=1 → simpan → Detail → "Tampilkan NIK/KK" dan "Unggah lampiran".
+
+### S8: Scan KTP di browser (selesai 2026-12-17)
+- Jadi: Tesseract.js 7 lokal (`scripts/vendor-tesseract.sh`), kamera/berkas → canvas → OCR → form dengan tanda "dari scan"/"Periksa", cek silang NIK, simpan foto sebagai lampiran (opsional), form dua kolom. Perbaikan lama: `home.js` error saat armada kosong.
+- Test: 218 PHP + 7 `node --test tests/js/*.test.mjs` (Node via Docker) lulus, lint bersih, smoke hijau (`motoguard-dev`); Chromium: hanya menghubungi localhost, kamera palsu, simpan + lampiran, 390 px.
+- Akurasi, 3 spesimen BUATAN (lurus, miring+bayangan, kecil+buram): NIK/nama/lahir/gender/kel/agama/pekerjaan 3/3; alamat, RT/RW, kecamatan 2/3 (gagal di yang buram). 3–5 dtk per scan.
+- Belum: diuji dengan foto KTP asli dan kamera HP sungguhan (akurasi nyata kemungkinan lebih rendah); izin kamera ditolak diuji dengan stub; tempat lahir tidak disimpan; produksi belum di-deploy.
+- Coba (dev): http://localhost:8080/penyewa?baru=1 → "Scan KTP" atau unggah foto.
 
 ## Blocker
 - `docs/design/prototype/` belum ada di repo (dibutuhkan S10).
