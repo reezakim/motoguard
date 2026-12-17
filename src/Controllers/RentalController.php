@@ -12,9 +12,13 @@ use MotoGuard\Http\Page;
 use MotoGuard\Http\Request;
 use MotoGuard\Http\Response;
 use MotoGuard\Rental\Returns;
+use MotoGuard\Repo\ConsentRepo;
 use MotoGuard\Repo\DeviceRepo;
 use MotoGuard\Repo\RentalRepo;
 use MotoGuard\Repo\RenterRepo;
+use MotoGuard\Repo\UnitLiveRepo;
+use MotoGuard\Support\Env;
+use MotoGuard\Support\Qr;
 
 /** /sewa — transaksi: buat, aktifkan, batal (pengembalian di ReturnController). */
 final class RentalController
@@ -78,9 +82,11 @@ final class RentalController
             'filter' => $filter, 'q' => $q, 'from' => $from, 'to' => $to, 'now' => $now, 'isNew' => $isNew,
             'detail' => $id > 0 ? $this->repo()->find($id) : null,
             'scripts' => ['/assets/js/sewa.js'],
+            'tracking' => App::gpsTracking(),
         ];
         if ($vars['detail'] !== null) {
             $vars['estimate'] = self::estimate($vars['detail'], $now);
+            $vars += $this->trackingVars($vars['detail']);
             if (($req->query['kembali'] ?? '') === '1' && $vars['detail']['status'] === 'aktif') {
                 $vars['ret'] = (new Returns($db))->preview($vars['detail'], $now);
             }
@@ -99,6 +105,35 @@ final class RentalController
         }
 
         return (new Page($this->app))->render($req, 'pages/sewa', 'Sewa', 'sewa', $vars);
+    }
+
+    /**
+     * @param array<string, mixed> $r
+     *
+     * @return array{phone: array<string, mixed>|null, position: array<string, mixed>|null, setup: array{url: string, qr: string, whatsapp: string}|null}
+     */
+    private function trackingVars(array $r): array
+    {
+        $phone = (new DeviceRepo($this->app->db()))->phoneForRental((int) $r['id']);
+        if ($phone === null || $phone['revoked_at'] !== null || $r['status'] !== 'aktif' || !App::gpsTracking()) {
+            return ['phone' => $phone, 'position' => null, 'setup' => null];
+        }
+        $url = rtrim((string) Env::get('APP_URL', ''), '/') . '/ingest/osmand';
+        $text = "Pelacakan sewa {$r['code']} (MotoGuard)\n"
+            . "1. Pasang aplikasi Traccar Client.\n"
+            . "2. Server URL: {$url}\n"
+            . "3. Device identifier: {$phone['id']}\n"
+            . '4. Akurasi High, interval 30 detik, izin lokasi "Selalu", matikan optimasi baterai.';
+
+        return [
+            'phone' => $phone,
+            'position' => (new UnitLiveRepo($this->app->db()))->find((int) $r['unit_id']),
+            'setup' => [
+                'url' => $url,
+                'qr' => Qr::svg($url . '?' . http_build_query(['id' => $phone['id'], 'interval' => 30, 'accuracy' => 'high']), 'Kode QR pengaturan Traccar Client'),
+                'whatsapp' => 'https://wa.me/?text=' . rawurlencode($text),
+            ],
+        ];
     }
 
     public function index(Request $req): Response
@@ -313,6 +348,7 @@ final class RentalController
         $db->prepare("UPDATE units SET status = 'disewa' WHERE id = ?")->execute([$r['unit_id']]);
         if ($track) {
             (new DeviceRepo($db))->createPhone((int) $r['unit_id'], $id);
+            (new ConsentRepo($db, $this->app->clock()))->record((int) $r['renter_id'], 'phone_tracking', null, $id, $actorId);
         }
         $db->commit();
         $this->app->audit()->record($actorId, 'rental_activated', 'rental', $id, 'success', "unit_id={$r['unit_id']}");

@@ -18,6 +18,10 @@ use MotoGuard\Controllers\RentalController;
  * @var list<array<string, mixed>> $units
  * @var list<array<string, mixed>> $zones
  * @var array<string, mixed>|null $ret
+ * @var bool $tracking
+ * @var array<string, mixed>|null $phone
+ * @var array<string, mixed>|null $position
+ * @var array{url: string, qr: string, whatsapp: string}|null $setup
  */
 $ret ??= null;
 $utc = static fn(string $s): DateTimeImmutable => RentalController::utc($s);
@@ -143,6 +147,10 @@ $dur = static function (DateTimeImmutable $a, DateTimeImmutable $b): string {
               <?php foreach (RentalController::PAYMENTS as $k => $label) { ?><option value="<?= e($k) ?>"><?= e($label) ?></option><?php } ?>
             </select></label>
           <div class="field span-2"><label class="check"><input type="checkbox" name="activate" checked>Serahkan unit sekarang (langsung aktif)</label></div>
+          <?php if ($tracking) { ?>
+          <div class="field span-2"><label class="check"><input type="checkbox" name="track">Lacak HP penyewa (penyewa sudah membaca dan setuju: lokasi, kecepatan, dan baterai HP-nya dikirim lewat Traccar Client selama masa sewa; berhenti saat motor kembali; riwayat dihapus 30 hari setelah sewa selesai)</label>
+            <span class="field__error" data-error-for="track" hidden></span></div>
+          <?php } ?>
         </div>
         <div class="estimate" data-estimate aria-live="polite">
           <span class="muted">Estimasi</span> <b class="num" data-est-total>-</b> <span class="muted" data-est-detail></span>
@@ -181,14 +189,25 @@ $dur = static function (DateTimeImmutable $a, DateTimeImmutable $b): string {
             <tr class="fees__total"><td><?= $est['final'] ? 'Total' : 'Total sementara' ?></td><td class="r num"><?= rupiah($est['total']) ?></td></tr>
           </tbody>
         </table>
+        <?php if ($d['status'] === 'dipesan') { ?>
+        <form class="form" id="activate-form" data-api="/api/rentals/<?= (int) $d['id'] ?>/activate" data-method="POST" data-redirect="reload" data-toast="Unit diserahkan, sewa aktif" novalidate>
+          <p class="notice notice--danger" data-form-error hidden role="alert"></p>
+          <?php if ($tracking) { ?>
+          <label class="check"><input type="checkbox" name="track">Lacak HP penyewa (penyewa sudah membaca dan setuju: lokasi, kecepatan, dan baterai HP-nya dikirim lewat Traccar Client selama masa sewa; berhenti saat motor kembali; riwayat dihapus 30 hari setelah sewa selesai)</label>
+          <?php } ?>
+        </form>
+        <?php } ?>
         <div class="btn-row">
           <?php if ($d['status'] === 'dipesan') { ?>
-            <button class="btn btn--primary" type="button" data-action="/api/rentals/<?= (int) $d['id'] ?>/activate" data-redirect="reload" data-toast="Unit diserahkan, sewa aktif"><?= icon('player-play') ?>Serahkan unit</button>
+            <button class="btn btn--primary" type="submit" form="activate-form"><?= icon('player-play') ?>Serahkan unit</button>
             <button class="btn" type="button" data-action="/api/rentals/<?= (int) $d['id'] ?>/cancel" data-confirm="Batalkan <?= e($d['code']) ?>?" data-redirect="reload" data-toast="Transaksi dibatalkan">Batalkan</button>
           <?php } elseif ($d['status'] === 'aktif' && $ret === null) { ?>
             <a class="btn btn--primary" href="<?= e($link(['id' => (int) $d['id'], 'kembali' => 1])) ?>"><?= icon('flag') ?>Tandai kembali</a>
           <?php } ?>
         </div>
+        <?php if ($phone !== null) {
+            include dirname(__DIR__) . '/partials/phone-tracking.php';
+        } ?>
         <?php if ($ret !== null) { ?>
         <form class="form return" id="return-form" data-api="/api/rentals/<?= (int) $d['id'] ?>/return" data-method="POST" data-redirect="/sewa?id=<?= (int) $d['id'] ?>&amp;f=semua" data-toast="Unit kembali, transaksi selesai" data-preview="/api/rentals/<?= (int) $d['id'] ?>/return-preview" novalidate>
           <h3>Pengembalian &amp; Pemeriksaan Kondisi</h3>
