@@ -25,7 +25,7 @@ final class DemoController
         'telat' => ['Telat kembali', 'Jadwal kembali sewa diubah ke 2 menit lalu; motor tetap jalan.', 'Telat', 'clock', '±5 dtk'],
         'curi_cabut_aki' => ['Curi & cabut aki', 'Melaju ke luar kota, 40 detik kemudian aki dicabut dan sinyal hilang.', 'Aki dicabut, sinyal hilang', 'plug-connected-x', 'aki ±45 dtk, sinyal hilang ±2 mnt'],
         'sinyal_kembali' => ['Sinyal kembali', 'Unit yang hilang mengirim lagi dari ±1 km posisi terakhir.', 'Sinyal kembali', 'antenna-bars-5', '±5 dtk'],
-        'reset' => ['Reset demo', 'Semua motor normal, alert terbuka ditandai ditangani, mesin dihidupkan, sewa telat diperpanjang 3 jam.', '—', 'refresh', 'langsung'],
+        'reset' => ['Reset demo', 'Semua motor normal, alert terbuka ditandai ditangani, mesin dihidupkan, sewa telat diperpanjang 3 jam.', '-', 'refresh', 'langsung'],
     ];
 
     /** Pasteur: awal rute keluar-padalarang; unit terdekat lebih cepat keluar zona. */

@@ -48,22 +48,22 @@ $dur = static function (DateTimeImmutable $a, DateTimeImmutable $b): string {
   <div class="page-head">
     <h1>Sewa</h1>
     <a class="btn btn--primary" href="/sewa?baru=1"><?= icon('plus') ?>Buat sewa</a>
-    <p class="sub">Penyewa harus lolos R1–R3 dan unit tidak bentrok. Mengaktifkan sewa membuat unit berstatus disewa dan mulai dipantau di peta.</p>
+    <p class="sub">Penyewa harus lolos R1–R3 dan unit tidak bentrok. Mengaktifkan sewa membuat unit berstatus disewa.</p>
   </div>
   <form class="filters" method="get" action="/sewa">
     <label class="search"><span class="sr-only">Cari transaksi</span><?= icon('search', 'icon--sm') ?>
       <input class="input" type="search" name="q" value="<?= e($q) ?>" placeholder="Kode, nama, atau plat"></label>
-    <label class="field" style="margin:0"><span class="sr-only">Status sewa</span>
+    <label class="field"><span class="sr-only">Status sewa</span>
       <select class="select" name="status" aria-label="Status sewa">
         <?php foreach (RentalController::STATUS_FILTERS as $k => $label) { ?>
           <option value="<?= e($k) ?>"<?= $filter === $k ? ' selected' : '' ?>><?= e($label) ?></option>
         <?php } ?>
       </select></label>
-    <label class="field" style="margin:0"><span class="sr-only">Dari tanggal</span>
+    <label class="field"><span class="sr-only">Dari tanggal</span>
       <input class="input" type="date" name="from" value="<?= e($from ?? '') ?>" title="Dari tanggal mulai"></label>
-    <label class="field" style="margin:0"><span class="sr-only">Sampai tanggal</span>
+    <label class="field"><span class="sr-only">Sampai tanggal</span>
       <input class="input" type="date" name="to" value="<?= e($to ?? '') ?>" title="Sampai tanggal mulai"></label>
-    <button class="btn btn--primary btn--sm" type="submit">Filter</button>
+    <button class="btn" type="submit">Filter</button>
     <?php if ($filter !== 'semua' || $q !== '' || ($from ?? '') !== '' || ($to ?? '') !== '') { ?>
       <a class="btn btn--sm" href="/sewa">Reset</a>
     <?php } ?>
@@ -115,7 +115,7 @@ $dur = static function (DateTimeImmutable $a, DateTimeImmutable $b): string {
             <select class="select" name="renter_id" required>
               <option value="">Pilih penyewa…</option>
               <?php foreach ($renters as $r) { ?>
-                <option value="<?= (int) $r['id'] ?>"<?= $r['block'] !== null ? ' disabled' : '' ?><?= (int) $form['renter_id'] === (int) $r['id'] && $r['block'] === null ? ' selected' : '' ?>><?= e($r['code'] . ' · ' . $r['name'] . ($r['block'] !== null ? ' — ' . $r['block'] : '')) ?></option>
+                <option value="<?= (int) $r['id'] ?>"<?= $r['block'] !== null ? ' disabled' : '' ?><?= (int) $form['renter_id'] === (int) $r['id'] && $r['block'] === null ? ' selected' : '' ?>><?= e($r['code'] . ' · ' . $r['name'] . ($r['block'] !== null ? ', ' . $r['block'] : '')) ?></option>
               <?php } ?>
             </select>
             <span class="field__hint">Penyewa yang gagal R1–R3 tidak bisa dipilih. <a href="/penyewa?baru=1">Daftarkan penyewa baru</a>.</span>
@@ -130,7 +130,7 @@ $dur = static function (DateTimeImmutable $a, DateTimeImmutable $b): string {
             <select class="select" name="unit_id" required data-units>
               <option value="">Pilih unit…</option>
               <?php foreach ($units as $u) { ?>
-                <option value="<?= (int) $u['id'] ?>" data-rate="<?= (int) $u['daily_rate'] ?>"<?= !$u['available'] ? ' disabled' : '' ?><?= (int) $form['unit_id'] === $u['id'] && $u['available'] ? ' selected' : '' ?>><?= e($u['plate'] . ' · ' . $u['model'] . ' · ' . rupiah($u['daily_rate']) . '/hari' . (!$u['available'] ? ' — ' . ($u['reason'] === 'perawatan' ? 'perawatan' : 'bentrok') : '')) ?></option>
+                <option value="<?= (int) $u['id'] ?>" data-rate="<?= (int) $u['daily_rate'] ?>"<?= !$u['available'] ? ' disabled' : '' ?><?= (int) $form['unit_id'] === $u['id'] && $u['available'] ? ' selected' : '' ?>><?= e($u['plate'] . ' · ' . $u['model'] . ' · ' . rupiah($u['daily_rate']) . '/hari' . (!$u['available'] ? ', ' . ($u['reason'] === 'perawatan' ? 'perawatan' : 'bentrok') : '')) ?></option>
               <?php } ?>
             </select>
             <span class="field__hint" data-units-hint><?= count(array_filter($units, static fn($u) => $u['available'])) ?> unit tersedia di rentang ini.</span>
@@ -145,7 +145,7 @@ $dur = static function (DateTimeImmutable $a, DateTimeImmutable $b): string {
           <div class="field span-2"><label class="check"><input type="checkbox" name="activate" checked>Serahkan unit sekarang (langsung aktif)</label></div>
         </div>
         <div class="estimate" data-estimate aria-live="polite">
-          <span class="muted">Estimasi</span> <b class="num" data-est-total>—</b> <span class="muted" data-est-detail></span>
+          <span class="muted">Estimasi</span> <b class="num" data-est-total>-</b> <span class="muted" data-est-detail></span>
         </div>
         <p class="field__hint">Denda keterlambatan: tarif harian / 24 per jam (berdasarkan jadwal kembali). Biaya tambahan lain dicatat manual beserta alasan saat pengembalian.</p>
         <div class="btn-row">

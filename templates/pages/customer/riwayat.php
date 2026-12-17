@@ -42,7 +42,7 @@ $statusMap = [
               <?php if ($r['status'] === 'dipesan') { ?>
                 <button type="button" class="btn btn--sm" data-cancel-request="<?= (int) $r['id'] ?>">Batalkan</button>
               <?php } else { ?>
-                <span class="muted">—</span>
+                <span class="muted">-</span>
               <?php } ?>
             </td>
           </tr>

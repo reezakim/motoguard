@@ -1,64 +1,56 @@
 /* MotoGuard design tokens — satu-satunya tempat nilai warna/ukuran mentah. */
 :root {
-  /* Netral hangat */
-  --paper: #F3F0E8;
-  --surface: #FBFAF6;
-  --surface-sunk: #ECE8DE;
-  /* Latar baris terpilih / kotak info yang memuat teks abu & status: tetap ≥ 4.5:1 (sunk murni hanya 4.35 untuk --st-danger). */
-  --surface-select: color-mix(in srgb, var(--surface-sunk) 60%, var(--surface));
-  --line: #DCD6C8;
-  --line-strong: #BDB6A4;
-  --ink: #17150F;
-  --ink-2: #4A463C;
-  --ink-3: #6F6A5D;
-  --on-ink: #FBFAF6;
+  /* Arah A (docs/DESIGN.md): latar abu kehijauan, satu aksen teal. */
+  --paper: #EEF0EC;
+  --surface: #FFFFFF;
+  --surface-sunk: #E4E7E1;
+  --surface-select: #E8F1EF;
+  --line: #DCE0D9;
+  --line-strong: #7C877F;   /* batas kontrol: >= 3:1 di atas surface */
+  --ink: #14201D;
+  --ink-2: #4C5A54;
+  --ink-3: #4C5A54;
+  --on-ink: #FFFFFF;
 
-  /* Status (hanya untuk makna) */
-  --st-ok: #2A7147;        /* tersedia, sinyal normal */
-  --st-move: #1F4FD1;      /* disewa / bergerak */
-  --st-warn: #8F5D0E;      /* telat, ngebut, baterai rendah */
-  --st-danger: #C8322B;    /* luar zona, sinyal hilang */
-  --st-critical: #8E1B16;  /* curiga dicuri, mesin dimatikan */
-  --st-off: #6F6A5D;       /* perawatan, nonaktif, parkir lama */
-  --tint: 10%;             /* color-mix(in srgb, var(--st-x) var(--tint), transparent) */
+  --accent: #0F766E;        /* hanya aksi utama & item terpilih */
+  --accent-hover: #0B5F58;
+  --accent-soft: #E8F1EF;
+  --accent-ink: #0F5F58;
+  --on-accent: #FFFFFF;
 
-  /* Tipografi */
-  --font-sans: "IBM Plex Sans", system-ui, sans-serif;
-  --font-cond: "IBM Plex Sans Condensed", "IBM Plex Sans", system-ui, sans-serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+  /* Status (selalu bersama teks) */
+  --st-ok: #1E6B3A;         /* tersedia */
+  --st-move: #1D4ED8;       /* disewa */
+  --st-warn: #8A4B06;       /* telat */
+  --st-danger: #A3201A;     /* lokasi terputus, bahaya */
+  --st-critical: #7F1612;
+  --st-off: #5B6660;        /* perawatan, nonaktif */
+  --tint: 10%;
+  --tint-ok: #E6F2EA;
+  --tint-warn: #FBF3E6;
+  --tint-danger: #FCEBEA;
+  --demo-ink: #7A4A06;      /* label data contoh */
+  --demo-bg: #FBEFD9;
+
+  /* Tipografi: Plus Jakarta Sans untuk semua; Barlow Condensed hanya plat, NIK/KK, ID perangkat. */
+  --font-sans: "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-cond: var(--font-sans);
+  --font-mono: var(--font-sans);
+  --font-plate: "Barlow Condensed", "Arial Narrow", sans-serif;
   --fs-xs: 12px; --fs-sm: 13px; --fs-md: 14px; --fs-lg: 16px;
-  --fs-xl: 20px; --fs-2xl: 28px; --fs-3xl: 40px;
-  --lh: 1.45;
+  --fs-xl: 20px; --fs-2xl: 26px; --fs-3xl: 34px;
+  --lh: 1.5;
 
   /* Ruang & bentuk */
   --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 24px; --sp-6: 32px; --sp-7: 48px;
-  --r-ctl: 4px; --r-panel: 6px; --r-plate: 3px;
-  --row-h: 36px; --topbar-h: 48px; --rail-w: 340px; --drawer-w: 420px;
-  --shadow-float: 0 1px 0 var(--line), 0 8px 24px rgb(23 21 15 / .08);
-  --focus: 0 0 0 2px var(--surface), 0 0 0 4px var(--ink);
+  --r-ctl: 6px; --r-panel: 6px; --r-card: 8px; --r-plate: 4px;
+  --row-h: 38px; --side-w: 240px; --rail-w: 340px; --drawer-w: 380px;
+  --shadow-float: 0 1px 2px rgb(20 32 29 / .08), 0 8px 24px rgb(20 32 29 / .12);
+  --focus: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent);
 
   /* Gerak */
   --ease: cubic-bezier(.2, .7, .2, 1);
   --dur-1: 120ms; --dur-2: 160ms; --dur-3: 180ms;
-}
-
-[data-theme="night"] {
-  --paper: #121110;
-  --surface: #1A1917;
-  --surface-sunk: #0D0C0B;
-  --line: #2C2A26;
-  --line-strong: #3E3B35;
-  --ink: #EDE9DF;
-  --ink-2: #C3BDAF;
-  --ink-3: #9A9486;
-  --on-ink: #121110;
-  --st-ok: #4FA673;
-  --st-move: #6E8FF0;
-  --st-warn: #D9A441;
-  --st-danger: #E5584F;
-  --st-critical: #FF7A6E;
-  --st-off: #9A9486;
-  --shadow-float: 0 1px 0 var(--line), 0 8px 24px rgb(0 0 0 / .4);
 }
 
 @media (prefers-reduced-motion: reduce) {

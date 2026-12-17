@@ -10,7 +10,7 @@ declare(strict_types=1);
 $val = static fn(string $k): string => e($old[$k] ?? '');
 ?>
 <main class="login" id="main">
-  <form class="login__form" method="post" action="/register" novalidate style="max-width:560px">
+  <form class="login__form login__form--wide" method="post" action="/register" novalidate>
     <h1 class="login__brand">MotoGuard</h1>
     <p class="login__lead">Daftar akun penyewa baru. Setelah mendaftar, Anda dapat mengunggah dokumen (KTP, SIM C, selfie) dan melengkapi lokasi di Portal Penyewa untuk pemeriksaan manual petugas.</p>
     <?php if ($errors !== []) { ?>
@@ -24,7 +24,7 @@ $val = static fn(string $k): string => e($old[$k] ?? '');
       <?php if (isset($errors['name'])) { ?><span class="field__err"><?= e($errors['name']) ?></span><?php } ?>
     </label>
 
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+    <div class="form-grid">
       <label class="field">
         <span class="field__label">Email</span>
         <input class="input" type="email" name="email" value="<?= $val('email') ?>" autocomplete="email" required>
@@ -37,7 +37,7 @@ $val = static fn(string $k): string => e($old[$k] ?? '');
       </label>
     </div>
 
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+    <div class="form-grid">
       <label class="field">
         <span class="field__label">Kata sandi (min 10 karakter)</span>
         <input class="input" type="password" name="password" autocomplete="new-password" minlength="10" required>
@@ -51,12 +51,12 @@ $val = static fn(string $k): string => e($old[$k] ?? '');
     </div>
 
     <label class="field">
-      <span class="field__label">NIK (16 digit — hanya disimpan sebagai hash terproteksi &amp; tersamar)</span>
+      <span class="field__label">NIK (16 digit, hanya disimpan sebagai hash terproteksi &amp; tersamar)</span>
       <input class="input mono" type="text" name="nik" inputmode="numeric" autocomplete="off" required placeholder="16 digit NIK sesuai KTP">
       <?php if (isset($errors['nik'])) { ?><span class="field__err"><?= e($errors['nik']) ?></span><?php } ?>
     </label>
 
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+    <div class="form-grid">
       <label class="field">
         <span class="field__label">Tanggal lahir</span>
         <input class="input" type="date" name="birth_date" value="<?= $val('birth_date') ?>" required>
@@ -79,7 +79,7 @@ $val = static fn(string $k): string => e($old[$k] ?? '');
       <?php if (isset($errors['address_street'])) { ?><span class="field__err"><?= e($errors['address_street']) ?></span><?php } ?>
     </label>
 
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+    <div class="form-grid">
       <label class="field">
         <span class="field__label">Kota / Kabupaten</span>
         <input class="input" type="text" name="address_city" value="<?= $val('address_city') ?>" required maxlength="100" placeholder="mis. Bandung">
@@ -91,18 +91,18 @@ $val = static fn(string $k): string => e($old[$k] ?? '');
       </label>
     </div>
 
-    <fieldset class="field" style="border:1px solid var(--border,#ddd);border-radius:8px;padding:10px;margin:8px 0">
-      <legend class="field__label">Titik rumah di peta (opsional saat daftar — dapat dipilih manual atau dilengkapi nanti)</legend>
-      <div class="btn-row" style="margin-bottom:8px">
-        <button type="button" class="btn btn--sm" data-reg-home-gps>Saya sedang berada di rumah — gunakan lokasi perangkat</button>
-        <span class="muted" style="font-size:.82rem">atau klik peta secara manual (izin lokasi tidak diminta otomatis).</span>
+    <fieldset class="field field-box">
+      <legend class="field__label">Titik rumah di peta (opsional saat daftar, dapat dipilih manual atau dilengkapi nanti)</legend>
+      <div class="btn-row">
+        <button type="button" class="btn btn--sm" data-reg-home-gps>Saya sedang berada di rumah, gunakan lokasi perangkat</button>
+        <span class="field__hint">atau klik peta secara manual (izin lokasi tidak diminta otomatis).</span>
       </div>
-      <div id="register-home-map" style="height:200px;border-radius:6px;overflow:hidden" aria-label="Peta pilih titik rumah"></div>
+      <div id="register-home-map" class="map-pick" aria-label="Peta pilih titik rumah"></div>
       <input type="hidden" name="home_lat" data-reg-home-lat>
       <input type="hidden" name="home_lng" data-reg-home-lng>
       <input type="hidden" name="home_source" value="map_pin" data-reg-home-source>
       <input type="hidden" name="home_accuracy_m" data-reg-home-acc>
-      <p class="muted mono" style="font-size:.8rem;margin:6px 0 0" data-reg-home-summary>Belum ada pin dipilih (alamat teks tetap tersimpan).</p>
+      <p class="field__hint" data-reg-home-summary>Belum ada pin dipilih (alamat teks tetap tersimpan).</p>
     </fieldset>
 
     <label class="field">
@@ -111,13 +111,13 @@ $val = static fn(string $k): string => e($old[$k] ?? '');
       <?php if (isset($errors['sim_valid_until'])) { ?><span class="field__err"><?= e($errors['sim_valid_until']) ?></span><?php } ?>
     </label>
 
-    <label class="check" style="margin:10px 0">
+    <label class="check">
       <input type="checkbox" name="consent_privacy" value="1" required>
       <span><b>Pemberitahuan Privasi:</b> Saya menyetujui pemrosesan data identitas, alamat, dan dokumen saya secara terenkripsi hanya untuk verifikasi manual &amp; administrasi penyewaan MotoGuard.</span>
     </label>
     <?php if (isset($errors['consent_privacy'])) { ?><p class="field__err"><?= e($errors['consent_privacy']) ?></p><?php } ?>
 
-    <button class="btn btn--primary" type="submit" style="width:100%">Daftar akun penyewa</button>
+    <button class="btn btn--primary btn--block" type="submit">Daftar akun penyewa</button>
     <p class="login__foot">Sudah punya akun? <a href="/login">Masuk di sini</a>.</p>
   </form>
 </main>

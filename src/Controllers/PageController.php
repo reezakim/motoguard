@@ -83,9 +83,19 @@ final class PageController
         $overdue = $overdueSt->fetchAll();
 
         $openAlerts = (int) $db->query('SELECT COUNT(*) FROM alerts WHERE ack_at IS NULL')->fetchColumn();
+        $openCritical = (int) $db->query("SELECT COUNT(*) FROM alerts WHERE ack_at IS NULL AND severity = 'kritis'")->fetchColumn();
+        $units = $db->query(
+            "SELECT u.id, u.plate, u.model, u.status, x.id AS rental_id, x.end_at, COALESCE(r.name, r.code) AS renter_name
+             FROM units u
+             LEFT JOIN rentals x ON x.unit_id = u.id AND x.status = 'aktif'
+             LEFT JOIN renters r ON r.id = x.renter_id
+             WHERE u.status <> 'nonaktif'
+             ORDER BY u.code",
+        )->fetchAll();
         $recentRenters = (new \MotoGuard\Repo\RenterRepo($db, $this->app->privateData()))->paginate('semua', '', 1, 5)['items'];
 
         return (new Page($this->app))->render($req, 'pages/home', 'Dashboard Operasional', 'dashboard', [
+            'scripts' => ['/assets/js/home.js'],
             'fleet' => array_map('intval', $fleet),
             'totalRenters' => $totalRenters,
             'pendingVerif' => $pendingVerif,
@@ -93,6 +103,8 @@ final class PageController
             'activeRentals' => $activeRentals,
             'overdue' => $overdue,
             'openAlerts' => $openAlerts,
+            'openCritical' => $openCritical,
+            'units' => $units,
             'recentRenters' => $recentRenters,
             'now' => $now,
         ]);

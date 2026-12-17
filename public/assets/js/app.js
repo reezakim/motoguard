@@ -78,6 +78,20 @@ export const pill = (state) => {
 };
 
 // ---- jam WIB di top bar ----
+// Sidebar di layar sempit: menu dibuka lewat tombol "Menu", ditutup dengan Escape.
+const side = document.querySelector('[data-side]');
+const sideBtn = side?.querySelector('[data-side-toggle]');
+if (sideBtn) {
+  const setOpen = (open) => {
+    side.classList.toggle('is-open', open);
+    sideBtn.setAttribute('aria-expanded', String(open));
+  };
+  sideBtn.addEventListener('click', () => setOpen(!side.classList.contains('is-open')));
+  side.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Escape' && side.classList.contains('is-open')) { setOpen(false); sideBtn.focus(); }
+  });
+}
+
 const clock = document.querySelector('[data-clock]');
 if (clock) {
   const tick = () => {

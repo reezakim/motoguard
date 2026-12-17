@@ -30,7 +30,7 @@ if (!function_exists('wib')) {
     function wib(string|\DateTimeInterface|null $t, string $format = 'd M Y H:i'): string
     {
         if ($t === null || $t === '') {
-            return '—';
+            return '-';
         }
         $dt = $t instanceof \DateTimeInterface
             ? \DateTimeImmutable::createFromInterface($t)

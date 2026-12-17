@@ -37,8 +37,8 @@ export function createDetail(root, { config, onClose, actions = [] }) {
         <div>${pill(state)}</div>
         <div class="metrics">
           <div class="metric"><b>${u.speed_kmh ?? 0} <small>km/j</small></b><span>Kecepatan</span></div>
-          <div class="metric"><b>${u.battery ?? '—'}${u.battery != null ? ' <small>%</small>' : ''}</b><span>Baterai alat</span></div>
-          <div class="metric"><b data-ago="${esc(u.recorded_at ?? '')}">—</b><span>Sinyal terakhir</span></div>
+          <div class="metric"><b>${u.battery ?? '-'}${u.battery != null ? ' <small>%</small>' : ''}</b><span>Baterai alat</span></div>
+          <div class="metric"><b data-ago="${esc(u.recorded_at ?? '')}">-</b><span>Sinyal terakhir</span></div>
         </div>
       </section>
       <section class="detail__sec">
@@ -57,7 +57,7 @@ export function createDetail(root, { config, onClose, actions = [] }) {
             <dt>Transaksi</dt><dd class="mono">${esc(u.rental_code)}</dd>
             <dt>Penyewa</dt><dd>${esc(u.renter_name)} <span class="muted mono">${esc(u.renter_phone ?? '')}</span></dd>
             <dt>Periode</dt><dd>${fmt.dateTime(parseUtc(u.rental_start_at))} – ${fmt.dateTime(rentalEnd)}</dd>
-            <dt>Sisa waktu</dt><dd data-remaining>—</dd>
+            <dt>Sisa waktu</dt><dd data-remaining>-</dd>
           </dl>` : `<p class="muted">Tidak sedang disewa.</p>`}
       </section>
       ${acts.length ? `<section class="detail__sec"><h3>Tindakan</h3><div class="btn-row">${acts.map((a) => a.button(u)).join('')}</div><div data-action-slot></div></section>` : ''}`;

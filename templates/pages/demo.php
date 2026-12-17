@@ -11,7 +11,7 @@ $n = 0;
 <main class="page" id="main">
   <div class="page-head">
     <h1>Demo Simulasi (Dev Lokal)</h1>
-    <p class="notice notice--warn" role="status"><b>SIMULASI — BUKAN LOKASI NYATA.</b> Halaman ini hanya aktif di lingkungan pengembangan/demo lokal dengan data sintetis. MotoGuard produksi tidak memiliki GPS fisik kendaraan.</p>
+    <p class="notice notice--warn" role="status"><b>SIMULASI, BUKAN LOKASI NYATA.</b> Halaman ini hanya aktif di lingkungan pengembangan/demo lokal dengan data sintetis. MotoGuard produksi tidak memiliki GPS fisik kendaraan.</p>
     <p class="sub">Picu kejadian simulasi untuk demonstrasi lokal.</p>
   </div>
 

@@ -34,13 +34,13 @@ $link = static fn(array $over): string => '/insiden' . (($p = array_filter($over
   <form class="filters" method="get" action="/insiden">
     <label class="search"><span class="sr-only">Cari insiden</span><?= icon('search', 'icon--sm') ?>
       <input class="input" type="search" name="q" value="<?= e($q) ?>" placeholder="Cari keterangan, plat, atau kode sewa"></label>
-    <label class="field" style="margin:0"><span class="sr-only">Status insiden</span>
+    <label class="field"><span class="sr-only">Status insiden</span>
       <select class="select" name="status" aria-label="Status insiden">
         <?php foreach (A::STATUS_FILTERS as $k => $label) { ?>
           <option value="<?= e($k) ?>"<?= $state === $k ? ' selected' : '' ?>><?= e($label) ?></option>
         <?php } ?>
       </select></label>
-    <button class="btn btn--primary btn--sm" type="submit">Filter</button>
+    <button class="btn" type="submit">Filter</button>
     <?php if ($state !== 'terbuka' || $q !== '' || $sev !== '') { ?>
       <a class="btn btn--sm" href="/insiden">Reset</a>
     <?php } ?>
@@ -59,7 +59,7 @@ $link = static fn(array $over): string => '/insiden' . (($p = array_filter($over
             <td class="mono muted"><?= e(wib($a['created_at'], 'd/m H:i')) ?></td>
             <td><span class="pill pill--<?= $sevPill[$a['severity']] ?? 'off' ?>"><?= e(A::SEVERITIES[$a['severity']] ?? $a['severity']) ?></span></td>
             <td><div class="incident"><?= icon($icons[$a['type']] ?? 'alert-circle', 'icon--sm') ?><span><b><?= e(A::TYPES[$a['type']] ?? $a['type']) ?></b> <span class="plate"><?= e($a['plate']) ?></span><br><span class="muted clamp"><?= e($a['message']) ?></span></span></div></td>
-            <td class="hide-split"><?= e($a['renter_name'] ?? '—') ?></td>
+            <td class="hide-split"><?= e($a['renter_name'] ?? '-') ?></td>
             <td><?php if ($a['ack_at'] !== null) { ?><span class="pill pill--ok">Ditangani</span><?php } else { ?><span class="muted">Terbuka · <?= e(Escalation::LEVELS[(int) $a['escalation_level']] ?? 'Petugas') ?></span><?php } ?></td>
             <td class="actions"><a class="btn btn--sm" href="<?= e($link(['id' => (int) $a['id']])) ?>">Detail</a></td>
           </tr>
@@ -113,7 +113,7 @@ $link = static fn(array $over): string => '/insiden' . (($p = array_filter($over
     <?php } ?>
   </div>
 
-  <section class="panel panel__body" style="margin-top:20px">
+  <section class="panel panel__body">
     <h2>Catat Insiden Operasional Manual</h2>
     <form class="form" data-api="/api/alerts" data-method="POST" data-redirect="reload" data-toast="Insiden operasional dicatat" novalidate>
       <p class="notice notice--danger" data-form-error hidden role="alert"></p>
