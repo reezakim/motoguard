@@ -248,6 +248,7 @@ final class RentalController
             throw HttpException::conflict($r['status'] === 'aktif' ? 'Sewa sudah berjalan. Gunakan pengembalian.' : 'Transaksi sudah ' . $r['status'] . '.');
         }
         $this->app->db()->prepare("UPDATE rentals SET status = 'batal', base_fee = 0, total = 0 WHERE id = ?")->execute([$r['id']]);
+        (new DeviceRepo($this->app->db()))->revokeForRental((int) $r['id'], $this->app->clock()->now());
         $actorId = is_int($this->app->auth()->user()['id'] ?? null) ? $this->app->auth()->user()['id'] : null;
         $this->app->audit()->record($actorId, 'rental_cancelled', 'rental', $r['id'], 'success', null);
 
@@ -267,7 +268,7 @@ final class RentalController
     {
         [$r, $at, $payment, $extraFee, $extraReason, $condition, $returnNote] = $this->returnInput($req, true);
         $actorId = is_int($this->app->auth()->user()['id'] ?? null) ? $this->app->auth()->user()['id'] : null;
-        $res = (new Returns($this->app->db()))->complete($r, $at, $payment, $extraFee, $extraReason, $actorId, $condition, $returnNote);
+        $res = (new Returns($this->app->db()))->complete($r, $at, $payment, $extraFee, $extraReason, $actorId, $condition, $returnNote, $this->app->clock()->now());
         $this->app->audit()->record($actorId, 'rental_returned', 'rental', $r['id'], 'success', "condition={$condition};extra_fee={$extraFee}");
 
         return Response::json(['ok' => true, 'id' => (int) $r['id']] + $res);

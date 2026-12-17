@@ -6,6 +6,7 @@ namespace MotoGuard\Rental;
 
 use MotoGuard\Domain\Fees;
 use MotoGuard\Http\HttpException;
+use MotoGuard\Repo\DeviceRepo;
 use MotoGuard\Rules\RiskScore;
 use PDO;
 
@@ -117,6 +118,7 @@ final class Returns
         ?int $actorUserId = null,
         string $condition = 'baik',
         ?string $returnNote = null,
+        ?\DateTimeImmutable $processedAt = null,
     ): array {
         if ($rental['status'] !== 'aktif') {
             throw HttpException::conflict('Hanya sewa aktif yang bisa dikembalikan.');
@@ -166,6 +168,7 @@ final class Returns
             $this->db->prepare(
                 'UPDATE renters SET risk_score = (SELECT COALESCE(SUM(points), 0) FROM risk_events WHERE renter_id = ?) WHERE id = ?',
             )->execute([$rental['renter_id'], $rental['renter_id']]);
+            (new DeviceRepo($this->db))->revokeForRental((int) $rental['id'], $processedAt ?? $at);
             // Tutup alert terbuka terkait transaksi ini saat motor sudah dikembalikan.
             $this->db->prepare('UPDATE alerts SET ack_at = ?, ack_by = COALESCE(ack_by, ?) WHERE rental_id = ? AND ack_at IS NULL')
                 ->execute([$ts, $actorUserId, $rental['id']]);

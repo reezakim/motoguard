@@ -57,6 +57,18 @@ final class DeviceRepo
         return is_array($row) ? $row : null;
     }
 
+    /** Sewa berakhir: HP ditolak mulai sekarang, lepas dari unit, dan posisinya tidak menempel di unit. */
+    public function revokeForRental(int $rentalId, \DateTimeImmutable $now): void
+    {
+        $st = $this->db->prepare("SELECT unit_id FROM devices WHERE rental_id = ? AND kind = 'phone' AND revoked_at IS NULL");
+        $st->execute([$rentalId]);
+        foreach ($st->fetchAll(PDO::FETCH_COLUMN) as $unitId) {
+            $this->db->prepare('DELETE FROM unit_live WHERE unit_id = ?')->execute([$unitId]);
+        }
+        $this->db->prepare("UPDATE devices SET revoked_at = ?, unit_id = NULL WHERE rental_id = ? AND kind = 'phone' AND revoked_at IS NULL")
+            ->execute([$now->format('Y-m-d H:i:s.v'), $rentalId]);
+    }
+
     public function touch(string $id, \DateTimeImmutable $at): void
     {
         $this->db->prepare('UPDATE devices SET last_seen_at = ? WHERE id = ?')->execute([$at->format('Y-m-d H:i:s.v'), $id]);
