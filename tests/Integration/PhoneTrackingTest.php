@@ -247,4 +247,25 @@ final class PhoneTrackingTest extends DbTestCase
         self::assertSame(1, $res['overdue']);
         self::assertSame(0, $res['signal_lost']);
     }
+
+    public function testPhonePositionsAreDeletedThirtyDaysAfterTheRentalEnds(): void
+    {
+        $rental = $this->rent();
+        $id = $this->phoneId();
+        $this->ping($id);
+        $this->ping($id);
+        $worker = fn(): array => (new \MotoGuard\Worker\Worker(self::pdo(), $this->clock, 600, 3600, false))->tick();
+
+        self::pdo()->exec('UPDATE positions SET recorded_at = recorded_at - INTERVAL 40 DAY');
+        self::assertSame(0, $worker()['pruned_phone'], 'sewa belum selesai');
+        self::assertSame(2, $this->scalar('SELECT COUNT(*) FROM positions'), 'prune umum tidak menyentuh posisi HP');
+
+        [$st] = $this->api('POST', "/api/rentals/{$rental}/return", ['payment' => 'lunas', 'return_condition' => 'baik']);
+        self::assertSame(200, $st);
+        $this->clock->advance('+29 days');
+        self::assertSame(0, $worker()['pruned_phone']);
+        $this->clock->advance('+2 days');
+        self::assertSame(2, $worker()['pruned_phone']);
+        self::assertSame(0, $this->scalar('SELECT COUNT(*) FROM positions'));
+    }
 }
