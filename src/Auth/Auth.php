@@ -119,6 +119,7 @@ final class Auth
         $this->session->remove('mfa_pending_user_id');
         $this->session->remove('mfa_pending_at');
         $this->establishSession($pendingId);
+        $this->session->set('mfa_at', $this->clock->now()->getTimestamp());
 
         $user = $this->user();
         if ($user === null) {
@@ -145,7 +146,8 @@ final class Auth
             throw HttpException::validation(['password' => 'Kata sandi konfirmasi tidak sesuai.'], 'Re-autentikasi gagal.');
         }
         $mfa = new MfaService($this->db, $this->clock);
-        if ($mfa->isEnabled($userId)) {
+        $withMfa = $mfa->isEnabled($userId);
+        if ($withMfa) {
             if ($mfaCode === null || !$mfa->verifyCode($userId, $mfaCode)) {
                 $this->recordAudit($userId, 'reauth_failed', 'auth', $userId, 'failure', 'wrong_mfa');
                 throw HttpException::validation(['mfa_code' => 'Kode MFA diperlukan untuk konfirmasi ulang.'], 'Re-autentikasi MFA gagal.');
@@ -153,6 +155,9 @@ final class Auth
         }
         $this->session->regenerate();
         $this->session->set('reauth_at', $this->clock->now()->getTimestamp());
+        if ($withMfa) {
+            $this->session->set('mfa_at', $this->clock->now()->getTimestamp());
+        }
         $this->recordAudit($userId, 'reauth_success', 'auth', $userId, 'success', null);
     }
 
@@ -168,6 +173,14 @@ final class Auth
         }
 
         return ($this->clock->now()->getTimestamp() - $reauthAt) <= self::REAUTH_WINDOW_SEC;
+    }
+
+    /** Kode MFA sungguh diverifikasi dalam jendela re-autentikasi (kata sandi saja tidak cukup). */
+    public function hasRecentMfa(): bool
+    {
+        $mfaAt = $this->session->get('mfa_at');
+
+        return is_int($mfaAt) && ($this->clock->now()->getTimestamp() - $mfaAt) <= self::REAUTH_WINDOW_SEC;
     }
 
     /** Middleware wajib re-autentikasi terkini (<= 10 menit) untuk aksi sensitif. */
@@ -351,6 +364,7 @@ final class Auth
         $this->cached = null;
         $this->session->regenerate();
         $this->session->set('user_id', $userId);
+        $this->session->remove('mfa_at');
         $this->session->set('auth_login_at', $nowTs);
         $this->session->set('auth_last_active', $nowTs);
         $this->session->set('reauth_at', $nowTs);
