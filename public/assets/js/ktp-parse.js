@@ -47,7 +47,9 @@ function valueOf(lines, label) {
 /** Buang sisa bingkai/foto KTP yang ikut terbaca di ujung baris. */
 function clean(value) {
   if (value === null) return '';
-  return value
+  // KTP dicetak huruf besar: kata berhuruf kecil di ujung adalah derau dari area foto.
+  const upper = (value.match(/[A-Z]/g)?.length ?? 0) > (value.match(/[a-z]/g)?.length ?? 0) * 2;
+  return (upper ? value.replace(/(?:\s+[A-Z]?[a-z]+)+\s*$/, '') : value)
     .replace(/\s{3,}.*$/, '')
     .replace(/[|~_=<>{}[\]"“”]+/g, ' ')
     .replace(/(?<=\S)\s+(?:KOTA|KABUPATEN)\s.*$/, '')

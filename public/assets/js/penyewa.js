@@ -53,6 +53,14 @@ if (form) {
 
   form.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(run, 300); });
   form.addEventListener('change', () => { clearTimeout(timer); timer = setTimeout(run, 100); });
+
+  // Simpan baru aktif setelah petugas menyatakan sudah mencocokkan wajah (R1).
+  const agree = form.elements.selfie;
+  const save = form.querySelector('[type="submit"]');
+  const reason = form.querySelector('[data-save-reason]');
+  const gate = () => { save.disabled = !agree.checked; reason.hidden = agree.checked; };
+  agree.addEventListener('change', gate);
+  gate();
 }
 
 // ---- konfirmasi ulang + buka NIK/KK ----

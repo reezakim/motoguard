@@ -26,8 +26,8 @@ final class RenterCheck
     {
         $r1 = $nik['checks'];
         $r1[] = ['key' => 'selfie', 'ok' => $selfie, 'message' => $selfie
-            ? 'Petugas menyatakan foto selfie cocok dengan KTP.'
-            : 'Centang konfirmasi selfie setelah mencocokkan wajah dengan foto KTP.'];
+            ? 'Petugas menyatakan wajah penyewa cocok dengan KTP.'
+            : 'Cocokkan wajah penyewa dengan foto KTP, lalu centang konfirmasinya.'];
         $r1ok = $nik['valid'] && $selfie;
 
         $r2 = [];

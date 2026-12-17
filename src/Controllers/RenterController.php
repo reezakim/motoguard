@@ -79,6 +79,7 @@ final class RenterController
         $id = (int) ($req->query['id'] ?? 0);
         $detail = $id > 0 ? $this->repo()->find($id) : null;
         $detail = $detail !== null ? $this->detail($detail) : null;
+        $isNew = ($req->query['baru'] ?? '') === '1';
         $paged = $this->repo()->paginate($filter, $q, $pageNum, 15);
 
         $user = $this->app->auth()->user() ?? [];
@@ -95,14 +96,14 @@ final class RenterController
             'counts' => $this->repo()->counts(),
             'filter' => $filter,
             'q' => $q,
-            'isNew' => ($req->query['baru'] ?? '') === '1',
+            'isNew' => $isNew,
             'detail' => $detail,
             'documents' => $documents,
             'canDocs' => $canDocs,
             'isAdmin' => ($user['role'] ?? '') === 'admin',
             'history' => $detail !== null ? $this->repo()->rentals($id) : [],
             'risk' => $detail !== null ? $this->repo()->riskEvents($id) : [],
-            'scripts' => ['/assets/js/penyewa.js'],
+            'scripts' => $isNew ? ['/assets/js/penyewa.js', '/assets/js/ktp-scan.js'] : ['/assets/js/penyewa.js'],
         ]);
     }
 
