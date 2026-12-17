@@ -1,18 +1,13 @@
 # MotoGuard
 
-Aplikasi operasional rental motor dengan dua portal terpisah (**Portal Penyewa** dan **Dashboard Admin/Petugas**).
+Aplikasi operasional rental motor yang dipakai admin/petugas (tanpa portal penyewa).
 
-> **Catatan Kejujuran Ruang Lingkup:** MotoGuard **bukan** aplikasi pelacak motor real-time. Tidak ada integrasi GPS fisik kendaraan, Traccar, SIM card, geofence otomatis, atau matikan mesin jarak jauh pada aplikasi produksi. Peta admin hanya menampilkan **lokasi cabang rental**, **titik lokasi pendaftaran** (one-shot dengan izin penyewa), dan **titik rumah/domisili** yang dipilih penyewa.
+> **Catatan Kejujuran Ruang Lingkup:** MotoGuard **bukan** aplikasi pelacak motor real-time. Tidak ada integrasi GPS fisik kendaraan, Traccar, SIM card, geofence otomatis, atau matikan mesin jarak jauh pada aplikasi produksi. Peta admin hanya menampilkan **lokasi cabang rental**, serta **titik lokasi pendaftaran** dan **titik rumah/domisili** yang sudah tersimpan.
 
 Stack: PHP 8.5 + Apache (tanpa framework, `ext-openssl`, `ext-fileinfo`, `ext-gd`), MySQL 8.4, vanilla JS + Leaflet, Docker Compose, Cloudflare Tunnel, backup terenkripsi `age`.
 
 ## Fitur Utama
 
-- **Portal Penyewa (`/register`, `/customer`, `/customer/profil`, `/customer/katalog`, `/customer/riwayat`)**:
-  - Registrasi akun + profil dalam satu transaksi atomik (role `penyewa` terikat 1:1 ke `users.renter_id`).
-  - Unggah dokumen KTP, SIM C, dan selfie (JPEG/PNG/WebP, maks 5 MB, EXIF dihapus dengan GD, dienkripsi AES-256-GCM, disimpan di luar webroot `public/`).
-  - Input lokasi pendaftaran one-shot (`getCurrentPosition()` hanya saat klik, fallback pin manual) dan alamat + titik rumah di peta, beserta pencatatan consent terpisah.
-  - Katalog ketersediaan motor tanpa membocorkan data penyewa lain, pengajuan sewa (`status = dipesan`), dan riwayat sewa milik sendiri.
 - **Dashboard Admin/Petugas (`/`, `/lokasi`, `/penyewa`, `/armada`, `/sewa`, `/ketersediaan`, `/insiden`)**:
   - Verifikasi identitas dan dokumen privat secara manual (akses konten dokumen wajib izin `view_documents` + re-autentikasi + audit).
   - Peta Lokasi Penyewa statis (cabang, lokasi pendaftaran, titik rumah; wajib izin `view_precise_location`, `Cache-Control: private, no-store`, dicatat audit tanpa koordinat).
@@ -21,7 +16,7 @@ Stack: PHP 8.5 + Apache (tanpa framework, `ext-openssl`, `ext-fileinfo`, `ext-gd
 
 ## Keamanan Data Pelanggan
 
-- RBAC default-deny (`admin`, `petugas` dengan permission granular, `penyewa`) dan ownership check berbasis sesi (tidak pernah mempercayai `renter_id` dari klien).
+- RBAC default-deny (`admin`, `petugas` dengan permission granular); akun lain tidak bisa masuk.
 - NIK disimpan hanya sebagai HMAC-SHA256 + masked (tidak pernah plaintext).
 - Identitas privat (`renter_private_data`), lokasi (`renter_locations`), dan secret MFA (`user_mfa`) dienkripsi AES-256-GCM dengan `DATA_ENCRYPTION_KEY`; dokumen privat dienkripsi dengan `DOCUMENT_ENCRYPTION_KEY` (keduanya terpisah dari `APP_KEY`, fail-closed bila kunci hilang).
 - MFA TOTP (RFC 6238 via `spomky-labs/otphp`) + recovery codes ber-hash Argon2id, re-autentikasi untuk aksi sensitif, idle & absolute session timeouts per role, redaksi PII otomatis pada logger, dan audit log append-only.

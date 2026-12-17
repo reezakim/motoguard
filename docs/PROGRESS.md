@@ -1,5 +1,5 @@
 # PROGRESS
-Sprint aktif: **S6** · Task berikut: **S6-03**
+Sprint aktif: **S7** · Task berikut: **S7-01**
 (Perbarui 2 baris di atas setiap selesai task. Centang task di file sprint-nya, bukan di sini.)
 
 ## Ringkasan per sprint (≤8 baris per sprint: jadi, ditunda, cara coba)
@@ -51,8 +51,13 @@ Sprint aktif: **S6** · Task berikut: **S6-03**
 - [x] Empty/loading/error: tabel kosong (.empty), skeleton rail & riwayat demo, "Menunggu sinyal pertama…", "Koneksi terputus", halaman 503 DB.
 - [x] Screenshot /, /insiden, /penyewa dinilai terhadap tabel larangan: tidak ada temuan.
 
+### S6: Reset scope admin-only (selesai 2026-12-17)
+- Jadi: portal penyewa dihapus (`/register`, `/customer*`, `/api/customer/*`); hanya `admin`/`petugas` bisa masuk; logika unggah dokumen dipindah ke `DocumentIntake` (dipakai S7).
+- Belum: tidak ada jalur unggah dokumen di UI sampai S7; kolom `customer_note` dan peran `penyewa` tetap ada di DB (tanpa migrasi penghapusan). Produksi belum di-deploy ulang.
+- Coba (dev, tanpa mengganggu produksi): `COMPOSE_PROJECT_NAME=motoguard-dev docker compose -f compose.yaml -f compose.dev.yaml up -d --build -V`
+
 ## Blocker
-- `docs/sprints/S6.md` s.d. `S11.md` dan `docs/design/prototype/` belum ada di repo; S6-01 menunggu file itu.
+- `docs/sprints/S7.md` s.d. `S11.md` dan `docs/design/prototype/` belum ada di repo. S6.md disusun dari CLAUDE.md atas persetujuan pemilik.
 
 ## Keputusan otonom S2–S5 (1 baris per keputusan)
 - Ikon: sprite Tabler di-inline di layout (bukan `<use href="file.svg#">` eksternal) — stroke ikut CSS `.icon`, tanpa masalah lintas-dokumen.

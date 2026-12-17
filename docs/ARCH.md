@@ -9,9 +9,8 @@ src/                 MotoGuard\ (PSR-4)
   Security/          Crypto (AES-256-GCM + AAD), CryptoException, ImageSanitizer (GD),
                      DocumentStorage (private dir luar webroot), MfaService (spomky-labs/otphp)
   Http/              Router, Request (termasuk $_FILES), Response, Kernel (CSP, selective Permissions-Policy),
-                     Session/{PhpSession,ArraySession}, Csrf, View, Page (admin & customer layouts)
-  Controllers/       CustomerAuthController, CustomerPortalController, CustomerLocationController,
-                     CustomerDocumentController, AdminLocationController, AdminDocumentController,
+                     Session/{PhpSession,ArraySession}, Csrf, View, Page (layout admin)
+  Controllers/       AdminLocationController, AdminDocumentController,
                      MfaController, PageController, RenterController, RentalController, ArmadaController,
                      AvailabilityController, ApiAlertController, AuthController, HealthController
                      (+ legacy dev-only: Ingest*, ApiLive*, Engine*, Replay*, Demo*)
@@ -20,12 +19,12 @@ src/                 MotoGuard\ (PSR-4)
   Rental/            Returns (pengembalian operasional non-GPS)
   Rules/             RiskScore (R6 operasional), Escalation (+ legacy dev-only GPS rules)
   Worker/            Worker (default produksi: overdue timestamp + eskalasi operasional)
-  Support/           Db, Env, Clock, Log (redaksi PII rekursif), Migrator, Seeder
-templates/           layout.php (admin), layout_customer.php (penyewa), pages/, pages/customer/
+  Support/           Db, Env, Clock, Log (redaksi PII rekursif), Migrator, Seeder, DocumentIntake (unggah dokumen)
+templates/           layout.php, pages/, partials/
 bin/                 migrate.php, backfill-private-data.php, create-user.php, worker.php, seed.php (+ legacy simulator)
 migrations/          001_init.sql .. 009_operational_rentals_incidents.sql (inkremental, non-destruktif)
 scripts/             backup.sh (age), restore-drill.sh (age), smoke.sh, init-test-db.sql
-tests/               Unit/, Integration/ (termasuk RoleIsolation, CustomerPortal, LocationPrivacy,
+tests/               Unit/, Integration/ (termasuk RoleIsolation, AdminOnly, LocationPrivacy,
                      DocumentSecurity, MfaAndSessionSecurity, PrivateDataBackfill, ProductionHardening)
 ```
 
