@@ -15,7 +15,7 @@ final class Log
     /** @var list<string> */
     private const REDACT_KEYS = [
         'password', 'pass', 'pwd', 'password_hash',
-        'nik', 'nik_raw', 'ktp', 'sim',
+        'nik', 'nik_raw', 'kk', 'no_kk', 'ktp', 'sim',
         'phone', 'no_hp', 'hp', 'phone_number',
         'address', 'alamat', 'street',
         'lat', 'lng', 'latitude', 'longitude', 'coords',

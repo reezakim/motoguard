@@ -10,13 +10,19 @@ use MotoGuard\Support\Clock;
 use PDO;
 
 /**
- * Payload identitas privat penyewa (`full_name`, `birth_date`, `gender`, `phone_number`) terenkripsi AES-256-GCM.
+ * Payload identitas privat penyewa (nama, lahir, gender, HP, NIK, KK, alamat KTP) terenkripsi AES-256-GCM.
  * Menggunakan blind index `name_hmac` untuk pencarian exact tanpa menyimpan indeks plaintext baru.
  */
 final class RenterPrivateDataRepo
 {
     public const KEY_ENV = 'DATA_ENCRYPTION_KEY';
     public const CURRENT_KEY_VERSION = 1;
+
+    /** Isian opsional sesuai KTP: kunci => panjang maksimum. */
+    public const KTP_FIELDS = [
+        'address_ktp' => 200, 'rt_rw' => 10, 'kel_desa' => 80,
+        'kecamatan' => 80, 'religion' => 30, 'occupation' => 60,
+    ];
 
     public function __construct(private PDO $db, private Clock $clock, private string $appKey) {}
 
@@ -33,7 +39,9 @@ final class RenterPrivateDataRepo
     }
 
     /**
-     * @param array{full_name: string, birth_date: string, gender: string, phone_number?: ?string} $payload
+     * Payload ditulis utuh: gabungkan dulu dengan find() bila hanya sebagian yang berubah.
+     *
+     * @param array{full_name: string, birth_date: string, gender: string, phone_number?: ?string, ...<string, ?string>} $payload
      */
     public function upsert(int $renterId, array $payload): void
     {
@@ -98,6 +106,8 @@ final class RenterPrivateDataRepo
             return $row;
         }
         $priv = $this->find((int) $row['id']);
+        // NIK/KK sengaja tidak pernah disalin ke baris: hanya lewat reveal.
+        $row['nik_needs_refill'] = !isset($priv['nik']);
         if ($priv === null) {
             return $row;
         }

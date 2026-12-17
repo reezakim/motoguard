@@ -225,6 +225,7 @@ final class App
         $r->get('/api/admin/renters', [RenterController::class, 'indexApi'], $staffGet);
         $r->get('/api/admin/renters/{id:\d+}', [RenterController::class, 'showApi'], $staffGet);
         $r->post('/api/admin/renters/{id:\d+}/verify', [RenterController::class, 'verify'], $staffPost);
+        $r->post('/api/admin/renters/{id:\d+}/identity', [RenterController::class, 'identity'], $staffPost);
 
         return $r;
     }

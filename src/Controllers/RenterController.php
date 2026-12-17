@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MotoGuard\Controllers;
 
 use MotoGuard\App;
+use MotoGuard\Domain\Hmac;
 use MotoGuard\Domain\Nik;
 use MotoGuard\Domain\Phone;
 use MotoGuard\Domain\RenterCheck;
@@ -12,6 +13,7 @@ use MotoGuard\Http\HttpException;
 use MotoGuard\Http\Page;
 use MotoGuard\Http\Request;
 use MotoGuard\Http\Response;
+use MotoGuard\Repo\RenterPrivateDataRepo;
 use MotoGuard\Repo\RenterRepo;
 
 /** /penyewa — daftar, pendaftaran dengan verifikasi R1–R3, loloskan cek manual, blacklist. */
@@ -50,8 +52,8 @@ final class RenterController
     /** GET /api/admin/renters/{id} — detail penyewa untuk admin/petugas. */
     public function showApi(Request $req): Response
     {
-        $r = $this->load($req);
-        unset($r['nik_hmac'], $r['phone_hmac']);
+        $r = $this->detail($this->load($req));
+        unset($r['nik_hmac'], $r['kk_hmac'], $r['phone_hmac']);
 
         return Response::json([
             'renter' => $r,
@@ -72,6 +74,7 @@ final class RenterController
         $pageNum = max(1, (int) ($req->query['page'] ?? 1));
         $id = (int) ($req->query['id'] ?? 0);
         $detail = $id > 0 ? $this->repo()->find($id) : null;
+        $detail = $detail !== null ? $this->detail($detail) : null;
         $paged = $this->repo()->paginate($filter, $q, $pageNum, 15);
 
         return (new Page($this->app))->render($req, 'pages/penyewa', 'Penyewa', 'penyewa', [
@@ -118,6 +121,8 @@ final class RenterController
                 $err['sim_valid_until'] = 'SIM sudah habis berlaku. Minta SIM yang masih aktif.';
             }
         }
+        $kk = $this->readKk($req, $err);
+        $ktp = $this->readKtpFields($req, $err);
         [$eval, $nikNorm] = $this->evaluate($req);
         $r1 = $eval['rules'][0];
         if (!$r1['ok']) {
@@ -134,8 +139,16 @@ final class RenterController
                 $err[$field] ??= $c['message'];
             }
         }
+        $duplicate = $eval['duplicate'];
+        if ($duplicate !== null) {
+            $err['nik'] ??= self::duplicateMessage($duplicate);
+        }
         if ($err !== []) {
-            throw HttpException::validation($err, !$r1['ok'] ? 'Ditolak R1: identitas belum valid. Perbaiki isian yang ditandai.' : 'Periksa kembali isian penyewa.');
+            throw HttpException::validation($err, match (true) {
+                !$r1['ok'] => 'Ditolak R1: identitas belum valid. Perbaiki isian yang ditandai.',
+                $duplicate !== null => self::duplicateMessage($duplicate),
+                default => 'Periksa kembali isian penyewa.',
+            });
         }
 
         $key = $this->app->appKey();
@@ -144,10 +157,11 @@ final class RenterController
         $db->beginTransaction();
         try {
             $db->prepare(
-                'INSERT INTO renters (code, name, nik_hmac, nik_masked, phone_hmac, phone_masked, gender, birth_date,
-                 sim_valid_until, verification, verification_note, created_at) VALUES (?, NULL, ?, ?, ?, ?, NULL, NULL, ?, ?, ?, ?)',
+                'INSERT INTO renters (code, name, nik_hmac, nik_masked, kk_hmac, phone_hmac, phone_masked, gender, birth_date,
+                 sim_valid_until, verification, verification_note, created_at) VALUES (?, NULL, ?, ?, ?, ?, ?, NULL, NULL, ?, ?, ?, ?)',
             )->execute([
-                $code, Nik::hmac($nikNorm, $key), Nik::mask($nikNorm), Phone::hmac($phone, $key), Phone::mask($phone),
+                $code, Nik::hmac($nikNorm, $key), Nik::mask($nikNorm), $kk !== '' ? Hmac::of('kk', $kk, $key) : null,
+                Phone::hmac($phone, $key), Phone::mask($phone),
                 $sim !== '' ? $sim : null, $eval['result'], RenterCheck::note($eval),
                 $this->app->clock()->now()->format('Y-m-d H:i:s.v'),
             ]);
@@ -157,7 +171,8 @@ final class RenterController
                 'birth_date' => $req->str('birth_date'),
                 'gender' => $req->str('gender'),
                 'phone_number' => $phone,
-            ]);
+                'nik' => $nikNorm,
+            ] + ($kk !== '' ? ['kk' => $kk] : []) + $ktp);
             $db->commit();
         } catch (\Throwable $e) {
             $db->rollBack();
@@ -165,6 +180,62 @@ final class RenterController
         }
 
         return Response::json(['ok' => true, 'id' => $renterId, 'code' => $code, 'result' => $eval['result']], 201);
+    }
+
+    /**
+     * POST /api/admin/renters/{id}/identity — lengkapi NIK/KK/alamat KTP (mis. penyewa lama).
+     * NIK/KK kosong berarti tidak diubah; isian alamat yang dikirim menimpa yang lama.
+     */
+    public function identity(Request $req): Response
+    {
+        $r = $this->load($req);
+        $id = (int) $r['id'];
+        $err = [];
+        $kk = $this->readKk($req, $err);
+        $changes = $this->readKtpFields($req, $err, true);
+        $key = $this->app->appKey();
+        $nik = '';
+        if ($req->str('nik') !== '') {
+            $nik = Nik::normalize($req->str('nik'));
+            $check = Nik::check($nik, (string) $r['birth_date'], (string) $r['gender'], $this->app->clock()->now());
+            $duplicate = self::sameNik($this->repo()->matches(Nik::hmac($nik, $key), '-', $id));
+            if (!$check['valid']) {
+                $err['nik'] = implode(' ', array_column(array_filter($check['checks'], static fn(array $c): bool => !$c['ok']), 'message'));
+            } elseif ($duplicate !== null) {
+                $err['nik'] = self::duplicateMessage($duplicate);
+            }
+        }
+        if ($err !== []) {
+            throw HttpException::validation($err, 'Identitas belum bisa disimpan.');
+        }
+        $changes += ($nik !== '' ? ['nik' => $nik] : []) + ($kk !== '' ? ['kk' => $kk] : []);
+        if ($changes === []) {
+            throw HttpException::validation(['nik' => 'Isi minimal satu data yang ingin diubah.']);
+        }
+
+        $private = $this->app->privateData();
+        $payload = $private->find($id) ?? [
+            'full_name' => (string) $r['name'], 'birth_date' => (string) $r['birth_date'], 'gender' => (string) $r['gender'],
+        ];
+        $db = $this->app->db();
+        $db->beginTransaction();
+        try {
+            if ($nik !== '') {
+                $db->prepare('UPDATE renters SET nik_hmac = ?, nik_masked = ? WHERE id = ?')
+                    ->execute([Nik::hmac($nik, $key), Nik::mask($nik), $id]);
+            }
+            if ($kk !== '') {
+                $db->prepare('UPDATE renters SET kk_hmac = ? WHERE id = ?')->execute([Hmac::of('kk', $kk, $key), $id]);
+            }
+            $private->upsert($id, array_merge($payload, $changes));
+            $this->app->audit()->record((int) $req->attrs['user']['id'], 'renter_identity_updated', 'renter', $id, 'success', 'fields=' . implode(',', array_keys($changes)));
+            $db->commit();
+        } catch (\Throwable $e) {
+            $db->rollBack();
+            throw $e;
+        }
+
+        return Response::json(['ok' => true, 'id' => $id]);
     }
 
     /** Petugas meloloskan penyewa `perlu_cek_manual` / `menunggu_verifikasi` setelah cek manual. */
@@ -256,7 +327,86 @@ final class RenterController
     }
 
     /**
-     * @return array{0: array{result: string, rules: list<array{rule: string, title: string, ok: bool, checks: list<array{key: string, ok: bool, message: string}>}>}, 1: string}
+     * Tambahkan isian KTP dan KK tersamar ke baris detail. NIK/KK utuh tidak ikut.
+     *
+     * @param array<string, mixed> $r
+     *
+     * @return array<string, mixed>
+     */
+    private function detail(array $r): array
+    {
+        $priv = $this->app->privateData()->find((int) $r['id']) ?? [];
+        foreach (array_keys(RenterPrivateDataRepo::KTP_FIELDS) as $field) {
+            $r[$field] = (string) ($priv[$field] ?? '');
+        }
+        $r['kk_masked'] = isset($priv['kk']) ? Nik::mask((string) $priv['kk']) : null;
+
+        return $r;
+    }
+
+    /** @param array<string, string> $err */
+    private function readKk(Request $req, array &$err): string
+    {
+        if ($req->str('kk') === '') {
+            return '';
+        }
+        $kk = Nik::normalize($req->str('kk'));
+        if (strlen($kk) !== 16) {
+            $err['kk'] = 'Nomor KK harus 16 digit, sekarang ' . strlen($kk) . '.';
+        }
+
+        return $kk;
+    }
+
+    /**
+     * @param array<string, string> $err
+     * @param bool $onlySent hanya kunci yang ada di request (ubah sebagian)
+     *
+     * @return array<string, string>
+     */
+    private function readKtpFields(Request $req, array &$err, bool $onlySent = false): array
+    {
+        $out = [];
+        foreach (RenterPrivateDataRepo::KTP_FIELDS as $field => $max) {
+            if ($onlySent && !array_key_exists($field, $req->body)) {
+                continue;
+            }
+            $value = $req->str($field);
+            if (mb_strlen($value) > $max) {
+                $err[$field] = "Maksimal {$max} huruf.";
+            }
+            $out[$field] = $value;
+        }
+
+        return $out;
+    }
+
+    /**
+     * @param list<array{id: int, code: string, name: string, blacklisted: bool, same_nik: bool, same_phone: bool}> $matches
+     *
+     * @return array{id: int, code: string, name: string, blacklisted: bool}|null
+     */
+    private static function sameNik(array $matches): ?array
+    {
+        foreach ($matches as $m) {
+            if ($m['same_nik']) {
+                return ['id' => $m['id'], 'code' => $m['code'], 'name' => $m['name'], 'blacklisted' => $m['blacklisted']];
+            }
+        }
+
+        return null;
+    }
+
+    /** @param array{code: string, name: string, blacklisted: bool} $d */
+    private static function duplicateMessage(array $d): string
+    {
+        $note = $d['blacklisted'] ? ', ada di blacklist' : '';
+
+        return "NIK sudah terdaftar atas {$d['code']} ({$d['name']}{$note}). Buka data penyewa itu.";
+    }
+
+    /**
+     * @return array{0: array{result: string, rules: list<array{rule: string, title: string, ok: bool, checks: list<array{key: string, ok: bool, message: string}>}>, duplicate: array{id: int, code: string, name: string, blacklisted: bool}|null}, 1: string}
      */
     private function evaluate(Request $req): array
     {
@@ -274,6 +424,6 @@ final class RenterController
         }
         $selfie = filter_var($req->input('selfie', false), FILTER_VALIDATE_BOOL);
 
-        return [RenterCheck::evaluate($check, $selfie, $matches), $nik];
+        return [RenterCheck::evaluate($check, $selfie, $matches) + ['duplicate' => self::sameNik($matches)], $nik];
     }
 }

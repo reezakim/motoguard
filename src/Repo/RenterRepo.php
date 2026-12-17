@@ -124,7 +124,7 @@ final class RenterRepo
     /**
      * Penyewa lain dengan NIK atau no HP sama (R2/R3).
      *
-     * @return list<array{code: string, name: string, blacklisted: bool, same_nik: bool, same_phone: bool}>
+     * @return list<array{id: int, code: string, name: string, blacklisted: bool, same_nik: bool, same_phone: bool}>
      */
     public function matches(string $nikHmac, string $phoneHmac, ?int $exceptId = null): array
     {
@@ -142,6 +142,7 @@ final class RenterRepo
             }
 
             return [
+                'id' => (int) $r['id'],
                 'code' => (string) $r['code'],
                 'name' => $name !== '' ? $name : (string) $r['code'],
                 'blacklisted' => (bool) $r['blacklisted'],

@@ -7,7 +7,7 @@ namespace MotoGuard\Domain;
 /**
  * Verifikasi penyewa R1–R3 (murni, tanpa DB).
  *  R1: NIK valid + cocok tgl lahir/gender + selfie dicentang petugas → gagal = ditolak.
- *  R2: NIK/no HP sudah dipakai identitas lain → perlu_cek_manual.
+ *  R2: no HP sudah dipakai identitas lain → perlu_cek_manual; NIK sudah terdaftar → ditolak.
  *  R3: NIK/no HP milik penyewa blacklist → ditolak.
  */
 final class RenterCheck
@@ -50,7 +50,9 @@ final class RenterCheck
             $r3[] = ['key' => 'blacklist', 'ok' => true, 'message' => 'Tidak cocok dengan penyewa blacklist.'];
         }
 
-        $result = !$r1ok || !$r3ok ? self::DITOLAK : (!$r2ok ? self::CEK_MANUAL : self::LOLOS);
+        // NIK yang sudah terdaftar tidak boleh didaftarkan dua kali.
+        $sameNik = in_array(true, array_column($matches, 'same_nik'), true);
+        $result = !$r1ok || !$r3ok || $sameNik ? self::DITOLAK : (!$r2ok ? self::CEK_MANUAL : self::LOLOS);
 
         return ['result' => $result, 'rules' => [
             ['rule' => 'R1', 'title' => 'Identitas valid', 'ok' => $r1ok, 'checks' => $r1],

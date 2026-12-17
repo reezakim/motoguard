@@ -158,12 +158,19 @@ final class Seeder
             if (Env::get('DATA_ENCRYPTION_KEY') !== null && Env::get('DATA_ENCRYPTION_KEY') !== '') {
                 $rid = (int) $this->db->query('SELECT id FROM renters WHERE code = ' . $this->db->quote($code))->fetchColumn();
                 if ($rid > 0) {
-                    (new \MotoGuard\Repo\RenterPrivateDataRepo($this->db, $this->clock, $this->appKey))->upsert($rid, [
+                    $private = new \MotoGuard\Repo\RenterPrivateDataRepo($this->db, $this->clock, $this->appKey);
+                    $kk = sprintf('3273%s010120%04d', $kec, $i + 1);
+                    // Isian yang sudah diubah admin menang atas nilai seed.
+                    $private->upsert($rid, ($private->find($rid) ?? []) + [
                         'full_name' => $name,
                         'birth_date' => $birth,
                         'gender' => $g,
                         'phone_number' => $phone,
+                        'nik' => $nik,
+                        'kk' => $kk,
                     ]);
+                    $this->db->prepare('UPDATE renters SET kk_hmac = COALESCE(kk_hmac, ?) WHERE id = ?')
+                        ->execute([\MotoGuard\Domain\Hmac::of('kk', $kk, $this->appKey), $rid]);
                 }
             }
         }
