@@ -65,3 +65,4 @@
 - 2026-12-17 Domain produksi: motoguard.sangkat.web.id (Cloudflare Tunnel, satu-satunya akses ke VPS).
 - 2026-12-17 S8: Permissions-Policy `camera=()` menjadi `camera=(self)`; tanpa itu getUserMedia untuk Scan KTP selalu ditolak. Skrip vendor memakai Docker (`node:24-alpine`) tanpa package.json di repo; hanya core LSTM (simd, relaxed simd, non-simd).
 - 2026-12-17 S8: kamera, pra-proses, dan isi form (S8-03 s.d. S8-05) masuk satu commit karena satu modul. Kotak "selfie cocok" lama dipakai ulang sebagai "Saya sudah mencocokkan wajah dengan KTP". Tempat lahir ikut diparse tetapi tidak disimpan (belum ada kolomnya).
+- 2026-12-17 S8: URL aset diberi versi di path (`/assets/v-xxxxxxxx/`) karena Cloudflare menyimpan CSS/JS 4 jam dan setelah deploy S8 masih menyajikan berkas lama. Path (bukan `?v=`) agar impor antar modul ES ikut berversi tanpa modul termuat dua kali.

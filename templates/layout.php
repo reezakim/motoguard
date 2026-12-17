@@ -23,15 +23,15 @@ $sprite = (string) file_get_contents(dirname(__DIR__) . '/public/assets/icons/sp
   <meta name="csrf-token" content="<?= e($csrf) ?>">
   <title><?= e($title) ?> · MotoGuard</title>
   <link rel="preload" href="/assets/fonts/plus-jakarta-sans-400.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/assets/css/tokens.css">
-  <link rel="stylesheet" href="/assets/css/fonts.css">
-  <link rel="stylesheet" href="/assets/css/base.css">
-  <link rel="stylesheet" href="/assets/css/app.css">
+  <link rel="stylesheet" href="<?= e(asset('/assets/css/tokens.css')) ?>">
+  <link rel="stylesheet" href="<?= e(asset('/assets/css/fonts.css')) ?>">
+  <link rel="stylesheet" href="<?= e(asset('/assets/css/base.css')) ?>">
+  <link rel="stylesheet" href="<?= e(asset('/assets/css/app.css')) ?>">
 <?php foreach ($classicScripts as $src) { ?>
-  <script src="<?= e($src) ?>" defer></script>
+  <script src="<?= e(asset($src)) ?>" defer></script>
 <?php } ?>
 <?php foreach ($styles as $href) { ?>
-  <link rel="stylesheet" href="<?= e($href) ?>">
+  <link rel="stylesheet" href="<?= e(asset($href)) ?>">
 <?php } ?>
 </head>
 <body class="<?= e(trim(($bare ? 'is-bare ' : 'has-side ') . ($present ? 'is-present ' : '') . $bodyClass)) ?>">
@@ -78,9 +78,9 @@ $sprite = (string) file_get_contents(dirname(__DIR__) . '/public/assets/icons/sp
 <?php } ?>
 <?= $content ?>
 <div class="toasts" data-toasts role="status" aria-live="polite"></div>
-<script type="module" src="/assets/js/app.js"></script>
+<script type="module" src="<?= e(asset('/assets/js/app.js')) ?>"></script>
 <?php foreach ($scripts as $src) { ?>
-<script type="module" src="<?= e($src) ?>"></script>
+<script type="module" src="<?= e(asset($src)) ?>"></script>
 <?php } ?>
 </body>
 </html>

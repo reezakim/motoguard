@@ -44,6 +44,8 @@ check "GET /api/admin/renters tanpa sesi → 401" 401 "$(curl -s -o /dev/null -w
 check "POST reveal NIK tanpa sesi → 401" 401 "$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Accept: application/json' "$BASE/api/admin/renters/1/reveal")"
 check "GET /register dihapus → 404" 404 "$(curl -s -o /dev/null -w '%{http_code}' "$BASE/register")"
 check "model OCR KTP tersaji lokal" 200 "$(curl -s -o /dev/null -w '%{http_code}' "$BASE/assets/vendor/tesseract/ind.traineddata.gz")"
+asset="$(curl -s "$BASE/login" | grep -o '/assets/v-[0-9a-f]*/css/app\.css' | head -1 || true)"
+check "aset berversi tersaji" 200 "$(curl -s -o /dev/null -w '%{http_code}' "$BASE${asset:-/tanpa-versi}")"
 check "GET /rekap dihapus → 404" 404 "$(curl -s -o /dev/null -w '%{http_code}' "$BASE/rekap")"
 
 csrf="$(curl -s -c "$JAR" "$BASE/login" | grep -o 'name="_csrf" value="[^"]*"' | sed 's/.*value="//;s/"$//' || true)"

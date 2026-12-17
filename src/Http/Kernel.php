@@ -74,8 +74,11 @@ final class Kernel
         $html = '<!doctype html><html lang="id"><head><meta charset="utf-8">'
             . '<meta name="viewport" content="width=device-width,initial-scale=1">'
             . '<title>' . e($head) . ' · MotoGuard</title>'
-            . '<link rel="stylesheet" href="/assets/css/tokens.css"><link rel="stylesheet" href="/assets/css/fonts.css">'
-            . '<link rel="stylesheet" href="/assets/css/base.css"><link rel="stylesheet" href="/assets/css/app.css"></head>'
+            . implode('', array_map(
+                static fn(string $name): string => '<link rel="stylesheet" href="' . asset("/assets/css/{$name}.css") . '">',
+                ['tokens', 'fonts', 'base', 'app'],
+            ))
+            . '</head>'
             . '<body class="is-bare"><main class="error-box panel" id="main">'
             . '<p class="mono muted">MotoGuard · ' . e((string) $status) . '</p>'
             . '<h1>' . e($head) . '</h1><p>' . e($message) . '</p>'

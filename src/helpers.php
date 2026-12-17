@@ -52,3 +52,27 @@ if (!function_exists('json_script')) {
         return (string) json_encode($data, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE);
     }
 }
+
+if (!function_exists('asset')) {
+    /**
+     * /assets/x → /assets/v-<versi>/x. Versi berubah bila CSS/JS berubah, sehingga cache CDN (Cloudflare)
+     * dan browser tidak menyajikan berkas lama setelah deploy. Apache membuang segmen versinya.
+     */
+    function asset(string $path): string
+    {
+        static $version = null;
+        if (!str_starts_with($path, '/assets/')) {
+            return $path;
+        }
+        if ($version === null) {
+            $root = dirname(__DIR__) . '/public/assets';
+            $stamp = '';
+            foreach (array_merge(glob($root . '/css/*.css') ?: [], glob($root . '/js/*.js') ?: []) as $file) {
+                $stamp .= basename($file) . filemtime($file) . ':' . filesize($file) . ';';
+            }
+            $version = substr(md5($stamp), 0, 8);
+        }
+
+        return '/assets/v-' . $version . substr($path, strlen('/assets'));
+    }
+}
