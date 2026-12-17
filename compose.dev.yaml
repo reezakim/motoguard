@@ -3,16 +3,17 @@
 # App: http://localhost:8080 · MySQL: 127.0.0.1:3306 · tanpa cloudflared
 # Simulator demo sintetis (khusus dev lokal, tidak pernah di produksi):
 #   docker compose -f compose.yaml -f compose.dev.yaml --profile demo up -d simulator
-# Tunnel bernama (pakai TUNNEL_TOKEN):  ... --profile tunnel up -d
-# Quick tunnel tanpa akun (URL acak *.trycloudflare.com, untuk demo sementara):
-#   ... --profile quick up -d tunnel-quick && scripts/tunnel-url.sh
+# PENGAMAN: stack dev (APP_ENV=dev) tidak ada di jaringan `edge`, jadi cloudflared tidak bisa
+# menjangkaunya, termasuk container cloudflared sisa stack produksi (tunnel akan 502).
+# Untuk membuka lewat tunnel, pakai produksi: docker compose -f compose.yaml up -d --build
 services:
   db:
     ports: ["127.0.0.1:3306:3306"]
     volumes:
       - ./scripts/init-test-db.sql:/docker-entrypoint-initdb.d/10-test-db.sql:ro
-    networks: [internal, edge]
+    networks: !override [internal, devnet]
   app:
+    networks: !override [internal, devnet]
     build:
       args: { COMPOSER_NO_DEV: "0" }
     environment:
@@ -55,20 +56,7 @@ services:
       app: { condition: service_healthy }
     networks: [internal]
   cloudflared:
-    profiles: ["tunnel"]
-  tunnel-quick:
-    image: cloudflare/cloudflared:2026.11.2
-    profiles: ["quick"]
-    command: ["tunnel", "--no-autoupdate", "--url", "http://app:80"]
-    environment:
-      TUNNEL_METRICS: 127.0.0.1:20241
-    read_only: true
-    security_opt: ["no-new-privileges:true"]
-    healthcheck:
-      test: ["CMD", "cloudflared", "tunnel", "ready"]
-      interval: 15s
-      timeout: 5s
-      start_period: 15s
-    depends_on:
-      app: { condition: service_healthy }
-    networks: [edge]
+    profiles: ["tunnel"]    # jangan ikut `up` dev
+
+networks:
+  devnet: {}                # untuk port 127.0.0.1; sengaja terpisah dari `edge`
