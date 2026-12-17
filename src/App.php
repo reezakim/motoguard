@@ -199,6 +199,9 @@ final class App
         $r->add('PUT', '/api/units/{id:\d+}', [ArmadaController::class, 'update'], $staffPost);
         $r->add('DELETE', '/api/units/{id:\d+}', [ArmadaController::class, 'delete'], $staffPost);
         $r->post('/api/units/{id:\d+}/delete', [ArmadaController::class, 'delete'], $staffPost);
+        $r->get('/api/units/{id:\d+}/photo', [ArmadaController::class, 'photo'], $staffGet);
+        $r->post('/api/units/{id:\d+}/photo', [ArmadaController::class, 'photoUpload'], $staffPost);
+        $r->post('/api/units/{id:\d+}/photo/delete', [ArmadaController::class, 'photoDelete'], $staffPost);
         if (self::gpsTracking()) {
             $r->get('/api/live', [ApiLiveController::class, 'live'], $staffGet);
             $r->get('/api/units/{id:\d+}/track', [ReplayController::class, 'track'], $staffGet);
