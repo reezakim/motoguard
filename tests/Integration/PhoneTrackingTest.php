@@ -161,4 +161,25 @@ final class PhoneTrackingTest extends DbTestCase
 
         return $res->body;
     }
+
+    public function testReturnRevokesPhoneAndRejectsFurtherPackets(): void
+    {
+        $rental = $this->rent();
+        $id = $this->phoneId();
+        $this->ping($id);
+        [$st] = $this->api('POST', "/api/rentals/{$rental}/return", ['payment' => 'lunas', 'return_condition' => 'baik']);
+        self::assertSame(200, $st);
+
+        $d = self::pdo()->query("SELECT unit_id, revoked_at FROM devices WHERE id = '{$id}'")->fetch();
+        self::assertNull($d['unit_id']);
+        self::assertNotNull($d['revoked_at']);
+        self::assertSame(404, $this->ping($id)->status);
+        self::assertSame(1, $this->scalar('SELECT COUNT(*) FROM positions'));
+        self::assertSame(0, $this->scalar('SELECT COUNT(*) FROM unit_live'), 'posisi penyewa tidak menempel di unit');
+
+        $html = $this->page('/sewa', ['id' => (string) $rental]);
+        self::assertStringContainsString('Pelacakan dihentikan', $html);
+        self::assertStringContainsString('menghapus aplikasi', $html);
+        self::assertStringNotContainsString($id, $html);
+    }
 }
