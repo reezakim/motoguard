@@ -21,6 +21,46 @@ final class UnitRepo
         )->fetchAll();
     }
 
+    /**
+     * Filter & paginasi server-side untuk halaman admin /armada.
+     *
+     * @return array{items: list<array<string, mixed>>, total: int, page: int, per_page: int, total_pages: int}
+     */
+    public function paginate(string $status = 'semua', string $q = '', int $page = 1, int $perPage = 15): array
+    {
+        $page = max(1, $page);
+        $perPage = max(1, min(100, $perPage));
+        $where = ['1 = 1'];
+        $args = [];
+        if (in_array($status, ['tersedia', 'disewa', 'perawatan', 'nonaktif'], true)) {
+            $where[] = 'u.status = ?';
+            $args[] = $status;
+        }
+        if ($q !== '') {
+            $where[] = '(u.code LIKE ? OR u.plate LIKE ? OR u.model LIKE ?)';
+            array_push($args, "%{$q}%", "%{$q}%", "%{$q}%");
+        }
+        $whereSql = implode(' AND ', $where);
+        $cnt = $this->db->prepare("SELECT COUNT(*) FROM units u WHERE {$whereSql}");
+        $cnt->execute($args);
+        $total = (int) $cnt->fetchColumn();
+        $totalPages = max(1, (int) ceil($total / $perPage));
+        $page = min($page, $totalPages);
+        $offset = ($page - 1) * $perPage;
+
+        $st = $this->db->prepare(
+            "SELECT u.*, d.id AS device_id, d.kind AS device_kind, d.last_seen_at, l.live_state,
+                    (SELECT COUNT(*) FROM rentals r WHERE r.unit_id = u.id) AS rental_count
+             FROM units u LEFT JOIN devices d ON d.unit_id = u.id LEFT JOIN unit_live l ON l.unit_id = u.id
+             WHERE {$whereSql}
+             ORDER BY u.code
+             LIMIT {$perPage} OFFSET {$offset}",
+        );
+        $st->execute($args);
+
+        return ['items' => $st->fetchAll(), 'total' => $total, 'page' => $page, 'per_page' => $perPage, 'total_pages' => $totalPages];
+    }
+
     /** @return array<string, mixed>|null */
     public function find(int $id): ?array
     {

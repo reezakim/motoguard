@@ -17,6 +17,14 @@ final class ArmadaController
 {
     public const STATUSES = ['tersedia' => 'Tersedia', 'perawatan' => 'Perawatan', 'nonaktif' => 'Nonaktif'];
 
+    public const FILTER_STATUSES = [
+        'semua' => 'Semua status',
+        'tersedia' => 'Tersedia',
+        'disewa' => 'Disewa',
+        'perawatan' => 'Perawatan',
+        'nonaktif' => 'Nonaktif',
+    ];
+
     public function __construct(private App $app) {}
 
     private function repo(): UnitRepo
@@ -27,9 +35,19 @@ final class ArmadaController
     public function page(Request $req): Response
     {
         $edit = isset($req->query['edit']) ? $this->repo()->find((int) $req->query['edit']) : null;
+        $status = (string) ($req->query['status'] ?? 'semua');
+        $status = isset(self::FILTER_STATUSES[$status]) ? $status : 'semua';
+        $q = trim((string) ($req->query['q'] ?? ''));
+        $pageNum = max(1, (int) ($req->query['page'] ?? 1));
+        $paged = $this->repo()->paginate($status, $q, $pageNum, 15);
 
         return (new Page($this->app))->render($req, 'pages/armada', 'Armada', 'armada', [
-            'units' => $this->repo()->all(),
+            'units' => $paged['items'],
+            'totalItems' => $paged['total'],
+            'page' => $paged['page'],
+            'totalPages' => $paged['total_pages'],
+            'status' => $status,
+            'q' => $q,
             'edit' => $edit,
             'isNew' => ($req->query['baru'] ?? '') === '1',
         ]);

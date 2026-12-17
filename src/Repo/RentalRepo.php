@@ -87,22 +87,67 @@ final class RentalRepo
     /** @return list<array<string, mixed>> */
     public function list(string $filter, string $q, \DateTimeImmutable $now, int $limit = 200): array
     {
+        return $this->paginate($filter, $q, $now, null, null, 1, $limit)['items'];
+    }
+
+    /**
+     * Filter & paginasi server-side untuk halaman admin /sewa (termasuk rentang tanggal opsional).
+     *
+     * @return array{items: list<array<string, mixed>>, total: int, page: int, per_page: int, total_pages: int}
+     */
+    public function paginate(
+        string $filter,
+        string $q,
+        \DateTimeImmutable $now,
+        ?string $fromDate = null,
+        ?string $toDate = null,
+        int $page = 1,
+        int $perPage = 15,
+    ): array {
+        $page = max(1, $page);
+        $perPage = max(1, min(200, $perPage));
         $nowS = $now->format('Y-m-d H:i:s.v');
         [$where, $args] = match ($filter) {
             'berjalan' => ["x.status IN ('aktif', 'dipesan')", []],
+            'aktif' => ["x.status = 'aktif'", []],
             'telat' => ["x.status = 'aktif' AND x.end_at < ?", [$nowS]],
             'dipesan', 'selesai', 'batal' => ['x.status = ?', [$filter]],
             default => ['1 = 1', []],
         };
         if ($q !== '') {
-            $where .= ' AND (x.code LIKE ? OR r.name LIKE ? OR u.plate LIKE ?)';
-            array_push($args, "%{$q}%", "%{$q}%", "%{$q}%");
+            $where .= ' AND (x.code LIKE ? OR r.code LIKE ? OR r.name LIKE ? OR u.plate LIKE ?)';
+            array_push($args, "%{$q}%", "%{$q}%", "%{$q}%", "%{$q}%");
         }
-        $order = in_array($filter, ['berjalan', 'telat', 'dipesan'], true) ? 'x.end_at ASC' : 'x.start_at DESC';
-        $st = $this->db->prepare(self::SELECT . " WHERE {$where} ORDER BY {$order} LIMIT {$limit}");
+        $tz = new \DateTimeZone('Asia/Jakarta');
+        $utc = new \DateTimeZone('UTC');
+        if ($fromDate !== null && $fromDate !== '') {
+            $fd = \DateTimeImmutable::createFromFormat('!Y-m-d', $fromDate, $tz);
+            if ($fd !== false) {
+                $where .= ' AND x.start_at >= ?';
+                $args[] = $fd->setTimezone($utc)->format('Y-m-d H:i:s.v');
+            }
+        }
+        if ($toDate !== null && $toDate !== '') {
+            $td = \DateTimeImmutable::createFromFormat('!Y-m-d', $toDate, $tz);
+            if ($td !== false) {
+                $where .= ' AND x.start_at < ?';
+                $args[] = $td->modify('+1 day')->setTimezone($utc)->format('Y-m-d H:i:s.v');
+            }
+        }
+        $cnt = $this->db->prepare(
+            "SELECT COUNT(*) FROM rentals x JOIN units u ON u.id = x.unit_id JOIN renters r ON r.id = x.renter_id WHERE {$where}",
+        );
+        $cnt->execute($args);
+        $total = (int) $cnt->fetchColumn();
+        $totalPages = max(1, (int) ceil($total / $perPage));
+        $page = min($page, $totalPages);
+        $offset = ($page - 1) * $perPage;
+
+        $order = in_array($filter, ['berjalan', 'aktif', 'telat', 'dipesan'], true) ? 'x.end_at ASC' : 'x.start_at DESC';
+        $st = $this->db->prepare(self::SELECT . " WHERE {$where} ORDER BY {$order} LIMIT {$perPage} OFFSET {$offset}");
         $st->execute($args);
 
-        return $st->fetchAll();
+        return ['items' => $st->fetchAll(), 'total' => $total, 'page' => $page, 'per_page' => $perPage, 'total_pages' => $totalPages];
     }
 
     /** @return array<string, int> */

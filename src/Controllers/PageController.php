@@ -60,12 +60,17 @@ final class PageController
              FROM units WHERE status <> 'nonaktif'",
         )->fetch() ?: [];
 
+        $totalRenters = (int) $db->query('SELECT COUNT(*) FROM renters')->fetchColumn();
         $pendingVerif = (int) $db->query(
             "SELECT COUNT(*) FROM renters WHERE verification IN ('menunggu_verifikasi', 'perlu_cek_manual', 'perlu_perbaikan', 'belum')",
         )->fetchColumn();
 
         $pendingReq = (int) $db->query(
             "SELECT COUNT(*) FROM rentals WHERE status = 'dipesan'",
+        )->fetchColumn();
+
+        $activeRentals = (int) $db->query(
+            "SELECT COUNT(*) FROM rentals WHERE status = 'aktif'",
         )->fetchColumn();
 
         $overdueSt = $db->prepare(
@@ -78,13 +83,17 @@ final class PageController
         $overdue = $overdueSt->fetchAll();
 
         $openAlerts = (int) $db->query('SELECT COUNT(*) FROM alerts WHERE ack_at IS NULL')->fetchColumn();
+        $recentRenters = (new \MotoGuard\Repo\RenterRepo($db, $this->app->privateData()))->paginate('semua', '', 1, 5)['items'];
 
         return (new Page($this->app))->render($req, 'pages/home', 'Dashboard Operasional', 'dashboard', [
             'fleet' => array_map('intval', $fleet),
+            'totalRenters' => $totalRenters,
             'pendingVerif' => $pendingVerif,
             'pendingReq' => $pendingReq,
+            'activeRentals' => $activeRentals,
             'overdue' => $overdue,
             'openAlerts' => $openAlerts,
+            'recentRenters' => $recentRenters,
             'now' => $now,
         ]);
     }

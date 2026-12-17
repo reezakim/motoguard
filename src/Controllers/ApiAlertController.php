@@ -44,38 +44,61 @@ final class ApiAlertController
         return $id > 0 ? $id : null;
     }
 
+    public const STATUS_FILTERS = [
+        'terbuka' => 'Terbuka',
+        'ditangani' => 'Ditangani',
+        'semua' => 'Semua status',
+    ];
+
     /**
      * @return array{0: string, 1: list<mixed>}
      */
-    private function where(string $state, string $severity): array
+    private function where(string $state, string $severity, string $q = ''): array
     {
         $w = ['1 = 1'];
         $a = [];
         if ($state === 'terbuka') {
             $w[] = 'a.ack_at IS NULL';
+        } elseif ($state === 'ditangani') {
+            $w[] = 'a.ack_at IS NOT NULL';
         }
         if (isset(self::SEVERITIES[$severity])) {
             $w[] = 'a.severity = ?';
             $a[] = $severity;
+        }
+        if ($q !== '') {
+            $w[] = '(a.message LIKE ? OR u.plate LIKE ? OR x.code LIKE ?)';
+            array_push($a, "%{$q}%", "%{$q}%", "%{$q}%");
         }
 
         return [implode(' AND ', $w), $a];
     }
 
     /** @return list<array<string, mixed>> */
-    private function list(string $state, string $severity, int $limit = 200): array
+    private function list(string $state, string $severity, int $limit = 200, int $offset = 0, string $q = ''): array
     {
-        [$w, $a] = $this->where($state, $severity);
+        [$w, $a] = $this->where($state, $severity, $q);
         $st = $this->app->db()->prepare(
-            "SELECT a.*, u.plate, u.model, x.code AS rental_code, r.name AS renter_name, us.name AS ack_name
+            "SELECT a.*, u.plate, u.model, x.code AS rental_code, COALESCE(r.name, r.code) AS renter_name, us.name AS ack_name
              FROM alerts a JOIN units u ON u.id = a.unit_id LEFT JOIN rentals x ON x.id = a.rental_id
              LEFT JOIN renters r ON r.id = x.renter_id LEFT JOIN users us ON us.id = a.ack_by
              WHERE {$w} ORDER BY (a.ack_at IS NULL) DESC, FIELD(a.severity, 'kritis', 'bahaya', 'peringatan', 'info'), a.created_at DESC
-             LIMIT {$limit}",
+             LIMIT {$limit} OFFSET {$offset}",
         );
         $st->execute($a);
 
         return $st->fetchAll();
+    }
+
+    private function countFiltered(string $state, string $severity, string $q = ''): int
+    {
+        [$w, $a] = $this->where($state, $severity, $q);
+        $st = $this->app->db()->prepare(
+            "SELECT COUNT(*) FROM alerts a JOIN units u ON u.id = a.unit_id LEFT JOIN rentals x ON x.id = a.rental_id WHERE {$w}",
+        );
+        $st->execute($a);
+
+        return (int) $st->fetchColumn();
     }
 
     /** @return array<string, mixed>|null */
@@ -135,9 +158,14 @@ final class ApiAlertController
 
     public function page(Request $req): Response
     {
-        $state = (string) ($req->query['s'] ?? 'terbuka');
-        $state = in_array($state, ['terbuka', 'semua'], true) ? $state : 'terbuka';
+        $rawState = (string) ($req->query['status'] ?? $req->query['s'] ?? 'terbuka');
+        $state = isset(self::STATUS_FILTERS[$rawState]) ? $rawState : 'terbuka';
         $sev = (string) ($req->query['sev'] ?? '');
+        $q = trim((string) ($req->query['q'] ?? ''));
+        $perPage = 15;
+        $totalItems = $this->countFiltered($state, $sev, $q);
+        $totalPages = max(1, (int) ceil($totalItems / $perPage));
+        $pageNum = min(max(1, (int) ($req->query['page'] ?? 1)), $totalPages);
         $id = (int) ($req->query['id'] ?? 0);
         $detail = $id > 0 ? $this->find($id) : null;
         $counts = $this->app->db()->query(
@@ -147,7 +175,11 @@ final class ApiAlertController
         )->fetch();
 
         return (new Page($this->app))->render($req, 'pages/insiden', 'Insiden Operasional', 'insiden', [
-            'alerts' => $this->list($state, $sev), 'state' => $state, 'sev' => $sev, 'counts' => array_map('intval', $counts ?: []),
+            'alerts' => $this->list($state, $sev, $perPage, ($pageNum - 1) * $perPage, $q),
+            'totalItems' => $totalItems,
+            'page' => $pageNum,
+            'totalPages' => $totalPages,
+            'state' => $state, 'sev' => $sev, 'q' => $q, 'counts' => array_map('intval', $counts ?: []),
             'detail' => $detail, 'log' => $detail !== null ? $this->actions($id) : [],
             'units' => $this->app->db()->query("SELECT id, code, plate, model FROM units WHERE status <> 'nonaktif' ORDER BY code")->fetchAll(),
             'scripts' => ['/assets/js/insiden.js'],

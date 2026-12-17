@@ -85,9 +85,9 @@ final class LocationPrivacyTest extends DbTestCase
             self::assertStringNotContainsString('-6.914567', (string) $blob);
         }
 
-        // Consent tercatat terpisah untuk registration_location & home_location.
+        // Consent tercatat terpisah untuk identitas/privasi, registration_location, dan home_location.
         $consents = self::pdo()->query('SELECT consent_type FROM consent_records ORDER BY id')->fetchAll(\PDO::FETCH_COLUMN);
-        self::assertSame(['registration_location', 'home_location'], $consents);
+        self::assertSame(['identity_documents', 'registration_location', 'home_location'], $consents);
 
         // Update titik rumah membuat versi baru (versi lama is_current = 0).
         [$updSt] = $this->api('POST', '/api/customer/locations/home', [

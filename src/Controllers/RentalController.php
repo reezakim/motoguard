@@ -44,20 +44,37 @@ final class RentalController
         };
     }
 
+    public const STATUS_FILTERS = [
+        'semua' => 'Semua status',
+        'berjalan' => 'Berjalan (Aktif & Pengajuan)',
+        'dipesan' => 'Menunggu / Dipesan',
+        'aktif' => 'Aktif',
+        'telat' => 'Telat',
+        'selesai' => 'Selesai',
+        'batal' => 'Batal',
+    ];
+
     public function page(Request $req): Response
     {
         $now = $this->app->clock()->now();
-        $filter = (string) ($req->query['f'] ?? 'berjalan');
-        $filter = isset(RentalRepo::FILTERS[$filter]) ? $filter : 'berjalan';
+        $rawFilter = (string) ($req->query['status'] ?? $req->query['f'] ?? 'semua');
+        $filter = isset(self::STATUS_FILTERS[$rawFilter]) ? $rawFilter : 'semua';
         $q = trim((string) ($req->query['q'] ?? ''));
+        $from = trim((string) ($req->query['from'] ?? ''));
+        $to = trim((string) ($req->query['to'] ?? ''));
+        $pageNum = max(1, (int) ($req->query['page'] ?? 1));
         $id = (int) ($req->query['id'] ?? 0);
         $isNew = ($req->query['baru'] ?? '') === '1';
         $db = $this->app->db();
+        $paged = $this->repo()->paginate($filter, $q, $now, $from !== '' ? $from : null, $to !== '' ? $to : null, $pageNum, 15);
 
         $vars = [
-            'rentals' => $this->repo()->list($filter, $q, $now),
+            'rentals' => $paged['items'],
+            'totalItems' => $paged['total'],
+            'page' => $paged['page'],
+            'totalPages' => $paged['total_pages'],
             'counts' => $this->repo()->counts($now),
-            'filter' => $filter, 'q' => $q, 'now' => $now, 'isNew' => $isNew,
+            'filter' => $filter, 'q' => $q, 'from' => $from, 'to' => $to, 'now' => $now, 'isNew' => $isNew,
             'detail' => $id > 0 ? $this->repo()->find($id) : null,
             'scripts' => ['/assets/js/sewa.js'],
         ];

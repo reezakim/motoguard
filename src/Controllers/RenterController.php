@@ -18,9 +18,11 @@ use MotoGuard\Repo\RenterRepo;
 final class RenterController
 {
     public const FILTERS = [
-        'semua' => 'Semua',
-        'menunggu' => 'Menunggu verifikasi',
-        'cek' => 'Perlu cek manual',
+        'semua' => 'Semua status',
+        'menunggu_verifikasi' => 'Menunggu verifikasi',
+        'perlu_cek_manual' => 'Perlu cek manual',
+        'perlu_perbaikan' => 'Perlu perbaikan',
+        'lolos' => 'Disetujui (Lolos)',
         'ditolak' => 'Ditolak',
         'blacklist' => 'Blacklist',
     ];
@@ -60,14 +62,23 @@ final class RenterController
 
     public function page(Request $req): Response
     {
-        $filter = (string) ($req->query['f'] ?? 'semua');
-        $filter = isset(self::FILTERS[$filter]) ? $filter : 'semua';
+        $rawFilter = (string) ($req->query['status'] ?? $req->query['f'] ?? 'semua');
+        $filter = match ($rawFilter) {
+            'menunggu' => 'menunggu_verifikasi',
+            'cek' => 'perlu_cek_manual',
+            default => isset(self::FILTERS[$rawFilter]) ? $rawFilter : 'semua',
+        };
         $q = trim((string) ($req->query['q'] ?? ''));
+        $pageNum = max(1, (int) ($req->query['page'] ?? 1));
         $id = (int) ($req->query['id'] ?? 0);
         $detail = $id > 0 ? $this->repo()->find($id) : null;
+        $paged = $this->repo()->paginate($filter, $q, $pageNum, 15);
 
         return (new Page($this->app))->render($req, 'pages/penyewa', 'Penyewa', 'penyewa', [
-            'renters' => $this->repo()->all($filter, $q),
+            'renters' => $paged['items'],
+            'totalItems' => $paged['total'],
+            'page' => $paged['page'],
+            'totalPages' => $paged['total_pages'],
             'counts' => $this->repo()->counts(),
             'filter' => $filter,
             'q' => $q,
