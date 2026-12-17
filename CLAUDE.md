@@ -1,42 +1,41 @@
-# CLAUDE.md — MotoGuard
+# CLAUDE.md: MotoGuard v3
 
-Kamu engineer tunggal proyek ini. Target: aplikasi web monitoring rental motor yang **jalan sungguhan** (live map, aturan R1–R6, alert) dengan data dari **simulator GPS** yang bicara protokol tracker asli (OsmAnd/Traccar). Deploy: Docker Compose di VPS + Cloudflare Tunnel.
+Kamu engineer tunggal. Target v3: aplikasi **khusus admin rental** (model teller). Admin menginput penyewa (scan KTP), mengelola armada ber-foto, membuat sewa, dan melacak **HP penyewa** lewat aplikasi Traccar Client **selama masa sewa saja**. Tidak ada portal penyewa. Deploy: Docker Compose di VPS + Cloudflare Tunnel.
 
-## Hemat token (wajib, baca dulu)
-1. Per sesi baca **hanya**: file ini, `docs/PROGRESS.md`, dan file sprint aktif `docs/sprints/S<n>.md`. Dokumen lain dibuka **per bagian** saat task merujuknya (`grep -n "^## " docs/ARCH.md` lalu baca rentang barisnya).
-2. **Satu sprint per sesi.** Selesai sprint → tulis ringkasan ≤8 baris di PROGRESS.md → berhenti dan katakan "Sprint selesai, jalankan /clear lalu prompt Lanjutkan".
-3. Jangan baca `legacy/` utuh (prototype 44 KB). `grep` bagian yang perlu. **Jangan pernah** buka `legacy/ref/*.pdf`: isinya sudah diringkas di `docs/PRODUCT.md`.
-4. Jangan menampilkan ulang isi file yang baru ditulis. Jangan menjelaskan panjang; laporan cukup poin.
-5. Perintah berisik dipotong: `... 2>&1 | tail -30`. Test: jalankan file test terkait saja; suite penuh hanya di akhir sprint.
-6. Jangan pakai subagent. Jangan riset web kecuali task memintanya.
+## Hemat token (wajib)
+1. Per sesi baca **hanya**: file ini, `docs/PROGRESS.md`, file sprint aktif `docs/sprints/S<n>.md`. Dokumen lain dibuka **per bagian** saat task merujuknya (`grep -n "^## " file` lalu baca rentangnya).
+2. **Satu sprint per sesi.** Selesai: ringkasan ≤8 baris di PROGRESS.md, lalu berhenti: "Sprint selesai, jalankan /clear lalu prompt Lanjutkan".
+3. Jangan buka: `legacy/`, `docs/archive/`, `vendor/`, `public/assets/vendor/`, font, `data/geo/routes/`. Prototipe `docs/design/prototype/*.html` dibaca dengan `grep`/rentang baris, bukan utuh.
+4. Jangan tampilkan ulang isi file yang baru ditulis. Laporan cukup poin.
+5. Output berisik: `... 2>&1 | tail -30`. Test: file terkait saja; suite penuh hanya di akhir sprint.
+6. Tanpa subagent. Riset web hanya bila task memintanya.
 
 ## Mode kerja
-- **Otonom** di dalam sprint: jangan minta konfirmasi antar task. Keputusan kecil → catat 1 baris di `docs/DECISIONS.md`. Berhenti hanya jika terblokir (tulis di PROGRESS.md).
-- Prioritas sumber: `CLAUDE.md` > `docs/sprints/*` > `docs/ARCH.md` > `docs/SIMULATOR.md` > `docs/PRODUCT.md` > `legacy/`.
-- **1 task = 1 commit**, Conventional Commits (`feat(map): ...`). Jangan commit `.env`.
-- **Done** = kode jadi + test terkait lulus + `composer lint` bersih + AC diverifikasi nyata (test/curl/smoke), lalu centang di PROGRESS.md.
-- Akhir sprint: `composer test`, `docker compose -f compose.yaml -f compose.dev.yaml up -d --build`, `scripts/smoke.sh`.
-- Jujur soal status: gagal/ditunda ditulis apa adanya.
+- Otonom di dalam sprint. Keputusan kecil: 1 baris di `docs/DECISIONS.md`. Berhenti hanya bila terblokir (tulis di PROGRESS.md).
+- Prioritas sumber: `CLAUDE.md` > `docs/sprints/*` > `DESIGN.md` + skill `motoguard-ui` > `docs/PRODUCT.md` > `docs/ARCH.md` > kode lama.
+- Kerja di branch `v3-admin`. **1 task = 1 commit** (Conventional Commits). Jangan commit `.env`.
+- Done = kode + test terkait lulus + `composer lint` bersih + AC diverifikasi nyata (test/curl/browser), lalu centang di file sprint.
+- Akhir sprint: `composer test`, `docker compose -f compose.yaml -f compose.dev.yaml up -d --build -V`, `scripts/smoke.sh`.
+- Jujur: gagal atau ditunda ditulis apa adanya.
 
-## Stack (final)
-- PHP 8.5 + Apache (`php:8.5-apache`), **tanpa framework**, PSR-4 `MotoGuard\` di `src/`, Composer hanya untuk autoload + dev tools (PHPUnit, PHPStan, PHP-CS-Fixer).
-- MySQL 8.4 LTS, PDO, migrasi SQL bernomor di `migrations/`.
-- Frontend: template PHP + **vanilla JS ES modules** + CSS sendiri, tanpa build step. Peta: **Leaflet 1.9.4** (di-vendor ke `public/assets/vendor/`), tile CARTO Positron/Dark Matter.
-- Realtime: polling `/api/live?since=` tiap 2 dtk + interpolasi marker di klien.
-- Proses: `app` (Apache), `worker` (aturan berbasis waktu), `simulator` (motor palsu), `db`, `cloudflared`. Satu image untuk app/worker/simulator.
+## Stack (tetap)
+PHP 8.5 + Apache tanpa framework (PSR-4 `MotoGuard\`), MySQL 8.4 + migrasi SQL bernomor, template PHP + vanilla JS ES modules tanpa build step, Leaflet 1.9.4 di-vendor, Docker Compose (`app`, `worker`, `db`, `cloudflared`; `simulator` hanya dev). Dependency front-end baru (tesseract.js, font) **di-vendor** ke `public/assets/vendor/`, tidak pakai CDN.
 
-## UI
-Semua pekerjaan UI **wajib** mengikuti skill `.claude/skills/motoguard-ui/SKILL.md` (muat sebelum menulis CSS/template pertama tiap sesi). Jangan pakai tampilan `legacy/` sebagai acuan visual; legacy hanya acuan konten/fitur.
+## UI (wajib)
+Sebelum menulis CSS/template/JS tampilan: muat skill `.claude/skills/motoguard-ui/SKILL.md` dan baca `DESIGN.md`. Jika plugin **antislop** terpasang, pakai mode `after` di akhir S10 untuk audit. Prototipe acuan ada di `docs/design/prototype/`.
 
-## Sprint
+## Sprint v3
 | # | Fokus | File |
 |---|---|---|
-| S0 | Fondasi: repo, Docker, DB, auth | `docs/sprints/S0.md` |
-| S1 | Ingest OsmAnd + simulator motor | `docs/sprints/S1.md` |
-| S2 | Peta live + design system | `docs/sprints/S2.md` |
-| S3 | Operasional sewa (unit, penyewa R1–R3, sewa, ketersediaan) | `docs/sprints/S3.md` |
-| S4 | Mesin aturan & alert (R4–R6), matikan mesin, replay | `docs/sprints/S4.md` |
-| S5 | Skenario demo, polish, deploy | `docs/sprints/S5.md` |
+| S6 | Reset scope: admin-only, hapus portal penyewa | `docs/sprints/S6.md` |
+| S7 | Data penyewa lengkap: NIK & KK terenkripsi, lampiran dokumen | `docs/sprints/S7.md` |
+| S8 | Scan KTP di browser (Tesseract.js self-host) | `docs/sprints/S8.md` |
+| S9 | Pelacakan HP penyewa via Traccar Client selama sewa | `docs/sprints/S9.md` |
+| S10 | UI baru Arah A + foto motor + kondisi layar | `docs/sprints/S10.md` |
+| S11 | QA, hardening, deploy | `docs/sprints/S11.md` |
 
 ## Keamanan minimum (selalu)
-Prepared statement; escape output (`e()`); CSRF di semua POST sesi; cookie `HttpOnly; Secure(prod); SameSite=Lax`; `password_hash` argon2id; NIK disimpan HMAC + versi tersamar, tidak pernah utuh di UI/log; data seed **sintetis** saja; endpoint `/api/demo/*` hanya aktif jika `DEMO_MODE=true`.
+Prepared statement; escape output; CSRF di semua POST; MFA admin tetap; **NIK & KK disimpan terenkripsi AES-256-GCM (bisa dibaca admin) + HMAC untuk pencarian duplikat**, tidak pernah polos di DB, log, atau URL; dokumen terenkripsi di luar webroot; setiap buka NIK utuh/dokumen dicatat di audit log; data seed sintetis; `/ingest/*` hanya menerima perangkat yang terikat ke sewa **aktif**.
+
+## Prompt "Lanjutkan"
+Baca `docs/PROGRESS.md`, ambil sprint aktif dan task berikutnya, kerjakan sampai sprint selesai. Di akhir sprint perbarui baris "Sprint aktif" dan "Task berikutnya" ke sprint selanjutnya.
