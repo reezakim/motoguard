@@ -59,7 +59,7 @@ $link = static fn(array $over): string => '/penyewa' . (($p = array_filter($over
             [$pc, $pl] = $verif[$r['verification']] ?? ['off', $r['verification']]; ?>
           <tr<?= $detail !== null && (int) $detail['id'] === (int) $r['id'] ? ' aria-current="true"' : '' ?>>
             <td class="mono"><?= e($r['code']) ?></td>
-            <td><?= e($r['name']) ?></td>
+            <td><?= e($r['name']) ?><?php if ($r['nik_needs_refill'] ?? false) { ?> <span class="pill pill--warn">NIK perlu diisi ulang</span><?php } ?></td>
             <td class="mono muted hide-split"><?= e($r['nik_masked']) ?></td>
             <td class="mono muted hide-split"><?= e($r['phone_masked']) ?></td>
             <td>
@@ -90,8 +90,11 @@ $link = static fn(array $over): string => '/penyewa' . (($p = array_filter($over
             <span class="field__error" data-error-for="name" hidden></span></label>
           <label class="field span-2"><span class="field__label">NIK</span>
             <input class="input input--mono" name="nik" inputmode="numeric" maxlength="20" autocomplete="off" placeholder="16 digit" required>
-            <span class="field__hint">Tidak disimpan utuh: hanya sidik HMAC dan versi tersamar.</span>
+            <span class="field__hint">Disimpan terenkripsi. Di layar tampil tersamar.</span>
             <span class="field__error" data-error-for="nik" hidden></span></label>
+          <label class="field span-2"><span class="field__label">Nomor KK (opsional)</span>
+            <input class="input input--mono" name="kk" inputmode="numeric" maxlength="20" autocomplete="off" placeholder="16 digit">
+            <span class="field__error" data-error-for="kk" hidden></span></label>
           <label class="field"><span class="field__label">Tanggal lahir</span>
             <input class="input" type="date" name="birth_date" required>
             <span class="field__error" data-error-for="birth_date" hidden></span></label>
@@ -101,6 +104,8 @@ $link = static fn(array $over): string => '/penyewa' . (($p = array_filter($over
               <label class="check"><input type="radio" name="gender" value="P">Perempuan</label>
             </div>
             <span class="field__error" data-error-for="gender" hidden></span></fieldset>
+          <?php $ktpValues = [];
+        include dirname(__DIR__) . '/partials/ktp-fields.php'; ?>
           <label class="field"><span class="field__label">No HP / WhatsApp</span>
             <input class="input" name="phone" inputmode="tel" autocomplete="off" placeholder="0812…" required>
             <span class="field__error" data-error-for="phone" hidden></span></label>
@@ -134,6 +139,7 @@ $link = static fn(array $over): string => '/penyewa' . (($p = array_filter($over
         <div class="btn-row">
           <?php if ((bool) $d['blacklisted']) { ?><span class="pill pill--critical"><?= icon('ban', 'icon--sm') ?>Blacklist</span><?php } ?>
           <span class="pill pill--<?= $pc ?>"><?= e($pl) ?></span>
+          <?php if ($d['nik_needs_refill'] ?? false) { ?><span class="pill pill--warn">NIK perlu diisi ulang</span><?php } ?>
           <span class="muted">Skor risiko <b class="num<?= (int) $d['risk_score'] >= 50 ? ' bad' : '' ?>"><?= (int) $d['risk_score'] ?></b></span>
         </div>
         <?php if (($d['verification_note'] ?? '') !== '') { ?>
@@ -141,11 +147,35 @@ $link = static fn(array $over): string => '/penyewa' . (($p = array_filter($over
         <?php } ?>
         <dl class="dl">
           <dt>NIK</dt><dd class="mono"><?= e($d['nik_masked']) ?></dd>
+          <dt>No KK</dt><dd class="mono"><?= $d['kk_masked'] !== null ? e($d['kk_masked']) : '<span class="muted">-</span>' ?></dd>
           <dt>No HP</dt><dd class="mono"><?= e($d['phone_masked']) ?></dd>
           <dt>Lahir</dt><dd><?= e((new DateTimeImmutable($d['birth_date']))->format('d/m/Y')) ?> · <?= $d['gender'] === 'P' ? 'Perempuan' : 'Laki-laki' ?></dd>
           <dt>SIM C</dt><dd><?= $d['sim_valid_until'] !== null ? 's.d. ' . e((new DateTimeImmutable($d['sim_valid_until']))->format('d/m/Y')) : '<span class="muted">-</span>' ?></dd>
+          <?php foreach (['address_ktp' => 'Alamat KTP', 'rt_rw' => 'RT/RW', 'kel_desa' => 'Kel/Desa', 'kecamatan' => 'Kecamatan', 'religion' => 'Agama', 'occupation' => 'Pekerjaan'] as $k => $label) {
+              if ($d[$k] !== '') { ?>
+          <dt><?= e($label) ?></dt><dd><?= e($d[$k]) ?></dd>
+          <?php }
+              } ?>
           <dt>Terdaftar</dt><dd><?= e(wib($d['created_at'], 'd M Y')) ?></dd>
         </dl>
+
+        <details class="danger-zone"<?= ($d['nik_needs_refill'] ?? false) ? ' open' : '' ?>>
+          <summary class="btn"><?= icon('pencil') ?>Lengkapi identitas</summary>
+          <form class="form" data-api="/api/admin/renters/<?= (int) $d['id'] ?>/identity" data-redirect="reload" data-toast="Identitas disimpan" novalidate>
+            <p class="notice notice--danger" data-form-error hidden role="alert"></p>
+            <div class="form-grid">
+              <label class="field span-2"><span class="field__label">NIK</span>
+                <input class="input input--mono" name="nik" inputmode="numeric" maxlength="20" autocomplete="off" placeholder="Kosongkan bila tidak diubah">
+                <span class="field__error" data-error-for="nik" hidden></span></label>
+              <label class="field span-2"><span class="field__label">Nomor KK</span>
+                <input class="input input--mono" name="kk" inputmode="numeric" maxlength="20" autocomplete="off" placeholder="Kosongkan bila tidak diubah">
+                <span class="field__error" data-error-for="kk" hidden></span></label>
+              <?php $ktpValues = $d;
+        include dirname(__DIR__) . '/partials/ktp-fields.php'; ?>
+            </div>
+            <button class="btn btn--primary" type="submit">Simpan identitas</button>
+          </form>
+        </details>
 
         <?php if ($d['verification'] === 'lolos' && !(bool) $d['blacklisted']) { ?>
           <a class="btn btn--primary" href="/sewa?baru=1&amp;renter=<?= (int) $d['id'] ?>"><?= icon('receipt') ?>Buat sewa</a>

@@ -33,6 +33,10 @@ if (form) {
           <li>${icon(c.ok ? 'check' : 'x', `icon--sm ${c.ok ? 'ok' : 'bad'}`)}<span>${esc(c.message)}</span></li>`).join('')}
         </ul>
       </div>`).join('');
+    const dup = data.duplicate;
+    if (dup) {
+      rulesEl.insertAdjacentHTML('afterbegin', `<p class="notice notice--danger">NIK ini sudah terdaftar. <a href="/penyewa?id=${Number(dup.id)}">Buka ${esc(dup.code)} (${esc(dup.name)})</a></p>`);
+    }
   };
 
   const run = async () => {

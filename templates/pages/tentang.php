@@ -23,7 +23,7 @@ declare(strict_types=1);
       <li><b>Tidak ada GPS fisik kendaraan.</b> MotoGuard tidak melacak pergerakan motor selama masa sewa dan tidak menyediakan kontrol mesin jarak jauh.</li>
       <li><b>Lokasi penyewa bersifat statis.</b> Peta admin hanya menampilkan lokasi cabang rental, titik lokasi pendaftaran (one-shot dengan izin penyewa), dan titik rumah yang dipilih/dinyatakan penyewa.</li>
       <li><b>Verifikasi manual.</b> Dokumen KTP, SIM C, dan selfie disimpan terenkripsi di private storage di luar webroot dan diperiksa secara manual oleh petugas berwenang.</li>
-      <li><b>Aturan risiko (R1–R3, R6).</b> NIK disimpan hanya sebagai HMAC + masked (tanpa plaintext). Skor risiko hanya berasal dari keterlambatan berbasis waktu pengembalian dan catatan petugas yang dapat dibuktikan (ambang saran blacklist: <?= $threshold ?>).</li>
+      <li><b>Aturan risiko (R1–R3, R6).</b> NIK dan nomor KK disimpan terenkripsi (AES-256-GCM), ditambah HMAC untuk mendeteksi data ganda; di layar tampil tersamar. Skor risiko hanya berasal dari keterlambatan berbasis waktu pengembalian dan catatan petugas yang dapat dibuktikan (ambang saran blacklist: <?= $threshold ?>).</li>
       <li><b>Ringkasan basis data:</b> <?= (int) $counts['units'] ?> unit · <?= (int) $counts['renters'] ?> penyewa · <?= (int) $counts['rentals'] ?> transaksi.</li>
     </ul>
   </section>

@@ -108,17 +108,26 @@ final class RenterTest extends DbTestCase
         $this->login();
         $this->existing('PNY-001', $this->nik(), '081200000001');
         [, $check] = $this->api('POST', '/api/renters/check', $this->form());
-        self::assertSame('perlu_cek_manual', $check['result']);
+        self::assertSame('ditolak', $check['result']);
         self::assertSame(['R1' => 'ok', 'R2' => 'gagal', 'R3' => 'ok'], $this->rules($check));
         self::assertStringStartsWith('NIK sudah dipakai PNY-001', $check['rules'][1]['checks'][0]['message']);
     }
 
-    public function testR3BlacklistMatchIsRejected(): void
+    public function testR3BlacklistedNikCannotBeRegisteredAgain(): void
     {
         $this->login();
         $this->existing('PNY-001', $this->nik(), '081200000001', true);
         [, $check] = $this->api('POST', '/api/renters/check', $this->form());
         self::assertSame(['R1' => 'ok', 'R2' => 'ok', 'R3' => 'gagal'], $this->rules($check));
+        [$st, $body] = $this->api('POST', '/api/renters', $this->form());
+        self::assertSame(422, $st);
+        self::assertStringContainsString('blacklist', $body['error']['fields']['nik']);
+    }
+
+    public function testR3BlacklistedPhoneIsSavedAsRejected(): void
+    {
+        $this->login();
+        $this->existing('PNY-001', '3273011403900001', '081299887766', true);
         [$st, $body] = $this->api('POST', '/api/renters', $this->form());
         self::assertSame(201, $st);
         self::assertSame('ditolak', $body['result']);
