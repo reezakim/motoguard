@@ -66,7 +66,8 @@ Sprint aktif: **S9** · Task berikut: **S9-01**
 - Jadi: Tesseract.js 7 lokal (`scripts/vendor-tesseract.sh`), kamera/berkas → canvas → OCR → form dengan tanda "dari scan"/"Periksa", cek silang NIK, simpan foto sebagai lampiran (opsional), form dua kolom. Perbaikan lama: `home.js` error saat armada kosong.
 - Test: 218 PHP + 7 `node --test tests/js/*.test.mjs` (Node via Docker) lulus, lint bersih, smoke hijau (`motoguard-dev`); Chromium: hanya menghubungi localhost, kamera palsu, simpan + lampiran, 390 px.
 - Akurasi, 3 spesimen BUATAN (lurus, miring+bayangan, kecil+buram): NIK/nama/lahir/gender/kel/agama/pekerjaan 3/3; alamat, RT/RW, kecamatan 2/3 (gagal di yang buram). 3–5 dtk per scan.
-- Belum: diuji dengan foto KTP asli dan kamera HP sungguhan (akurasi nyata kemungkinan lebih rendah); izin kamera ditolak diuji dengan stub; tempat lahir tidak disimpan; produksi belum di-deploy.
+- Belum: diuji dengan foto KTP asli dan kamera HP sungguhan (akurasi nyata kemungkinan lebih rendah); izin kamera ditolak diuji dengan stub; tempat lahir tidak disimpan.
+- Produksi: di-deploy 2026-12-17 (smoke hijau, scan spesimen lewat domain 10 isian; image lama `motoguard-app:pra-s8`). Aset kini berversi di path (cache Cloudflare). Tes PHP menjadi 219.
 - Coba (dev): http://localhost:8080/penyewa?baru=1 → "Scan KTP" atau unggah foto.
 
 ## Blocker
