@@ -161,6 +161,56 @@ final class Auth
         $this->recordAudit($userId, 'reauth_success', 'auth', $userId, 'success', null);
     }
 
+    public const MIN_PASSWORD = 12;
+
+    /** Ganti kata sandi akun yang sedang masuk. Sesi ini tetap masuk; sesi lain keluar. */
+    public function changePassword(string $current, string $new, string $confirm, string $ip): void
+    {
+        $user = $this->user() ?? throw HttpException::unauthorized();
+        $userId = (int) $user['id'];
+        $key = 'pwd:' . $userId;
+        $retry = $this->lockedFor($key, $ip);
+        if ($retry > 0) {
+            throw HttpException::tooManyRequests($retry, 'Terlalu banyak percobaan salah. Coba lagi dalam ' . (int) ceil($retry / 60) . ' menit.');
+        }
+        $st = $this->db->prepare('SELECT password_hash FROM users WHERE id = ?');
+        $st->execute([$userId]);
+        $hash = $st->fetchColumn();
+        if (!is_string($hash) || !password_verify($current, $hash)) {
+            $this->db->prepare('INSERT INTO login_attempts (ip, email, at) VALUES (?, ?, ?)')->execute([$ip, $key, $this->now()]);
+            $this->recordAudit($userId, 'password_change_failed', 'auth', $userId, 'failure', 'wrong_password');
+            throw HttpException::validation(['current_password' => 'Kata sandi sekarang salah.']);
+        }
+        $len = mb_strlen($new);
+        $errors = [];
+        if ($len < self::MIN_PASSWORD) {
+            $errors['new_password'] = sprintf('Kata sandi baru minimal %d karakter, sekarang %d.', self::MIN_PASSWORD, $len);
+        } elseif ($len > 200) {
+            $errors['new_password'] = 'Kata sandi baru maksimal 200 karakter.';
+        } elseif ($new === $current) {
+            $errors['new_password'] = 'Kata sandi baru harus berbeda dari yang sekarang.';
+        } elseif ($new !== $confirm) {
+            $errors['new_password_confirm'] = 'Ulangi kata sandi baru persis sama.';
+        }
+        if ($errors !== []) {
+            throw HttpException::validation($errors);
+        }
+        $this->db->prepare('DELETE FROM login_attempts WHERE email = ?')->execute([$key]);
+        // Dipotong ke detik penuh: sesi ini (auth_login_at = detik yang sama) tetap sah,
+        // sesi yang masuk di detik-detik sebelumnya dianggap kedaluwarsa oleh user().
+        $now = $this->clock->now();
+        $changedAt = $now->setTime((int) $now->format('H'), (int) $now->format('i'), (int) $now->format('s'));
+        $this->db->prepare('UPDATE users SET password_hash = ?, password_changed_at = ? WHERE id = ?')
+            ->execute([self::hash($new), $changedAt->format('Y-m-d H:i:s.v'), $userId]);
+        $nowTs = $changedAt->getTimestamp();
+        $this->session->regenerate();
+        $this->session->set('auth_login_at', $nowTs);
+        $this->session->set('auth_last_active', $nowTs);
+        $this->session->set('reauth_at', $nowTs);
+        $this->cached = null;
+        $this->recordAudit($userId, 'password_changed', 'auth', $userId, 'success', null);
+    }
+
     public function hasRecentReauth(): bool
     {
         $reauthAt = $this->session->get('reauth_at');
@@ -225,7 +275,7 @@ final class Auth
         if (!is_int($id)) {
             return null;
         }
-        $st = $this->db->prepare('SELECT id, email, name, role, renter_id, permissions FROM users WHERE id = ?');
+        $st = $this->db->prepare('SELECT id, email, name, role, renter_id, permissions, password_changed_at FROM users WHERE id = ?');
         $st->execute([$id]);
         $u = $st->fetch();
         if (!is_array($u)) {
@@ -246,6 +296,15 @@ final class Auth
 
         $loginAt = $this->session->get('auth_login_at');
         $lastActive = $this->session->get('auth_last_active');
+        // Sesi yang masuk sebelum kata sandi diganti (di perangkat lain) tidak lagi sah.
+        $changedAt = $u['password_changed_at'] ?? null;
+        if (is_int($loginAt) && is_string($changedAt)
+            && $loginAt < (new \DateTimeImmutable($changedAt, new \DateTimeZone('UTC')))->getTimestamp()) {
+            $this->recordAudit($user['id'], 'session_revoked_password_change', 'auth', $user['id'], 'denied', null);
+            $this->logout();
+
+            return null;
+        }
         if (is_int($loginAt) && ($nowTs - $loginAt) > $absLimit) {
             $this->recordAudit($user['id'], 'session_expired_absolute', 'auth', $user['id'], 'denied', null);
             $this->logout();

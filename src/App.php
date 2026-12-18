@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MotoGuard;
 
 use MotoGuard\Auth\Auth;
+use MotoGuard\Controllers\AccountController;
 use MotoGuard\Controllers\AdminDocumentController;
 use MotoGuard\Controllers\AdminLocationController;
 use MotoGuard\Controllers\ApiAlertController;
@@ -184,6 +185,8 @@ final class App
         $r->post('/api/admin/mfa/disable', [MfaController::class, 'disable'], $staffReauthPost);
         $r->get('/_ui', [PageController::class, 'ui'], $staffGet);
         $r->get('/tentang', [PageController::class, 'about'], $staffGet);
+        $r->get('/akun', [AccountController::class, 'page'], $staffGet);
+        $r->post('/api/account/password', [AccountController::class, 'password'], $staffPost);
         $r->post('/api/alerts', [ApiAlertController::class, 'create'], $staffPost);
         $r->post('/api/alerts/{id:\d+}/ack', [ApiAlertController::class, 'ack'], $staffPost);
         $r->post('/api/alerts/{id:\d+}/escalate', [ApiAlertController::class, 'escalate'], $staffPost);
