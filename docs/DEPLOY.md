@@ -33,8 +33,14 @@ Buat **Cache Rule** di Cloudflare untuk hostname MotoGuard:
 ## 3. Build, Migrasi & Backfill Data Privat
 
 ```bash
+# Sebelum deploy: tandai image yang sedang jalan (jalan pulang) dan backup (bagian 5).
+docker tag motoguard-app:latest motoguard-app:pra-$(date +%Y%m%d)
+scripts/backup.sh
+
 docker compose -f compose.yaml up -d --build
-# Migrasi 001..009 dijalankan otomatis oleh entrypoint saat RUN_MIGRATIONS=true.
+# Migrasi 001..013 dijalankan otomatis oleh entrypoint saat RUN_MIGRATIONS=true.
+# Jalan pulang: kembalikan tag image (docker tag motoguard-app:pra-<tanggal> motoguard-app:latest) lalu
+# `docker compose -f compose.yaml up -d`. Migrasi hanya menambah kolom/tabel, jadi image lama tetap jalan di skema baru.
 
 # Jika ada data penyewa legacy dari versi sebelum Phase 3:
 # 1) Wajib dry-run terlebih dahulu:
@@ -71,7 +77,9 @@ COMPOSE_FILES="-f compose.yaml" scripts/smoke.sh https://motoguard.<domain>
 
 Pastikan:
 - `docker compose -f compose.yaml ps` hanya menjalankan `db`, `app`, `worker`, `cloudflared` (tidak ada `simulator`).
-- `/ingest/osmand`, `/api/live`, `/replay`, `/api/units/1/engine`, `/demo`, dan `/rekap` semuanya mengembalikan `404`.
+- Dengan `GPS_TRACKING=true`, `/ingest/osmand` menerima paket hanya dari HP yang terikat ke sewa aktif (ID tak dikenal atau sewa selesai → `404`). Dengan `GPS_TRACKING=false`, `/ingest/osmand`, `/api/live`, dan `/replay` mengembalikan `404`.
+- `/demo`, `/rekap`, `/register`, dan kontrol mesin jarak jauh selalu `404`.
+- Buka satu sewa dengan "Lacak HP penyewa": Server URL di panel harus berupa domain publik yang benar (diambil dari `APP_URL`).
 - Volume `private_uploads` memiliki permission `700` milik `www-data` dan tidak dapat diakses dari URL publik.
 
 ## 7. Kunci enkripsi: simpan, rotasi, risiko kehilangan
