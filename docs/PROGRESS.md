@@ -1,5 +1,5 @@
 # PROGRESS
-Sprint aktif: **S11** · Task berikut: **S11-01** (S9-07 uji HP sungguhan masih menunggu)
+Sprint aktif: **semua sprint v3 selesai** · Task berikut: **S9-07** (uji HP sungguhan; setelah `APP_URL` prod diperbaiki) lalu merge `v3-admin` → `main` atas persetujuan pemilik
 (Perbarui 2 baris di atas setiap selesai task. Centang task di file sprint-nya, bukan di sini.)
 
 ## Ringkasan per sprint (≤8 baris per sprint: jadi, ditunda, cara coba)
@@ -82,6 +82,13 @@ Sprint aktif: **S11** · Task berikut: **S11-01** (S9-07 uji HP sungguhan masih 
 - Test: 239 lulus, lint bersih, smoke hijau (`motoguard-dev`); Chromium 1366: armada, dashboard, form/detail penyewa, sewa (peta + rute 12 titik + dialog), gagal-muat lokasi/ketersediaan, console bersih. Cek grep skill (hex, emoji, gradien, `style=`) kosong.
 - Belum: prototipe `docs/design/prototype/` tidak ada di repo, jadi "sesuai prototipe" dinilai terhadap DESIGN.md. Audit antislop mode `after` tidak jalan (server MCP gagal terhubung); hanya cek grep. Orientasi EXIF foto motor tidak dikoreksi. Produksi belum di-deploy ulang (migrasi 013 menyusul saat deploy).
 - Coba (dev): http://localhost:8080/armada?edit=ID → "Foto motor"; `/` untuk dashboard.
+
+### S11: QA, pengerasan, deploy (selesai 2026-12-18)
+- Jadi: klik-tembus 20/20 langkah di 1366 dan 390 px (scan KTP → lampiran → sewa + lacak HP → posisi → kembali → ingest ditolak 404), pemeriksaan keamanan (0 NIK polos di DB/log/respons, CSRF, rate limit login 429, header), dokumen kunci + rotasi di DEPLOY.md bagian 7, backup + restore drill diuji, CSP tidak lagi duplikat.
+- Test: 239 PHP + 7 JS lulus, lint bersih, smoke hijau (dev dan prod lewat https://motoguard.sangkat.web.id). Prod di-deploy: migrasi 012 + 013, image lama `motoguard-app:pra-s11`.
+- Sisa risiko (S11.md): ingest tanpa batas per-IP untuk ID tak dikenal; ID perangkat di log akses selama sewa; hapus lunak dokumen menyisakan berkas terenkripsi; belum ada skrip enkripsi ulang untuk rotasi kunci.
+- **Perlu tindakan pemilik:** (1) ganti `APP_URL` di `.env` prod ke `https://motoguard.sangkat.web.id` lalu `docker compose -f compose.yaml up -d` (kini masih nekahost.com, QR Traccar salah); (2) isi `BACKUP_AGE_RECIPIENT` dan pasang `age` di host sebelum cron backup; (3) uji HP sungguhan (S9-07) dan foto KTP asli; (4) setujui merge `v3-admin` → `main`.
+- Belum: tabel Penyewa di 390 px tergulir di dalam kartu (kolom "Skor risiko" terpotong); skill `/security-review` gagal (repo tanpa `origin/HEAD`), diganti tinjauan manual.
 
 ## Blocker
 - `docs/design/prototype/` belum ada di repo (dibutuhkan S10).
