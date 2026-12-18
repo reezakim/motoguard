@@ -291,6 +291,23 @@ final class PhoneTrackingTest extends DbTestCase
         self::assertSame(3, $this->scalar("SELECT COUNT(*) FROM alert_actions WHERE action = 'sinyal_kembali'"));
     }
 
+    public function testLocationMapShowsLastPhonePositionOnlyWhileTracked(): void
+    {
+        $rental = $this->rent();
+        $this->ping($this->phoneId(), ['batt' => '64'], -6.91, 107.61);
+
+        [$st, $body] = $this->api('GET', '/api/admin/locations?type=phone');
+        self::assertSame(200, $st);
+        self::assertCount(1, $body['phones']);
+        $h = $body['phones'][0];
+        self::assertSame([$rental, -6.91, 107.61, 64], [$h['rental_id'], $h['lat'], $h['lng'], $h['battery']]);
+        self::assertSame([], $body['points'], 'filter HP saja');
+        self::assertSame([], $this->api('GET', '/api/admin/locations?status=menunggu')[1]['phones']);
+
+        self::pdo()->exec("UPDATE devices SET revoked_at = '2026-12-09 09:00:00'");
+        self::assertSame([], $this->api('GET', '/api/admin/locations')[1]['phones'], 'pelacakan berhenti → hilang dari peta');
+    }
+
     public function testWorkerStillFlagsOverdueForUntrackedRentalWhenGpsOn(): void
     {
         $this->rent(false);
