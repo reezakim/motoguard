@@ -90,6 +90,12 @@ Sprint aktif: **semua sprint v3 selesai** · Task berikut: **S9-07** (uji HP sun
 - **Perlu tindakan pemilik:** (1) ganti `APP_URL` di `.env` prod ke `https://motoguard.sangkat.web.id` lalu `docker compose -f compose.yaml up -d` (kini masih nekahost.com, QR Traccar salah); (2) isi `BACKUP_AGE_RECIPIENT` dan pasang `age` di host sebelum cron backup; (3) uji HP sungguhan (S9-07) dan foto KTP asli; (4) setujui merge `v3-admin` → `main`.
 - Belum: tabel Penyewa di 390 px tergulir di dalam kartu (kolom "Skor risiko" terpotong); skill `/security-review` gagal (repo tanpa `origin/HEAD`), diganti tinjauan manual.
 
+### Pasca-S11: permintaan pemilik (2026-12-18)
+- Jadi: teks login tanpa "portal penyewa"; halaman /akun + ganti kata sandi (sesi lain keluar); hapus penyewa oleh admin (hapus total atau anonimkan bila ada riwayat); form tidak mengulang "Data tidak valid". Migrasi 014.
+- Test: RenterDeleteTest 4, AccountTest 4, tes terkait lulus, lint bersih; Chromium 1366/390: ganti sandi, hapus kedua mode, console bersih.
+- QR Traccar dicek terhadap kode traccar-client: tautan https → Server URL = origin+path, `id`/`interval`/`accuracy` dari query. Format JSON Traccar Client 9 sudah diparse.
+- Belum: deploy ke prod (diblokir pemeriksa otomatis, menunggu izin pemilik).
+
 ## Blocker
 - `docs/design/prototype/` belum ada di repo (dibutuhkan S10).
 
