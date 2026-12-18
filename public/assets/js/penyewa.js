@@ -1,5 +1,5 @@
 // Verifikasi penyewa R1–R3 live: setiap isian berubah → POST /api/renters/check (debounce 300 ms).
-import { api, ApiError, esc, icon, showFieldErrors, toast } from './app.js';
+import { api, ApiError, askReauth, esc, guarded, icon, showFieldErrors, toast } from './app.js';
 
 const form = document.getElementById('renter-form');
 if (form) {
@@ -63,43 +63,7 @@ if (form) {
   gate();
 }
 
-// ---- konfirmasi ulang + buka NIK/KK ----
-const dialog = document.querySelector('[data-reauth]');
-
-/** Buka dialog; true setelah server menerima, false bila dibatalkan. */
-const askReauth = () => new Promise((resolve) => {
-  const f = dialog.querySelector('form');
-  const error = dialog.querySelector('[data-reauth-error]');
-  let ok = false;
-  f.reset();
-  error.hidden = true;
-  f.onsubmit = async (ev) => {
-    ev.preventDefault();
-    try {
-      const data = await api('/api/auth/reauth', { method: 'POST', body: { password: f.elements.password.value, mfa_code: f.elements.mfa_code.value } });
-      document.querySelector('meta[name="csrf-token"]').content = data.csrf;
-      ok = true;
-      dialog.close();
-    } catch (err) {
-      error.textContent = Object.values(err.fields ?? {})[0] ?? err.message;
-      error.hidden = false;
-    }
-  };
-  dialog.querySelector('[data-reauth-cancel]').onclick = () => dialog.close();
-  dialog.onclose = () => resolve(ok);
-  dialog.showModal();
-});
-
-/** Jalankan aksi; bila server minta konfirmasi ulang, tanyakan lalu ulangi sekali. */
-const guarded = async (action) => {
-  try {
-    return await action();
-  } catch (err) {
-    if (err.code !== 'REAUTH_REQUIRED' && err.code !== 'MFA_REQUIRED') throw err;
-    return (await askReauth()) ? action() : null;
-  }
-};
-
+// ---- buka NIK/KK ----
 const revealBtn = document.querySelector('[data-reveal]');
 if (revealBtn) {
   const note = document.querySelector('[data-reveal-note]');

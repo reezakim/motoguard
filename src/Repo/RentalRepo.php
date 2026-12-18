@@ -178,4 +178,44 @@ final class RentalRepo
 
         return sprintf('TRX-%s-%04d', $now->format('Y'), $max + 1);
     }
+
+    /**
+     * Hapus transaksi yang tidak aktif beserta jejak HP penyewa (perangkat, posisi) dan alertnya.
+     * risk_events tidak ikut hilang (FK SET NULL) agar skor risiko penyewa tidak bisa "dicuci".
+     *
+     * @return array{positions: int, alerts: int}
+     */
+    public function delete(int $id): array
+    {
+        $this->db->beginTransaction();
+        try {
+            $st = $this->db->prepare("SELECT id FROM devices WHERE rental_id = ? AND kind = 'phone'");
+            $st->execute([$id]);
+            $devices = array_map('strval', $st->fetchAll(PDO::FETCH_COLUMN));
+            $positions = 0;
+            if ($devices !== []) {
+                $in = implode(',', array_fill(0, count($devices), '?'));
+                $range = $this->db->prepare("SELECT unit_id, MIN(recorded_at) a, MAX(recorded_at) b FROM positions WHERE device_id IN ({$in}) GROUP BY unit_id");
+                $range->execute($devices);
+                foreach ($range->fetchAll() as $r) {
+                    // Posisi terakhir unit yang berasal dari HP ini ikut dikosongkan.
+                    $this->db->prepare('UPDATE unit_live SET lat = NULL, lng = NULL, battery = NULL, recorded_at = NULL WHERE unit_id = ? AND recorded_at BETWEEN ? AND ?')
+                        ->execute([$r['unit_id'], $r['a'], $r['b']]);
+                }
+                $del = $this->db->prepare("DELETE FROM positions WHERE device_id IN ({$in})");
+                $del->execute($devices);
+                $positions = $del->rowCount();
+                $this->db->prepare("DELETE FROM devices WHERE id IN ({$in})")->execute($devices);
+            }
+            $al = $this->db->prepare('DELETE FROM alerts WHERE rental_id = ?');
+            $al->execute([$id]);
+            $this->db->prepare('DELETE FROM rentals WHERE id = ?')->execute([$id]);
+            $this->db->commit();
+        } catch (\Throwable $e) {
+            $this->db->rollBack();
+            throw $e;
+        }
+
+        return ['positions' => $positions, 'alerts' => $al->rowCount()];
+    }
 }

@@ -7,6 +7,7 @@ namespace MotoGuard\Controllers;
 use MotoGuard\App;
 use MotoGuard\Domain\Availability;
 use MotoGuard\Domain\Fees;
+use MotoGuard\Http\Bulk;
 use MotoGuard\Http\HttpException;
 use MotoGuard\Http\Page;
 use MotoGuard\Http\Request;
@@ -263,6 +264,56 @@ final class RentalController
         $this->app->audit()->record($actorId, 'rental_cancelled', 'rental', $r['id'], 'success', null);
 
         return Response::json(['ok' => true, 'id' => (int) $r['id']]);
+    }
+
+    /** Hapus satu transaksi non-aktif. Admin + konfirmasi ulang; wajib mengetik kode transaksi. */
+    public function delete(Request $req): Response
+    {
+        $r = $this->repo()->find((int) $req->param('id')) ?? throw HttpException::notFound('Transaksi tidak ditemukan');
+        if (strtoupper($req->str('confirm')) !== (string) $r['code']) {
+            throw HttpException::validation(['confirm' => "Ketik {$r['code']} persis untuk menghapus."]);
+        }
+
+        return Response::json(['ok' => true, 'id' => (int) $r['id']] + $this->deleteOne($r, (int) $req->attrs['user']['id']));
+    }
+
+    public function bulkDelete(Request $req): Response
+    {
+        $ids = Bulk::ids($req);
+        Bulk::confirmDelete($req);
+        $actor = (int) $req->attrs['user']['id'];
+
+        return Bulk::run(
+            $ids,
+            function (int $id) use ($actor): array {
+                $r = $this->repo()->find($id) ?? throw HttpException::notFound('Sudah tidak ada.');
+
+                return ['label' => (string) $r['code'], 'result' => 'dihapus'] + $this->deleteOne($r, $actor);
+            },
+            fn(int $id): string => (string) ($this->repo()->find($id)['code'] ?? "#{$id}"),
+        );
+    }
+
+    /**
+     * @param array<string, mixed> $r
+     *
+     * @return array{positions: int, alerts: int}
+     */
+    private function deleteOne(array $r, int $actor): array
+    {
+        if ($r['status'] === 'aktif') {
+            throw HttpException::conflict('Sewa sedang berjalan. Tandai kembali dulu, baru bisa dihapus.');
+        }
+        $res = $this->repo()->delete((int) $r['id']);
+        $this->app->audit()->record($actor, 'rental_deleted', 'rental', (int) $r['id'], 'success', sprintf(
+            'code=%s;status=%s;positions=%d;alerts=%d',
+            $r['code'],
+            $r['status'],
+            $res['positions'],
+            $res['alerts'],
+        ));
+
+        return $res;
     }
 
     /** Pratinjau biaya pengembalian operasional non-GPS (waktu, status bayar, kondisi, biaya tambahan manual). */

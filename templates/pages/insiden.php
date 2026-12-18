@@ -51,11 +51,23 @@ $link = static fn(array $over): string => '/insiden' . (($p = array_filter($over
       <?php if ($alerts === []) { ?>
         <div class="empty"><?= icon('shield-check') ?><?= $q !== '' || $state !== 'terbuka' ? 'Tidak ada insiden yang cocok dengan filter ini.' : 'Tidak ada insiden terbuka.' ?></div>
       <?php } else { ?>
-      <table class="table">
-        <thead><tr><th>Waktu</th><th>Tingkat</th><th>Kejadian</th><th class="hide-split">Penyewa</th><th>Status</th><th></th></tr></thead>
+      <?php
+          $bulkId = 'bulk-insiden';
+          $bulkNoun = 'insiden';
+          $bulkActions = [['label' => 'Tandai ditangani', 'url' => '/api/alerts/bulk-ack', 'icon' => 'check', 'title' => 'Tandai {n} insiden ditangani?',
+              'note' => 'Insiden yang sudah ditangani dilewati. Riwayat tindakannya tetap tersimpan.']];
+          if (($user['role'] ?? '') === 'admin') {
+              $bulkActions[] = ['label' => 'Hapus', 'url' => '/api/alerts/bulk-delete', 'icon' => 'trash', 'danger' => true, 'title' => 'Hapus {n} insiden?',
+                  'note' => 'Insiden dan riwayat tindakannya terhapus permanen. Pakai untuk alert uji atau duplikat, bukan untuk menutup kejadian nyata.'];
+          }
+          include dirname(__DIR__) . '/partials/bulk-bar.php';
+          ?>
+      <table class="table" data-bulk="bulk-insiden">
+        <thead><tr><th class="sel"><input type="checkbox" data-bulk-all aria-label="Pilih semua di halaman ini"></th><th>Waktu</th><th>Tingkat</th><th>Kejadian</th><th class="hide-split">Penyewa</th><th>Status</th><th></th></tr></thead>
         <tbody>
         <?php foreach ($alerts as $a) { ?>
           <tr class="sev-row sev-row--<?= e($a['severity']) ?>"<?= $detail !== null && (int) $detail['id'] === (int) $a['id'] ? ' aria-current="true"' : '' ?>>
+            <td class="sel"><input type="checkbox" data-bulk-id="<?= (int) $a['id'] ?>" data-bulk-label="<?= e($a['plate'] . ' · ' . (A::TYPES[$a['type']] ?? $a['type'])) ?>" aria-label="Pilih <?= e($a['plate'] . ' · ' . (A::TYPES[$a['type']] ?? $a['type'])) ?>"></td>
             <td class="mono muted"><?= e(wib($a['created_at'], 'd/m H:i')) ?></td>
             <td><span class="pill pill--<?= $sevPill[$a['severity']] ?? 'off' ?>"><?= e(A::SEVERITIES[$a['severity']] ?? $a['severity']) ?></span></td>
             <td><div class="incident"><?= icon($icons[$a['type']] ?? 'alert-circle', 'icon--sm') ?><span><b><?= e(A::TYPES[$a['type']] ?? $a['type']) ?></b> <span class="plate"><?= e($a['plate']) ?></span><br><span class="muted clamp"><?= e($a['message']) ?></span></span></div></td>
@@ -67,7 +79,7 @@ $link = static fn(array $over): string => '/insiden' . (($p = array_filter($over
         </tbody>
       </table>
       <?php
-          $basePath = '/insiden';
+              $basePath = '/insiden';
           include dirname(__DIR__) . '/partials/pagination.php';
       } ?>
     </div>

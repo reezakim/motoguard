@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MotoGuard\Controllers;
 
 use MotoGuard\App;
+use MotoGuard\Http\Bulk;
 use MotoGuard\Http\HttpException;
 use MotoGuard\Http\Page;
 use MotoGuard\Http\Request;
@@ -159,6 +160,39 @@ final class ArmadaController
     {
         $id = (int) $req->param('id');
         $unit = $this->repo()->find($id) ?? throw HttpException::notFound('Unit tidak ditemukan');
+
+        return Response::json(['ok' => true, 'id' => $id, 'action' => $this->deleteOne($unit)]);
+    }
+
+    public function bulkDelete(Request $req): Response
+    {
+        $ids = Bulk::ids($req);
+        Bulk::confirmDelete($req);
+        $actor = (int) $req->attrs['user']['id'];
+
+        return Bulk::run(
+            $ids,
+            function (int $id) use ($actor): array {
+                $unit = $this->repo()->find($id) ?? throw HttpException::notFound('Sudah tidak ada.');
+                $action = $this->deleteOne($unit);
+                $this->app->audit()->record($actor, 'unit_deleted', 'unit', $id, 'success', sprintf('code=%s;action=%s', $unit['code'], $action));
+
+                return ['label' => (string) $unit['plate'], 'result' => $action];
+            },
+            fn(int $id): string => (string) ($this->repo()->find($id)['plate'] ?? "#{$id}"),
+        );
+    }
+
+    /**
+     * Unit dengan riwayat sewa hanya dinonaktifkan agar riwayat tetap utuh; tanpa riwayat dihapus.
+     *
+     * @param array<string, mixed> $unit
+     *
+     * @return string nonaktif | hapus
+     */
+    private function deleteOne(array $unit): string
+    {
+        $id = (int) $unit['id'];
         if ($unit['status'] === 'disewa') {
             throw HttpException::conflict('Unit sedang disewa. Selesaikan sewa dulu.');
         }
@@ -167,14 +201,14 @@ final class ArmadaController
         if ((int) $st->fetchColumn() > 0) {
             $this->app->db()->prepare("UPDATE units SET status = 'nonaktif' WHERE id = ?")->execute([$id]);
 
-            return Response::json(['ok' => true, 'id' => $id, 'action' => 'nonaktif']);
+            return 'nonaktif';
         }
         $this->app->db()->prepare('DELETE FROM units WHERE id = ?')->execute([$id]);
         if (is_string($unit['photo_path'] ?? null)) {
             (new UnitPhoto())->delete($unit['photo_path']);
         }
 
-        return Response::json(['ok' => true, 'id' => $id, 'action' => 'hapus']);
+        return 'hapus';
     }
 
     /**

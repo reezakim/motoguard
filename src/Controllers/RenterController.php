@@ -10,6 +10,7 @@ use MotoGuard\Domain\Hmac;
 use MotoGuard\Domain\Nik;
 use MotoGuard\Domain\Phone;
 use MotoGuard\Domain\RenterCheck;
+use MotoGuard\Http\Bulk;
 use MotoGuard\Http\HttpException;
 use MotoGuard\Http\Page;
 use MotoGuard\Http\Request;
@@ -379,11 +380,41 @@ final class RenterController
     public function delete(Request $req): Response
     {
         $r = $this->load($req);
-        $id = (int) $r['id'];
         $code = (string) $r['code'];
         if (strtoupper(trim($req->str('confirm'))) !== $code) {
             throw HttpException::validation(['confirm' => "Ketik {$code} persis untuk menghapus."]);
         }
+
+        return Response::json(['ok' => true, 'id' => (int) $r['id'], 'mode' => $this->deleteOne($r, (int) $req->attrs['user']['id'])]);
+    }
+
+    public function bulkDelete(Request $req): Response
+    {
+        $ids = Bulk::ids($req);
+        Bulk::confirmDelete($req);
+        $actor = (int) $req->attrs['user']['id'];
+
+        return Bulk::run(
+            $ids,
+            function (int $id) use ($actor): array {
+                $r = $this->repo()->find($id) ?? throw HttpException::notFound('Sudah tidak ada.');
+
+                return ['label' => (string) $r['code'], 'result' => $this->deleteOne($r, $actor)];
+            },
+            fn(int $id): string => (string) ($this->repo()->find($id)['code'] ?? "#{$id}"),
+        );
+    }
+
+    /**
+     * Aturan hapus penyewa, sama untuk satu dan massal.
+     *
+     * @param array<string, mixed> $r
+     *
+     * @return string dihapus | dianonimkan
+     */
+    private function deleteOne(array $r, int $actor): string
+    {
+        $id = (int) $r['id'];
         if ((bool) $r['blacklisted']) {
             throw HttpException::conflict('Penyewa di blacklist tidak dihapus agar NIK-nya tetap tertolak bila mendaftar lagi. Cabut blacklist dulu bila memang ingin menghapus.');
         }
@@ -394,16 +425,9 @@ final class RenterController
         }
         $docs = (new DocumentRepo($this->app->db(), $this->app->clock(), new DocumentStorage()))->purgeRenter($id);
         $mode = $repo->delete($id, $this->app->clock()->now());
-        $this->app->audit()->record(
-            (int) $req->attrs['user']['id'],
-            'renter_deleted',
-            'renter',
-            $id,
-            'success',
-            sprintf('code=%s;mode=%s;documents=%d', $code, $mode, $docs),
-        );
+        $this->app->audit()->record($actor, 'renter_deleted', 'renter', $id, 'success', sprintf('code=%s;mode=%s;documents=%d', $r['code'], $mode, $docs));
 
-        return Response::json(['ok' => true, 'id' => $id, 'mode' => $mode]);
+        return $mode;
     }
 
     /** @return array<string, mixed> */

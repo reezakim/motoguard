@@ -60,12 +60,20 @@ $link = static fn(array $over): string => '/penyewa' . (($p = array_filter($over
       <?php if ($renters === []) { ?>
         <div class="empty"><?= icon('users') ?><?= $q !== '' || $filter !== 'semua' ? 'Tidak ada penyewa yang cocok dengan filter ini.' : 'Belum ada penyewa terdaftar.' ?></div>
       <?php } else { ?>
-      <table class="table">
-        <thead><tr><th>Kode</th><th>Nama</th><th class="hide-split">NIK</th><th class="hide-split">No HP</th><th>Verifikasi</th><th class="r">Sewa</th><th class="r">Skor risiko</th><th></th></tr></thead>
+      <?php if (($user['role'] ?? '') === 'admin') {
+          $bulkId = 'bulk-penyewa';
+          $bulkNoun = 'penyewa';
+          $bulkActions = [['label' => 'Hapus', 'url' => '/api/renters/bulk-delete', 'icon' => 'trash', 'danger' => true, 'title' => 'Hapus {n} penyewa?',
+              'note' => 'Penyewa tanpa riwayat sewa dihapus beserta lampirannya. Yang punya riwayat dianonimkan agar catatan sewa tetap utuh. Penyewa di blacklist atau yang masih punya sewa berjalan dilewati.']];
+          include dirname(__DIR__) . '/partials/bulk-bar.php';
+      } ?>
+      <table class="table"<?= ($user['role'] ?? '') === 'admin' ? ' data-bulk="bulk-penyewa"' : '' ?>>
+        <thead><tr><?php if (($user['role'] ?? '') === 'admin') { ?><th class="sel"><input type="checkbox" data-bulk-all aria-label="Pilih semua di halaman ini"></th><?php } ?><th>Kode</th><th>Nama</th><th class="hide-split">NIK</th><th class="hide-split">No HP</th><th>Verifikasi</th><th class="r">Sewa</th><th class="r">Skor risiko</th><th></th></tr></thead>
         <tbody>
         <?php foreach ($renters as $r) {
             [$pc, $pl] = $verif[$r['verification']] ?? ['off', $r['verification']]; ?>
           <tr<?= $detail !== null && (int) $detail['id'] === (int) $r['id'] ? ' aria-current="true"' : '' ?>>
+            <?php if (($user['role'] ?? '') === 'admin') { ?><td class="sel"><input type="checkbox" data-bulk-id="<?= (int) $r['id'] ?>" data-bulk-label="<?= e($r['code']) ?>" aria-label="Pilih <?= e($r['code']) ?>"></td><?php } ?>
             <td class="mono"><?= e($r['code']) ?></td>
             <td><?= e($r['name']) ?><?php if ($r['nik_needs_refill'] ?? false) { ?> <span class="pill pill--warn">NIK perlu diisi ulang</span><?php } ?></td>
             <td class="mono muted hide-split"><?= e($r['nik_masked']) ?></td>
@@ -250,22 +258,5 @@ $link = static fn(array $over): string => '/penyewa' . (($p = array_filter($over
     </section>
     <?php } ?>
   </div>
-  <?php } ?>
-  <?php if ($detail !== null) { ?>
-  <dialog class="dialog" data-reauth aria-labelledby="reauth-title">
-    <form class="form" method="dialog">
-      <h2 id="reauth-title">Konfirmasi ulang</h2>
-      <p class="muted">Data identitas dan penghapusan hanya bisa dilakukan setelah akun dipastikan masih Anda.</p>
-      <p class="notice notice--danger" data-reauth-error hidden role="alert"></p>
-      <label class="field"><span class="field__label">Kata sandi</span>
-        <input class="input" type="password" name="password" autocomplete="current-password" required></label>
-      <label class="field"><span class="field__label">Kode MFA (bila akun memakai MFA)</span>
-        <input class="input input--mono" name="mfa_code" inputmode="numeric" autocomplete="one-time-code"></label>
-      <div class="btn-row">
-        <button class="btn btn--primary" type="submit">Lanjutkan</button>
-        <button class="btn btn--text" type="button" data-reauth-cancel>Batal</button>
-      </div>
-    </form>
-  </dialog>
   <?php } ?>
 </main>

@@ -41,11 +41,19 @@ $queryParams = array_filter(['status' => $status !== 'semua' ? $status : '', 'q'
       <?php if ($units === []) { ?>
         <div class="empty"><?= icon('motorbike') ?><?= $q !== '' || $status !== 'semua' ? 'Tidak ada motor yang cocok dengan filter ini.' : 'Belum ada motor terdaftar.' ?></div>
       <?php } else { ?>
-      <table class="table">
-        <thead><tr><th><span class="sr-only">Foto</span></th><th>Kode</th><th>Plat</th><th>Model</th><th>Status</th><th class="r">Tarif/hari</th><th>Catatan</th><th></th></tr></thead>
+      <?php
+          $bulkId = 'bulk-armada';
+          $bulkNoun = 'unit';
+          $bulkActions = [['label' => 'Hapus', 'url' => '/api/units/bulk-delete', 'icon' => 'trash', 'danger' => true, 'title' => 'Hapus {n} unit?',
+              'note' => 'Unit yang belum pernah disewa dihapus beserta fotonya. Unit yang punya riwayat sewa dinonaktifkan agar riwayatnya tetap utuh. Unit yang sedang disewa dilewati.']];
+          include dirname(__DIR__) . '/partials/bulk-bar.php';
+          ?>
+      <table class="table" data-bulk="bulk-armada">
+        <thead><tr><th class="sel"><input type="checkbox" data-bulk-all aria-label="Pilih semua di halaman ini"></th><th><span class="sr-only">Foto</span></th><th>Kode</th><th>Plat</th><th>Model</th><th>Status</th><th class="r">Tarif/hari</th><th>Catatan</th><th></th></tr></thead>
         <tbody>
         <?php foreach ($units as $row) { ?>
           <tr>
+            <td class="sel"><input type="checkbox" data-bulk-id="<?= (int) $row['id'] ?>" data-bulk-label="<?= e($row['plate']) ?>" aria-label="Pilih <?= e($row['plate']) ?>"></td>
             <td class="thumb-cell">
               <?php if (is_string($row['photo_path'] ?? null) && $row['photo_path'] !== '') { ?>
                 <img class="thumb" src="/api/units/<?= (int) $row['id'] ?>/photo?s=thumb&amp;v=<?= e($row['photo_path']) ?>" alt="Foto <?= e($row['model']) ?> <?= e($row['plate']) ?>" width="64" height="48" loading="lazy">
@@ -67,7 +75,7 @@ $queryParams = array_filter(['status' => $status !== 'semua' ? $status : '', 'q'
         </tbody>
       </table>
       <?php
-          $basePath = '/armada';
+              $basePath = '/armada';
           include dirname(__DIR__) . '/partials/pagination.php';
       } ?>
     </div>
