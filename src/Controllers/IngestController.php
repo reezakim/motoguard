@@ -23,6 +23,17 @@ final class IngestController
     public function osmand(Request $req): Response
     {
         $params = $req->query + $req->body;
+        if ($this->isBrowserVisit($req, $params)) {
+            $id = mb_substr(preg_replace('/[^A-Za-z0-9_.-]/', '', (string) ($params['id'] ?? '')) ?? '', 0, 64);
+
+            return Response::html($this->app->view()->render('pages/ingest-help', [
+                'title' => 'Pengaturan Traccar Client',
+                'csrf' => '',
+                'bare' => true,
+                'serverUrl' => rtrim((string) Env::get('APP_URL', ''), '/') . '/ingest/osmand',
+                'deviceId' => $id,
+            ]));
+        }
         if ($req->body === [] && str_starts_with(ltrim($req->rawBody), '{')) {
             $json = json_decode($req->rawBody, true);
             $params = (is_array($json) ? $json : []) + $req->query;
@@ -42,6 +53,19 @@ final class IngestController
         }
 
         return Response::json(['ok' => true, 'status' => $result->status]);
+    }
+
+    /**
+     * QR pengaturan dipindai kamera biasa → browser membuka alamat ini tanpa posisi. Tampilkan petunjuk, bukan JSON error.
+     *
+     * @param array<string, mixed> $params
+     */
+    private function isBrowserVisit(Request $req, array $params): bool
+    {
+        return $req->method === 'GET'
+            && !isset($params['lat'], $params['lon'])
+            && !isset($params['location'])
+            && str_contains($req->header('accept') ?? '', 'text/html');
     }
 
     private function wantsJson(Request $req): bool
