@@ -96,6 +96,8 @@ Sprint aktif: **semua sprint v3 selesai** · Task berikut: **S9-07** (uji HP sun
 - QR Traccar dicek terhadap kode traccar-client: tautan https → Server URL = origin+path, `id`/`interval`/`accuracy` dari query. Format JSON Traccar Client 9 sudah diparse.
 - NIK beda tanggal lahir → cek manual; halaman petunjuk bila alamat ingest dibuka di browser; titik HP sebelum pemasangan dibuang. Uji HP asli: 3 titik masuk (2 dari antrean sebelum pemasangan, sebelum aturan ini).
 - Prod di-deploy 2026-12-18 12:14 dan 12:55 WIB: migrasi 014, smoke hijau lewat domain, image lama `motoguard-app:pra-akun`, backup `backups/motoguard-*-20261218-051353.*.age`.
+- Alert sinyal hilang: satu per sewa (dibuka lagi + hitungan, ditutup otomatis saat sinyal kembali), QR Traccar pakai heartbeat 300 dtk. Peta Lokasi memuat posisi terakhir HP sewa aktif (chip "Posisi HP").
+- Pilih banyak di Penyewa/Armada/Sewa/Insiden: hapus massal (ketik HAPUS; baris yang melanggar aturan dilewati dengan alasan), tandai insiden ditangani massal. Sewa non-aktif bisa dihapus (admin + konfirmasi ulang). Test: 257 PHP + 7 JS, lint bersih, Chromium 1366/390.
 
 ## Blocker
 - `docs/design/prototype/` belum ada di repo (dibutuhkan S10).
