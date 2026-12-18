@@ -29,7 +29,10 @@ body.has-side > main { grid-row: 1; }
 .summary .is-bad dt, .summary .is-bad dd { color: var(--st-warn); }
 .clock { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .user { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); }
-.user .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.user .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: inline-flex; align-items: center; gap: var(--sp-1); color: var(--ink-2); text-decoration: none; border-radius: var(--r-ctl); }
+.user .name:hover { color: var(--ink); text-decoration: underline; }
+.user .name[aria-current="page"] { color: var(--ink); font-weight: 600; }
+.user .name .icon { flex: none; }
 
 @media (max-width: 800px) {
   body.has-side { display: block; }

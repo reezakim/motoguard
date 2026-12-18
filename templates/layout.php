@@ -66,7 +66,7 @@ $sprite = (string) file_get_contents(dirname(__DIR__) . '/public/assets/icons/sp
       <?php if ($demoMode ?? false) { ?><span class="demo-tag">Data contoh (mode demo)</span><?php } ?>
       <span class="clock" data-clock aria-label="Jam WIB">--:--:-- WIB</span>
       <div class="user">
-        <span class="name"><?= e($user['name'] ?? '') ?></span>
+        <a class="name" href="/akun"<?= $active === 'akun' ? ' aria-current="page"' : '' ?> title="Akun dan kata sandi"><?= icon('key', 'icon--sm') ?><?= e($user['name'] ?? '') ?></a>
         <form method="post" action="/logout">
           <input type="hidden" name="_csrf" value="<?= e($csrf) ?>">
           <button class="btn btn--text btn--sm" type="submit"><?= icon('logout') ?> Keluar</button>
