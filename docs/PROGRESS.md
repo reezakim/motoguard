@@ -1,5 +1,5 @@
 # PROGRESS
-Sprint aktif: **S10** · Task berikut: **S10-01** (S9-07 uji HP sungguhan masih menunggu)
+Sprint aktif: **S11** · Task berikut: **S11-01** (S9-07 uji HP sungguhan masih menunggu)
 (Perbarui 2 baris di atas setiap selesai task. Centang task di file sprint-nya, bukan di sini.)
 
 ## Ringkasan per sprint (≤8 baris per sprint: jadi, ditunda, cara coba)
@@ -76,6 +76,12 @@ Sprint aktif: **S10** · Task berikut: **S10-01** (S9-07 uji HP sungguhan masih 
 - **Belum (S9-07):** uji Traccar Client di HP asli (butuh produksi di-deploy). QR Traccar belum diuji di HP. Produksi belum di-deploy; deploy berikutnya menyalakan GPS_TRACKING.
 - Cara uji HP: deploy → Sewa → Buat sewa + centang "Lacak HP penyewa" → pasang Traccar Client sesuai panel → jalan 10 menit → Tandai kembali. Catat paket masuk, paket ditolak, alert.
 - Catatan: teks alert lama tidak ikut dihapus oleh retensi; `/api/live` belum punya halaman pemakai (peta di S10).
+
+### S10: UI Arah A, foto motor, kondisi layar (selesai 2026-12-18)
+- Jadi: foto motor di Armada (migrasi 013, unggah ≤ 3 MB, WEBP 800/240 px di luar webroot, endpoint ber-auth ber-ETag, ikon + plat bila kosong); dashboard dengan "Perlu tindakan" per jenis (telat, keluar zona, sinyal hilang, baterai HP, NIK perlu diisi ulang), kartu berfoto + sisa waktu, filter Semua/Disewa/Tersedia/Bermasalah + cari di URL; detail sewa dengan peta mini "Posisi terakhir / Rute hari ini" dan dialog konfirmasi pengembalian; "Coba lagi" + skeleton untuk daftar yang dimuat JS; pesan jaringan berbahasa Indonesia.
+- Test: 239 lulus, lint bersih, smoke hijau (`motoguard-dev`); Chromium 1366: armada, dashboard, form/detail penyewa, sewa (peta + rute 12 titik + dialog), gagal-muat lokasi/ketersediaan, console bersih. Cek grep skill (hex, emoji, gradien, `style=`) kosong.
+- Belum: prototipe `docs/design/prototype/` tidak ada di repo, jadi "sesuai prototipe" dinilai terhadap DESIGN.md. Audit antislop mode `after` tidak jalan (server MCP gagal terhubung); hanya cek grep. Orientasi EXIF foto motor tidak dikoreksi. Produksi belum di-deploy ulang (migrasi 013 menyusul saat deploy).
+- Coba (dev): http://localhost:8080/armada?edit=ID → "Foto motor"; `/` untuk dashboard.
 
 ## Blocker
 - `docs/design/prototype/` belum ada di repo (dibutuhkan S10).
