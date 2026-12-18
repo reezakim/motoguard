@@ -94,7 +94,8 @@ Sprint aktif: **semua sprint v3 selesai** · Task berikut: **S9-07** (uji HP sun
 - Jadi: teks login tanpa "portal penyewa"; halaman /akun + ganti kata sandi (sesi lain keluar); hapus penyewa oleh admin (hapus total atau anonimkan bila ada riwayat); form tidak mengulang "Data tidak valid". Migrasi 014.
 - Test: RenterDeleteTest 4, AccountTest 4, tes terkait lulus, lint bersih; Chromium 1366/390: ganti sandi, hapus kedua mode, console bersih.
 - QR Traccar dicek terhadap kode traccar-client: tautan https → Server URL = origin+path, `id`/`interval`/`accuracy` dari query. Format JSON Traccar Client 9 sudah diparse.
-- Prod di-deploy 2026-12-18 12:14 WIB: migrasi 014, smoke hijau lewat domain, image lama `motoguard-app:pra-akun`, backup `backups/motoguard-*-20261218-051353.*.age`.
+- NIK beda tanggal lahir → cek manual; halaman petunjuk bila alamat ingest dibuka di browser; titik HP sebelum pemasangan dibuang. Uji HP asli: 3 titik masuk (2 dari antrean sebelum pemasangan, sebelum aturan ini).
+- Prod di-deploy 2026-12-18 12:14 dan 12:55 WIB: migrasi 014, smoke hijau lewat domain, image lama `motoguard-app:pra-akun`, backup `backups/motoguard-*-20261218-051353.*.age`.
 
 ## Blocker
 - `docs/design/prototype/` belum ada di repo (dibutuhkan S10).
