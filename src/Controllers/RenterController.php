@@ -101,6 +101,11 @@ final class RenterController
             'documents' => $documents,
             'canDocs' => $canDocs,
             'isAdmin' => ($user['role'] ?? '') === 'admin',
+            'deleted' => match ((string) ($req->query['dihapus'] ?? '')) {
+                'dihapus' => 'Penyewa dan semua datanya sudah dihapus.',
+                'dianonimkan' => 'Data pribadi dan lampiran penyewa sudah dihapus. Riwayat sewanya tetap ada dengan nama "Penyewa dihapus".',
+                default => null,
+            },
             'history' => $detail !== null ? $this->repo()->rentals($id) : [],
             'risk' => $detail !== null ? $this->repo()->riskEvents($id) : [],
             'scripts' => $isNew ? ['/assets/js/penyewa.js', '/assets/js/ktp-scan.js'] : ['/assets/js/penyewa.js'],
@@ -358,6 +363,40 @@ final class RenterController
         }
 
         return Response::json(['ok' => true, 'id' => (int) $r['id'], 'blacklisted' => $on]);
+    }
+
+    /**
+     * POST /api/renters/{id}/delete — admin saja, konfirmasi ulang kata sandi, ketik kode penyewa.
+     * Ditolak bila masih ada sewa dipesan/aktif atau penyewa di blacklist.
+     */
+    public function delete(Request $req): Response
+    {
+        $r = $this->load($req);
+        $id = (int) $r['id'];
+        $code = (string) $r['code'];
+        if (strtoupper(trim($req->str('confirm'))) !== $code) {
+            throw HttpException::validation(['confirm' => "Ketik {$code} persis untuk menghapus."]);
+        }
+        if ((bool) $r['blacklisted']) {
+            throw HttpException::conflict('Penyewa di blacklist tidak dihapus agar NIK-nya tetap tertolak bila mendaftar lagi. Cabut blacklist dulu bila memang ingin menghapus.');
+        }
+        $repo = $this->repo();
+        $open = $repo->openRentalCodes($id);
+        if ($open !== []) {
+            throw HttpException::conflict('Masih ada sewa berjalan atau dipesan (' . implode(', ', $open) . '). Selesaikan atau batalkan dulu.');
+        }
+        $docs = (new DocumentRepo($this->app->db(), $this->app->clock(), new DocumentStorage()))->purgeRenter($id);
+        $mode = $repo->delete($id, $this->app->clock()->now());
+        $this->app->audit()->record(
+            (int) $req->attrs['user']['id'],
+            'renter_deleted',
+            'renter',
+            $id,
+            'success',
+            sprintf('code=%s;mode=%s;documents=%d', $code, $mode, $docs),
+        );
+
+        return Response::json(['ok' => true, 'id' => $id, 'mode' => $mode]);
     }
 
     /** @return array<string, mixed> */

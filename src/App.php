@@ -166,8 +166,6 @@ final class App
         $r->get('/api/auth/reauth', [MfaController::class, 'reauthStatus'], [$lazy($auth)]);
         $r->post('/logout', [AuthController::class, 'logout'], $anyAuthPost);
 
-        // Portal penyewa (wajib role penyewa + ownership via users.renter_id)
-
         // Dashboard & API admin/petugas (menolak role penyewa)
         $r->get('/', [PageController::class, 'home'], $staffGet);
         $r->get('/admin', [PageController::class, 'home'], $staffGet);
@@ -227,6 +225,7 @@ final class App
         $r->post('/api/renters/{id:\d+}/approve', [RenterController::class, 'approve'], $staffPost);
         $r->post('/api/renters/{id:\d+}/verify', [RenterController::class, 'verify'], $staffPost);
         $r->post('/api/renters/{id:\d+}/blacklist', [RenterController::class, 'blacklist'], $blacklistPost);
+        $r->post('/api/renters/{id:\d+}/delete', [RenterController::class, 'delete'], [$lazy($adminOnly), $lazy($csrf), $lazy($reauth)]);
         $r->get('/api/admin/renters', [RenterController::class, 'indexApi'], $staffGet);
         $r->get('/api/admin/renters/{id:\d+}', [RenterController::class, 'showApi'], $staffGet);
         $r->post('/api/admin/renters/{id:\d+}/verify', [RenterController::class, 'verify'], $staffPost);

@@ -166,3 +166,30 @@ document.querySelectorAll('[data-doc]').forEach((btn) => btn.addEventListener('c
     toast(err.message || 'Gagal membuka lampiran', 'danger');
   }
 }));
+
+// ---- hapus penyewa (admin): ketik kode, konfirmasi ulang kata sandi bila perlu ----
+const delForm = document.querySelector('[data-delete-renter]');
+if (delForm) {
+  delForm.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const btn = delForm.querySelector('[type="submit"]');
+    const summary = delForm.querySelector('[data-form-error]');
+    summary.hidden = true;
+    showFieldErrors(delForm, {});
+    btn.disabled = true;
+    try {
+      const body = { confirm: delForm.elements.confirm.value };
+      const data = await guarded(() => api(delForm.dataset.deleteRenter, { method: 'POST', body }));
+      if (!data) return;
+      location.href = `/penyewa?dihapus=${data.mode}`;
+    } catch (err) {
+      showFieldErrors(delForm, err.fields ?? {});
+      if (!err.fields || Object.keys(err.fields).length === 0) {
+        summary.textContent = err.message || 'Gagal menghapus. Coba lagi.';
+        summary.hidden = false;
+      }
+    } finally {
+      btn.disabled = false;
+    }
+  });
+}

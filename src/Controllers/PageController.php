@@ -63,9 +63,9 @@ final class PageController
              FROM units WHERE status <> 'nonaktif'",
         )->fetch() ?: [];
 
-        $totalRenters = (int) $db->query('SELECT COUNT(*) FROM renters')->fetchColumn();
+        $totalRenters = (int) $db->query('SELECT COUNT(*) FROM renters WHERE deleted_at IS NULL')->fetchColumn();
         $pendingVerif = (int) $db->query(
-            "SELECT COUNT(*) FROM renters WHERE verification IN ('menunggu_verifikasi', 'perlu_cek_manual', 'perlu_perbaikan', 'belum')",
+            "SELECT COUNT(*) FROM renters WHERE deleted_at IS NULL AND verification IN ('menunggu_verifikasi', 'perlu_cek_manual', 'perlu_perbaikan', 'belum')",
         )->fetchColumn();
 
         $pendingReq = (int) $db->query(
@@ -140,7 +140,7 @@ final class PageController
         return (new Page($this->app))->render($req, 'pages/tentang', 'Tentang', 'tentang', [
             'counts' => [
                 'units' => (int) $db->query('SELECT COUNT(*) FROM units')->fetchColumn(),
-                'renters' => (int) $db->query('SELECT COUNT(*) FROM renters')->fetchColumn(),
+                'renters' => (int) $db->query('SELECT COUNT(*) FROM renters WHERE deleted_at IS NULL')->fetchColumn(),
                 'rentals' => (int) $db->query('SELECT COUNT(*) FROM rentals')->fetchColumn(),
             ],
             'demo' => !App::isProd() && Page::demoMode(),

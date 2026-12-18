@@ -123,6 +123,20 @@ final class DocumentRepo
     }
 
     /** Hapus lunak: baris dan berkas terenkripsi tetap ada, tetapi tidak lagi bisa dibaca lewat aplikasi. */
+    /** Hapus semua lampiran penyewa (termasuk yang sudah dihapus lunak) dari disk dan DB. */
+    public function purgeRenter(int $renterId): int
+    {
+        $st = $this->db->prepare('SELECT storage_key FROM renter_documents WHERE renter_id = ?');
+        $st->execute([$renterId]);
+        $keys = $st->fetchAll(\PDO::FETCH_COLUMN);
+        foreach ($keys as $key) {
+            $this->storage->delete((string) $key);
+        }
+        $this->db->prepare('DELETE FROM renter_documents WHERE renter_id = ?')->execute([$renterId]);
+
+        return count($keys);
+    }
+
     public function softDelete(int $docId): void
     {
         $this->db->prepare("UPDATE renter_documents SET status = 'deleted', updated_at = ? WHERE id = ?")
