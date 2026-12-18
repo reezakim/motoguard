@@ -60,6 +60,7 @@ body.has-side > main { grid-row: 1; }
 .checklist li { display: flex; gap: var(--sp-2); align-items: flex-start; }
 .checklist .ok { color: var(--st-ok); }
 .checklist .bad { color: var(--st-danger); }
+.checklist .warn, .rule__head .warn { color: var(--st-warn); }
 .checklist .pending { color: var(--ink-3); }
 .rule { display: grid; gap: var(--sp-2); padding: var(--sp-3) 0; border-top: 1px solid var(--line); }
 .rule:first-child { border-top: 0; padding-top: 0; }

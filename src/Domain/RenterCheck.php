@@ -6,7 +6,7 @@ namespace MotoGuard\Domain;
 
 /**
  * Verifikasi penyewa R1–R3 (murni, tanpa DB).
- *  R1: NIK valid + cocok tgl lahir/gender + selfie dicentang petugas → gagal = ditolak.
+ *  R1: NIK valid + selfie dicentang petugas → gagal = ditolak. Tgl lahir/gender beda dengan NIK → perlu_cek_manual.
  *  R2: no HP sudah dipakai identitas lain → perlu_cek_manual; NIK sudah terdaftar → ditolak.
  *  R3: NIK/no HP milik penyewa blacklist → ditolak.
  */
@@ -17,10 +17,10 @@ final class RenterCheck
     public const DITOLAK = 'ditolak';
 
     /**
-     * @param array{valid: bool, checks: list<array{key: string, ok: bool, message: string}>} $nik hasil Nik::check
+     * @param array{valid: bool, checks: list<array{key: string, ok: bool, message: string, warn?: bool}>} $nik hasil Nik::check
      * @param list<array{code: string, name: string, blacklisted: bool, same_nik: bool, same_phone: bool}> $matches penyewa lain dengan NIK/HP sama
      *
-     * @return array{result: string, rules: list<array{rule: string, title: string, ok: bool, checks: list<array{key: string, ok: bool, message: string}>}>}
+     * @return array{result: string, rules: list<array{rule: string, title: string, ok: bool, checks: list<array{key: string, ok: bool, message: string, warn?: bool}>}>}
      */
     public static function evaluate(array $nik, bool $selfie, array $matches): array
     {
@@ -29,6 +29,7 @@ final class RenterCheck
             ? 'Petugas menyatakan wajah penyewa cocok dengan KTP.'
             : 'Cocokkan wajah penyewa dengan foto KTP, lalu centang konfirmasinya.'];
         $r1ok = $nik['valid'] && $selfie;
+        $r1warn = array_filter($r1, static fn(array $c): bool => isset($c['warn'])) !== [];
 
         $r2 = [];
         $r3 = [];
@@ -52,10 +53,10 @@ final class RenterCheck
 
         // NIK yang sudah terdaftar tidak boleh didaftarkan dua kali.
         $sameNik = in_array(true, array_column($matches, 'same_nik'), true);
-        $result = !$r1ok || !$r3ok || $sameNik ? self::DITOLAK : (!$r2ok ? self::CEK_MANUAL : self::LOLOS);
+        $result = !$r1ok || !$r3ok || $sameNik ? self::DITOLAK : (!$r2ok || $r1warn ? self::CEK_MANUAL : self::LOLOS);
 
         return ['result' => $result, 'rules' => [
-            ['rule' => 'R1', 'title' => 'Identitas valid', 'ok' => $r1ok, 'checks' => $r1],
+            ['rule' => 'R1', 'title' => 'Identitas valid', 'ok' => $r1ok, 'checks' => $r1] + ($r1ok && $r1warn ? ['warn' => true] : []),
             ['rule' => 'R2', 'title' => 'Tidak ada identitas ganda', 'ok' => $r2ok, 'checks' => $r2],
             ['rule' => 'R3', 'title' => 'Bukan penyewa blacklist', 'ok' => $r3ok, 'checks' => $r3],
         ]];
@@ -64,7 +65,7 @@ final class RenterCheck
     /**
      * Kalimat ringkas untuk kolom catatan verifikasi.
      *
-     * @param array{result: string, rules: list<array{rule: string, title: string, ok: bool, checks: list<array{key: string, ok: bool, message: string}>}>} $eval
+     * @param array{result: string, rules: list<array{rule: string, title: string, ok: bool, checks: list<array{key: string, ok: bool, message: string, warn?: bool}>}>} $eval
      */
     public static function note(array $eval): ?string
     {

@@ -43,7 +43,7 @@ final class RentalController
         return match (true) {
             (bool) $renter['blacklisted'] => 'Ditolak R3: penyewa ada di blacklist.',
             $renter['verification'] === 'ditolak' => 'Ditolak R1: identitas penyewa tidak valid.',
-            $renter['verification'] === 'perlu_cek_manual' => 'Diblok R2: identitas ganda. Loloskan dulu di halaman Penyewa.',
+            $renter['verification'] === 'perlu_cek_manual' => 'Perlu cek manual (R1/R2): identitas ganda atau beda dengan NIK. Loloskan dulu di halaman Penyewa.',
             $renter['verification'] !== 'lolos' => 'Penyewa belum diverifikasi.',
             default => null,
         };

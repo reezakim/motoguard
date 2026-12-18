@@ -146,7 +146,7 @@ final class RenterController
         $r1 = $eval['rules'][0];
         if (!$r1['ok']) {
             foreach ($r1['checks'] as $c) {
-                if ($c['ok']) {
+                if ($c['ok'] || isset($c['warn'])) {
                     continue;
                 }
                 $field = match ($c['key']) {
@@ -214,12 +214,13 @@ final class RenterController
         $changes = $this->readKtpFields($req, $err, true);
         $key = $this->app->appKey();
         $nik = '';
+        $check = ['valid' => true, 'checks' => []];
         if ($req->str('nik') !== '') {
             $nik = Nik::normalize($req->str('nik'));
             $check = Nik::check($nik, (string) $r['birth_date'], (string) $r['gender'], $this->app->clock()->now());
             $duplicate = self::sameNik($this->repo()->matches(Nik::hmac($nik, $key), '-', $id));
             if (!$check['valid']) {
-                $err['nik'] = implode(' ', array_column(array_filter($check['checks'], static fn(array $c): bool => !$c['ok']), 'message'));
+                $err['nik'] = implode(' ', array_column(array_filter($check['checks'], static fn(array $c): bool => !$c['ok'] && !isset($c['warn'])), 'message'));
             } elseif ($duplicate !== null) {
                 $err['nik'] = self::duplicateMessage($duplicate);
             }
@@ -242,6 +243,12 @@ final class RenterController
             if ($nik !== '') {
                 $db->prepare('UPDATE renters SET nik_hmac = ?, nik_masked = ? WHERE id = ?')
                     ->execute([Nik::hmac($nik, $key), Nik::mask($nik), $id]);
+                // NIK beda tanggal lahir/jenis kelamin dengan data tersimpan: tetap disimpan, tapi dicek manual dulu.
+                $warns = array_column(array_filter($check['checks'], static fn(array $c): bool => isset($c['warn'])), 'message');
+                if ($warns !== [] && $r['verification'] !== 'ditolak') {
+                    $db->prepare("UPDATE renters SET verification = 'perlu_cek_manual', verification_note = ? WHERE id = ?")
+                        ->execute([mb_substr(implode(' ', $warns) . ' (R1)', 0, 500), $id]);
+                }
             }
             if ($kk !== '') {
                 $db->prepare('UPDATE renters SET kk_hmac = ? WHERE id = ?')->execute([Hmac::of('kk', $kk, $key), $id]);
@@ -485,7 +492,7 @@ final class RenterController
     }
 
     /**
-     * @return array{0: array{result: string, rules: list<array{rule: string, title: string, ok: bool, checks: list<array{key: string, ok: bool, message: string}>}>, duplicate: array{id: int, code: string, name: string, blacklisted: bool}|null}, 1: string}
+     * @return array{0: array{result: string, rules: list<array{rule: string, title: string, ok: bool, checks: list<array{key: string, ok: bool, message: string, warn?: bool}>}>, duplicate: array{id: int, code: string, name: string, blacklisted: bool}|null}, 1: string}
      */
     private function evaluate(Request $req): array
     {
