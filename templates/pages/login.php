@@ -10,7 +10,7 @@ declare(strict_types=1);
 <main class="login" id="main">
   <form class="login__form" method="post" action="/login" novalidate>
     <h1 class="login__brand">MotoGuard</h1>
-    <p class="login__lead">Masuk ke akun operasional rental atau portal penyewa MotoGuard.</p>
+    <p class="login__lead">Khusus petugas dan admin rental.</p>
     <?php if ($error !== null) { ?>
       <p class="notice notice--danger" role="alert" id="login-error"><?= e($error) ?></p>
     <?php } ?>
