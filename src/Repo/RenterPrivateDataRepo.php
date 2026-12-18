@@ -79,7 +79,7 @@ final class RenterPrivateDataRepo
     public function renterIdsNeedingNik(): array
     {
         $ids = [];
-        foreach ($this->db->query('SELECT id FROM renters ORDER BY id')->fetchAll(PDO::FETCH_COLUMN) as $id) {
+        foreach ($this->db->query('SELECT id FROM renters WHERE deleted_at IS NULL ORDER BY id')->fetchAll(PDO::FETCH_COLUMN) as $id) {
             if (!isset($this->find((int) $id)['nik'])) {
                 $ids[] = (int) $id;
             }

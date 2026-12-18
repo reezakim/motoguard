@@ -16,6 +16,7 @@ declare(strict_types=1);
  * @var list<array<string, mixed>> $documents
  * @var bool $canDocs
  * @var bool $isAdmin
+ * @var string|null $deleted
  */
 $verif = [
     'lolos' => ['ok', 'Disetujui'],
@@ -39,6 +40,7 @@ $link = static fn(array $over): string => '/penyewa' . (($p = array_filter($over
     <a class="btn btn--primary" href="/penyewa?baru=1"><?= icon('plus') ?>Daftarkan penyewa</a>
     <p class="sub">Pemeriksaan manual identitas penyewa (R1–R3) sebelum diizinkan mengajukan penyewaan.</p>
   </div>
+  <?php if ($deleted !== null) { ?><p class="notice" role="status"><?= e($deleted) ?></p><?php } ?>
   <form class="filters" method="get" action="/penyewa">
     <label class="search"><span class="sr-only">Cari penyewa</span><?= icon('search', 'icon--sm') ?>
       <input class="input" type="search" name="q" value="<?= e($q) ?>" placeholder="Cari nama atau kode penyewa"></label>
@@ -228,6 +230,21 @@ $link = static fn(array $over): string => '/penyewa' . (($p = array_filter($over
             </form>
           </details>
         <?php } ?>
+        <?php if ($isAdmin && !(bool) $d['blacklisted']) { ?>
+          <details class="danger-zone">
+            <summary class="btn btn--danger"><?= icon('trash') ?>Hapus penyewa</summary>
+            <form class="form" data-delete-renter="/api/renters/<?= (int) $d['id'] ?>/delete" novalidate>
+              <p class="notice notice--danger"><?= $history !== []
+                ? 'NIK, KK, alamat, nomor HP, dan semua lampiran dihapus dan tidak bisa dikembalikan. Riwayat sewanya tetap ada dengan nama "Penyewa dihapus".'
+                : 'Semua data penyewa ini, termasuk lampiran, dihapus dan tidak bisa dikembalikan.' ?></p>
+              <label class="field"><span class="field__label">Ketik <b class="mono"><?= e($d['code']) ?></b> untuk menghapus</span>
+                <input class="input input--mono" name="confirm" autocomplete="off" required>
+                <span class="field__error" data-error-for="confirm" hidden></span></label>
+              <p class="notice notice--danger" data-form-error hidden role="alert"></p>
+              <button class="btn btn--danger" type="submit"><?= icon('trash') ?>Hapus permanen</button>
+            </form>
+          </details>
+        <?php } ?>
         </div>
       </div>
     </section>
@@ -238,7 +255,7 @@ $link = static fn(array $over): string => '/penyewa' . (($p = array_filter($over
   <dialog class="dialog" data-reauth aria-labelledby="reauth-title">
     <form class="form" method="dialog">
       <h2 id="reauth-title">Konfirmasi ulang</h2>
-      <p class="muted">Data identitas hanya bisa dibuka setelah akun dipastikan masih Anda.</p>
+      <p class="muted">Data identitas dan penghapusan hanya bisa dilakukan setelah akun dipastikan masih Anda.</p>
       <p class="notice notice--danger" data-reauth-error hidden role="alert"></p>
       <label class="field"><span class="field__label">Kata sandi</span>
         <input class="input" type="password" name="password" autocomplete="current-password" required></label>

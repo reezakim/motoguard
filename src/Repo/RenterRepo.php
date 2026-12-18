@@ -20,7 +20,7 @@ final class RenterRepo
      */
     public function all(string $filter = 'semua', string $q = ''): array
     {
-        $where = ['1 = 1'];
+        $where = ['r.deleted_at IS NULL'];
         $args = [];
         $where[] = match ($filter) {
             'menunggu' => "r.verification IN ('menunggu_verifikasi', 'perlu_perbaikan', 'belum')",
@@ -102,7 +102,7 @@ final class RenterRepo
                     SUM(verification = 'perlu_cek_manual') cek,
                     SUM(blacklisted = 1) blacklist,
                     SUM(verification = 'ditolak') ditolak
-             FROM renters",
+             FROM renters WHERE deleted_at IS NULL",
         )->fetch();
 
         return array_map('intval', $row ?: []);
@@ -111,7 +111,7 @@ final class RenterRepo
     /** @return array<string, mixed>|null */
     public function find(int $id): ?array
     {
-        $st = $this->db->prepare('SELECT * FROM renters WHERE id = ?');
+        $st = $this->db->prepare('SELECT * FROM renters WHERE id = ? AND deleted_at IS NULL');
         $st->execute([$id]);
         $r = $st->fetch();
         if ($r === false) {
@@ -130,7 +130,7 @@ final class RenterRepo
     {
         $st = $this->db->prepare(
             'SELECT id, code, name, blacklisted, nik_hmac = ? AS same_nik, phone_hmac = ? AS same_phone
-             FROM renters WHERE (nik_hmac = ? OR phone_hmac = ?) AND id <> ? ORDER BY code',
+             FROM renters WHERE (nik_hmac = ? OR phone_hmac = ?) AND id <> ? AND deleted_at IS NULL ORDER BY code',
         );
         $st->execute([$nikHmac, $phoneHmac, $nikHmac, $phoneHmac, $exceptId ?? 0]);
 
@@ -150,6 +150,60 @@ final class RenterRepo
                 'same_phone' => (bool) $r['same_phone'],
             ];
         }, $st->fetchAll());
+    }
+
+    /**
+     * Sewa yang menghalangi penghapusan (dipesan/aktif).
+     *
+     * @return list<string> kode sewa
+     */
+    public function openRentalCodes(int $id): array
+    {
+        $st = $this->db->prepare("SELECT code FROM rentals WHERE renter_id = ? AND status IN ('dipesan', 'aktif') ORDER BY start_at");
+        $st->execute([$id]);
+
+        return array_map('strval', $st->fetchAll(\PDO::FETCH_COLUMN));
+    }
+
+    /**
+     * Hapus penyewa. Tanpa riwayat sewa: baris dihapus (data privat, lampiran, lokasi ikut terhapus lewat FK).
+     * Dengan riwayat: data pribadi dikosongkan dan baris ditandai deleted_at agar riwayat sewa tetap utuh.
+     * Berkas lampiran di disk dihapus pemanggil (DocumentRepo::purgeRenter) sebelum ini.
+     *
+     * @return 'dihapus'|'dianonimkan'
+     */
+    public function delete(int $id, \DateTimeImmutable $now): string
+    {
+        $st = $this->db->prepare('SELECT COUNT(*) FROM rentals WHERE renter_id = ?');
+        $st->execute([$id]);
+        $hasHistory = (int) $st->fetchColumn() > 0;
+
+        $this->db->beginTransaction();
+        try {
+            // Akun portal penyewa lama (v2) ikut dihapus: berisi email pribadi dan tidak bisa dipakai lagi.
+            $this->db->prepare("DELETE FROM users WHERE renter_id = ? AND role = 'penyewa'")->execute([$id]);
+            if (!$hasHistory) {
+                $this->db->prepare('DELETE FROM renters WHERE id = ?')->execute([$id]);
+                $this->db->commit();
+
+                return 'dihapus';
+            }
+            $this->db->prepare('DELETE FROM renter_private_data WHERE renter_id = ?')->execute([$id]);
+            $this->db->prepare('DELETE FROM renter_locations WHERE renter_id = ?')->execute([$id]);
+            // HMAC acak: NIK/HP yang sama boleh didaftarkan lagi dan tidak lagi cocok ke baris ini.
+            $this->db->prepare(
+                "UPDATE renters SET name = 'Penyewa dihapus', nik_hmac = ?, nik_masked = '-', kk_hmac = NULL,
+                        phone_hmac = ?, phone_masked = '-', gender = NULL, birth_date = NULL, sim_valid_until = NULL,
+                        verification_note = NULL, customer_note = NULL, deleted_at = ?
+                 WHERE id = ?",
+            )->execute([bin2hex(random_bytes(32)), bin2hex(random_bytes(32)), $now->format('Y-m-d H:i:s.v'), $id]);
+            $this->db->commit();
+        } catch (\Throwable $e) {
+            $this->db->rollBack();
+            throw $e;
+        }
+
+        return 'dianonimkan';
     }
 
     public function nextCode(): string
