@@ -27,10 +27,10 @@ if (form) {
     resultEl.textContent = label;
     rulesEl.innerHTML = data.rules.map((r) => `
       <div class="rule">
-        <div class="rule__head">${icon(r.ok ? 'circle-check' : 'alert-circle', r.ok ? 'ok' : 'bad')}
+        <div class="rule__head">${r.warn ? icon('alert-triangle', 'warn') : icon(r.ok ? 'circle-check' : 'alert-circle', r.ok ? 'ok' : 'bad')}
           <span class="mono">${esc(r.rule)}</span> ${esc(r.title)}</div>
         <ul class="checklist">${r.checks.map((c) => `
-          <li>${icon(c.ok ? 'check' : 'x', `icon--sm ${c.ok ? 'ok' : 'bad'}`)}<span>${esc(c.message)}</span></li>`).join('')}
+          <li>${c.warn ? icon('alert-triangle', 'icon--sm warn') : icon(c.ok ? 'check' : 'x', `icon--sm ${c.ok ? 'ok' : 'bad'}`)}<span>${esc(c.message)}</span></li>`).join('')}
         </ul>
       </div>`).join('');
     const dup = data.duplicate;

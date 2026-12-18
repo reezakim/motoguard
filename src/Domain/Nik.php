@@ -21,17 +21,18 @@ final class Nik
     ];
 
     /**
-     * R1 (bagian NIK): 16 digit, provinsi valid, digit 7–12 = tanggal lahir DDMMYY (perempuan DD+40)
-     * yang valid dan cocok dengan tanggal lahir & jenis kelamin yang diinput.
+     * R1 (bagian NIK): 16 digit, provinsi valid, digit 7–12 = tanggal lahir DDMMYY (perempuan DD+40) yang valid.
+     * Beda tanggal lahir/jenis kelamin dengan isian hanya peringatan (`warn`): NIK asli kadang memang tidak
+     * sama dengan data di KTP, jadi penyewa masuk cek manual, bukan ditolak.
      *
-     * @return array{valid: bool, checks: list<array{key: string, ok: bool, message: string}>}
+     * @return array{valid: bool, checks: list<array{key: string, ok: bool, message: string, warn?: bool}>}
      */
     public static function check(string $nik, ?string $birthDate, ?string $gender, ?\DateTimeImmutable $today = null): array
     {
         $n = self::normalize($nik);
         $checks = [];
-        $add = static function (string $key, bool $ok, string $message) use (&$checks): void {
-            $checks[] = ['key' => $key, 'ok' => $ok, 'message' => $message];
+        $add = static function (string $key, bool $ok, string $message, bool $soft = false) use (&$checks): void {
+            $checks[] = ['key' => $key, 'ok' => $ok, 'message' => $message] + (!$ok && $soft ? ['warn' => true] : []);
         };
         $len = strlen($n);
         $add('panjang', $len === 16, $len === 16 ? 'NIK 16 digit.' : "NIK harus 16 digit, sekarang {$len}.");
@@ -53,15 +54,16 @@ final class Nik
             $match = $input !== false && $input->format('Y-m-d') === $decoded['date']->format('Y-m-d');
             $add('cocok_lahir', $match, $match
                 ? 'Tanggal lahir cocok dengan NIK.'
-                : 'Tanggal lahir di NIK (' . $decoded['date']->format('d-m-Y') . ') tidak sama dengan yang diisi.');
+                : 'Tanggal lahir di NIK (' . $decoded['date']->format('d-m-Y') . ') beda dengan isian. Bisa terjadi pada NIK asli: cocokkan dengan KTP fisik.', true);
             $g = $gender === 'P' || $gender === 'L' ? $gender : null;
             $gOk = $g === $decoded['gender'];
             $add('gender', $gOk, $gOk
                 ? 'Jenis kelamin cocok (' . ($g === 'P' ? 'perempuan, tanggal +40' : 'laki-laki') . ').'
-                : 'NIK menunjukkan ' . ($decoded['gender'] === 'P' ? 'perempuan' : 'laki-laki') . ', tidak sesuai isian.');
+                : 'NIK menunjukkan ' . ($decoded['gender'] === 'P' ? 'perempuan' : 'laki-laki') . ', beda dengan isian. Cocokkan dengan KTP fisik.', true);
         }
+        $hardFail = array_filter($checks, static fn(array $c): bool => !$c['ok'] && !isset($c['warn']));
 
-        return ['valid' => !in_array(false, array_column($checks, 'ok'), true), 'checks' => $checks];
+        return ['valid' => $hardFail === [], 'checks' => $checks];
     }
 
     /** @return array{date: \DateTimeImmutable, gender: string}|null */

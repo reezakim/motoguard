@@ -175,12 +175,19 @@ final class IdentityTest extends DbTestCase
         $payload = $this->privateData()->find($a['id']);
         self::assertSame([$this->nik(), self::KK, 'Jalan Baru 1'], [$payload['nik'], $payload['kk'], $payload['address_ktp']]);
 
-        // NIK milik penyewa lain ditolak; NIK yang tidak cocok tanggal lahir juga.
+        // NIK milik penyewa lain ditolak; NIK yang rusak juga.
         [$st, $body] = $this->api('POST', "/api/admin/renters/{$b['id']}/identity", ['nik' => $this->nik()]);
         self::assertSame(422, $st);
         self::assertStringContainsString('PNY-001', $body['error']['fields']['nik']);
-        $wrongBirth = Seeder::syntheticNik('05', '1995-07-23', 'P', 5);
-        self::assertSame(422, $this->api('POST', "/api/admin/renters/{$b['id']}/identity", ['nik' => $wrongBirth])[0]);
+        self::assertSame(422, $this->api('POST', "/api/admin/renters/{$b['id']}/identity", ['nik' => '3273013102950005'])[0]);
+
+        // NIK asli yang tanggal lahirnya beda dengan data tersimpan: disimpan, penyewa masuk cek manual.
+        $otherBirth = Seeder::syntheticNik('05', '1995-07-23', 'P', 5);
+        self::assertSame(200, $this->api('POST', "/api/admin/renters/{$b['id']}/identity", ['nik' => $otherBirth])[0]);
+        self::assertSame($otherBirth, $this->privateData()->find($b['id'])['nik']);
+        $row = self::pdo()->query("SELECT verification, verification_note FROM renters WHERE id = {$b['id']}")->fetch();
+        self::assertSame('perlu_cek_manual', $row['verification']);
+        self::assertStringContainsString('cocokkan dengan KTP fisik', (string) $row['verification_note']);
     }
 
     public function testSeedFillsSyntheticIdentityAndKeepsEdits(): void

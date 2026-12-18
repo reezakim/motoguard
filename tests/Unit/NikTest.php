@@ -26,9 +26,9 @@ final class NikTest extends TestCase
             '17 digit' => ['32730114039000011', '1990-03-14', 'L', false, 'panjang'],
             'provinsi 99' => ['9973011403900001', '1990-03-14', 'L', false, 'provinsi'],
             'tanggal 31/02' => ['3273013102900001', '1990-02-28', 'L', false, 'tanggal'],
-            'tanggal lahir tidak cocok' => ['3273011403900001', '1990-03-15', 'L', false, 'cocok_lahir'],
-            'perempuan diisi laki-laki' => ['3273056207950002', '1995-07-22', 'L', false, 'gender'],
-            'laki-laki diisi perempuan' => ['3273011403900001', '1990-03-14', 'P', false, 'gender'],
+            'tanggal lahir beda: peringatan' => ['3273011403900001', '1990-03-15', 'L', true, 'cocok_lahir'],
+            'perempuan diisi laki-laki: peringatan' => ['3273056207950002', '1995-07-22', 'L', true, 'gender'],
+            'laki-laki diisi perempuan: peringatan' => ['3273011403900001', '1990-03-14', 'P', true, 'gender'],
             'spasi & strip diabaikan' => ['3273-0114-0390-0001', '1990-03-14', 'L', true, null],
         ];
     }
@@ -42,6 +42,17 @@ final class NikTest extends TestCase
             $failed = array_column(array_filter($r['checks'], static fn(array $c): bool => !$c['ok']), 'key');
             self::assertContains($failedKey, $failed);
         }
+    }
+
+    public function testYearMismatchIsWarningNotRejection(): void
+    {
+        // NIK asli berkode tahun 06, KTP tertulis lahir 2008: disimpan, tapi ditandai untuk cek manual.
+        $r = Nik::check('3273011406060008', '2008-06-14', 'L', self::today());
+        self::assertTrue($r['valid']);
+        $warn = array_values(array_filter($r['checks'], static fn(array $c): bool => isset($c['warn'])));
+        self::assertSame(['cocok_lahir'], array_column($warn, 'key'));
+        self::assertStringContainsString('14-06-2006', $warn[0]['message']);
+        self::assertStringContainsString('cocokkan dengan KTP fisik', $warn[0]['message']);
     }
 
     public function testFifteenDigitMessageIsHelpful(): void

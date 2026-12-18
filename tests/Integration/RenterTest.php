@@ -56,29 +56,37 @@ final class RenterTest extends DbTestCase
         self::assertSame('0812****7766', $row['phone_masked']);
     }
 
-    public function testR1NikNotMatchingBirthDateIsRejectedAndNotSaved(): void
+    public function testR1BirthDateDifferentFromNikIsSavedForManualCheck(): void
     {
         $this->login();
         [, $check] = $this->api('POST', '/api/renters/check', $this->form(['birth_date' => '1995-07-23']));
-        self::assertSame('ditolak', $check['result']);
-        self::assertSame(['R1' => 'gagal', 'R2' => 'ok', 'R3' => 'ok'], $this->rules($check));
+        self::assertSame('perlu_cek_manual', $check['result']);
+        self::assertSame(['R1' => 'ok', 'R2' => 'ok', 'R3' => 'ok'], $this->rules($check));
+        self::assertTrue($check['rules'][0]['warn']);
 
         [$st, $body] = $this->api('POST', '/api/renters', $this->form(['birth_date' => '1995-07-23']));
-        self::assertSame(422, $st);
-        self::assertStringContainsString('tidak sama', $body['error']['fields']['birth_date']);
-        self::assertSame(0, (int) self::pdo()->query('SELECT COUNT(*) FROM renters')->fetchColumn());
+        self::assertSame(201, $st);
+        $row = self::pdo()->query('SELECT verification, verification_note FROM renters WHERE id = ' . (int) $body['id'])->fetch();
+        self::assertSame('perlu_cek_manual', $row['verification']);
+        self::assertStringContainsString('beda dengan isian', (string) $row['verification_note']);
 
-        // Perbaiki → lolos.
-        self::assertSame(201, $this->api('POST', '/api/renters', $this->form())[0]);
+        // Setelah dicocokkan dengan KTP fisik, admin meloloskan dengan alasan.
+        [$st, $ok] = $this->api('POST', "/api/renters/{$body['id']}/approve", ['reason' => 'KTP fisik diperiksa, NIK memang begitu.']);
+        self::assertSame(200, $st);
+        self::assertSame('lolos', $ok['verification']);
     }
 
-    public function testR1WrongGenderAndMissingSelfie(): void
+    public function testR1WrongGenderIsWarningButMissingSelfieIsRejected(): void
     {
         $this->login();
         [$st, $body] = $this->api('POST', '/api/renters', $this->form(['gender' => 'L', 'selfie' => false]));
         self::assertSame(422, $st);
-        self::assertArrayHasKey('gender', $body['error']['fields']);
+        self::assertArrayNotHasKey('gender', $body['error']['fields']);
         self::assertArrayHasKey('selfie', $body['error']['fields']);
+
+        [$st, $body] = $this->api('POST', '/api/renters', $this->form(['gender' => 'L']));
+        self::assertSame(201, $st);
+        self::assertSame('perlu_cek_manual', $body['verification'] ?? self::pdo()->query('SELECT verification FROM renters')->fetchColumn());
     }
 
     public function testR1ShortNikMessage(): void
