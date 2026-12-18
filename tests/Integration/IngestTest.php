@@ -170,4 +170,19 @@ final class IngestTest extends DbTestCase
         $res = $this->ingest([], ['id' => 'sim-01', 'lat' => '-6.9', 'lon' => '107.6'], [], 'POST');
         self::assertSame(200, $res->status);
     }
+
+    public function testBrowserVisitShowsSetupHelpInsteadOfJsonError(): void
+    {
+        $html = ['accept' => 'text/html,application/xhtml+xml'];
+        $res = $this->ingest(['id' => 'mg-abc<script>', 'interval' => '30', 'accuracy' => 'high'], [], $html);
+
+        self::assertSame(200, $res->status);
+        self::assertStringContainsString('Traccar Client', $res->body);
+        self::assertStringContainsString('mg-abc', $res->body);
+        self::assertStringNotContainsString('<script>', $res->body);
+        self::assertSame(0, (int) self::pdo()->query('SELECT COUNT(*) FROM positions')->fetchColumn());
+
+        // Klien tanpa Accept HTML tetap mendapat 400 seperti biasa.
+        self::assertSame(400, $this->ingest(['id' => 'sim-01'])->status);
+    }
 }
