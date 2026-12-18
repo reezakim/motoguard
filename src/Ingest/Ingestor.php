@@ -17,6 +17,8 @@ use PDO;
 final class Ingestor
 {
     public const MAX_PER_SEC = 2;
+    /** Toleransi jam HP yang sedikit lebih lambat dari server. */
+    public const CLOCK_SKEW_SEC = 60;
 
     private DeviceRepo $devices;
     private PositionRepo $positions;
@@ -41,6 +43,14 @@ final class Ingestor
         }
         $unitId = $device['unit_id'];
         $now = $this->clock->now();
+        // Pelacakan hanya selama sewa: titik yang direkam sebelum HP dipasang tidak disimpan.
+        // Jawaban tetap 200 agar aplikasi menghapusnya dari antrean, bukan mengirim ulang.
+        if ($device['kind'] === 'phone') {
+            $boundAt = new \DateTimeImmutable($device['created_at'], new \DateTimeZone('UTC'));
+            if ($p->recordedAt < $boundAt->modify('-' . self::CLOCK_SKEW_SEC . ' seconds')) {
+                return new IngestResult(IngestResult::BEFORE_TRACKING, $p->deviceId, $unitId);
+            }
+        }
 
         if ($this->positions->countReceivedSince($p->deviceId, $now->modify('-1 second')) >= self::MAX_PER_SEC) {
             return new IngestResult(IngestResult::RATE_LIMITED, $p->deviceId, $unitId);

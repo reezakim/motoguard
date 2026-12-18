@@ -75,6 +75,22 @@ final class PhoneTrackingTest extends DbTestCase
         self::assertSame(1, $this->scalar('SELECT COUNT(*) FROM positions'));
     }
 
+    public function testPointsRecordedBeforePhoneWasBoundAreDropped(): void
+    {
+        $this->rent();
+        $id = $this->phoneId();
+        $before = (string) ($this->clock->now()->getTimestamp() - 600);
+
+        // Antrean lama di HP (10 menit sebelum dipasang): 200 agar dibuang dari antrean, tapi tidak disimpan.
+        $res = $this->ping($id, ['timestamp' => $before]);
+        self::assertSame(200, $res->status);
+        self::assertSame('before_tracking', $res->jsonBody()['status']);
+        self::assertSame(0, $this->scalar('SELECT COUNT(*) FROM positions'));
+
+        self::assertSame('stored', $this->ping($id)->jsonBody()['status']);
+        self::assertSame(1, $this->scalar('SELECT COUNT(*) FROM positions'));
+    }
+
     public function testActivationWithoutTrackingCreatesNoDevice(): void
     {
         $this->rent(false);

@@ -358,7 +358,7 @@ final class RentalController
         )->execute([self::ts($start), $actorId, $nowTs, $handoverLoc, $id]);
         $db->prepare("UPDATE units SET status = 'disewa' WHERE id = ?")->execute([$r['unit_id']]);
         if ($track) {
-            (new DeviceRepo($db))->createPhone((int) $r['unit_id'], $id);
+            (new DeviceRepo($db))->createPhone((int) $r['unit_id'], $id, $now);
             // Tanpa zona, aturan keluar zona tidak pernah jalan: pakai zona izin bawaan bila ada.
             $db->prepare("UPDATE rentals SET zone_id = (SELECT id FROM zones WHERE is_default = 1 AND kind = 'izin' LIMIT 1) WHERE id = ? AND zone_id IS NULL")
                 ->execute([$id]);
