@@ -100,8 +100,11 @@ final class Kernel
     public static function csp(): string
     {
         $host = (string) parse_url(str_replace(['{s}', '{z}', '{x}', '{y}', '{r}'], ['a', '0', '0', '0', ''], self::tileUrl()), PHP_URL_HOST);
-        $tiles = 'https://*.basemaps.cartocdn.com https://tile.openstreetmap.org'
-            . ($host !== '' ? ' https://' . preg_replace('/^[a-z]\./', '*.', $host) . ' https://' . $host : '');
+        $sources = ['https://*.basemaps.cartocdn.com', 'https://tile.openstreetmap.org'];
+        if ($host !== '') {
+            array_push($sources, 'https://' . preg_replace('/^[a-z]\./', '*.', $host), 'https://' . $host);
+        }
+        $tiles = implode(' ', array_values(array_unique($sources)));
 
         return implode('; ', [
             "default-src 'self'",
