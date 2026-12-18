@@ -129,13 +129,15 @@ export function showFieldErrors(form, fields = {}) {
   form.querySelectorAll('[data-error-for]').forEach((e) => { e.textContent = ''; e.hidden = true; });
   form.querySelectorAll('[aria-invalid]').forEach((e) => e.removeAttribute('aria-invalid'));
   let first = null;
+  let shown = 0;
   for (const [name, msg] of Object.entries(fields)) {
     const input = form.elements[name];
     const slot = form.querySelector(`[data-error-for="${name}"]`);
     if (input?.setAttribute) { input.setAttribute('aria-invalid', 'true'); first ??= input; }
-    if (slot) { slot.textContent = msg; slot.hidden = false; }
+    if (slot) { slot.textContent = msg; slot.hidden = false; shown++; }
   }
   first?.focus?.();
+  return shown;
 }
 
 document.addEventListener('submit', async (ev) => {
@@ -156,7 +158,10 @@ document.addEventListener('submit', async (ev) => {
     else if (to) location.href = to.replace('{id}', data?.id ?? '');
   } catch (err) {
     if (err instanceof ApiError) {
-      showFieldErrors(form, err.fields);
+      const total = Object.keys(err.fields ?? {}).length;
+      const shown = showFieldErrors(form, err.fields);
+      // Semua error sudah tampil di bawah kolomnya: ringkasan umum hanya mengulang.
+      if (total > 0 && shown === total) return;
       if (summary) { summary.textContent = err.message; summary.hidden = false; } else toast(err.message, 'danger');
     } else toast('Koneksi gagal. Coba lagi.', 'danger');
   } finally {
