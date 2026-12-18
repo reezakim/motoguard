@@ -73,3 +73,25 @@ Pastikan:
 - `docker compose -f compose.yaml ps` hanya menjalankan `db`, `app`, `worker`, `cloudflared` (tidak ada `simulator`).
 - `/ingest/osmand`, `/api/live`, `/replay`, `/api/units/1/engine`, `/demo`, dan `/rekap` semuanya mengembalikan `404`.
 - Volume `private_uploads` memiliki permission `700` milik `www-data` dan tidak dapat diakses dari URL publik.
+
+## 7. Kunci enkripsi: simpan, rotasi, risiko kehilangan
+
+Tiga kunci hanya ada di `.env` server (`chmod 600`, tidak di Git, tidak di image, tidak di backup):
+
+| Kunci | Melindungi | Bisa dirotasi? |
+|---|---|---|
+| `APP_KEY` | HMAC NIK/KK/HP/nama (pencarian NIK ganda) | Tidak otomatis. Tidak ber-versi. |
+| `DATA_ENCRYPTION_KEY` | identitas privat (NIK, KK, alamat KTP), lokasi, secret MFA | Ya, per baris (kolom `key_version`). |
+| `DOCUMENT_ENCRYPTION_KEY` | lampiran KTP/SIM/foto di `private_uploads` | Ya, per berkas (`key_version`). |
+
+**Kehilangan kunci = data tidak bisa dibuka, tanpa jalan pulih.** Backup `age` (DB dan dokumen) tidak berisi kunci ini, jadi restore tanpa kunci hanya menghasilkan data terenkripsi. Simpan salinan ketiga kunci secara offline (pengelola sandi atau kertas di tempat aman), terpisah dari backup. Setelah mengganti kunci, uji dengan membuka satu NIK dan satu lampiran lewat UI.
+
+**Rotasi `DATA_ENCRYPTION_KEY` / `DOCUMENT_ENCRYPTION_KEY`** (manual; belum ada skrip enkripsi ulang massal):
+1. Backup dulu (bagian 5) dan pastikan salinan offline kunci lama ada.
+2. Buat kunci baru: `openssl rand -hex 32`, tambahkan di `.env` sebagai `DATA_ENCRYPTION_KEY_V2` (atau `DOCUMENT_ENCRYPTION_KEY_V2`). **Jangan hapus kunci lama.**
+3. Naikkan `CURRENT_KEY_VERSION` ke 2 di repo terkait (`RenterPrivateDataRepo`, `LocationRepo`, penyimpanan dokumen, `MfaService`), deploy. Data baru memakai V2; baris lama tetap terbaca dengan V1 lewat `key_version`.
+4. Kunci V1 baru boleh dibuang setelah semua baris dienkripsi ulang ke V2. Selama itu belum dilakukan, V1 wajib tetap ada.
+
+**`APP_KEY`:** jangan diganti setelah ada data. Penggantian membuat HMAC lama tidak cocok sehingga NIK ganda lolos dan pencarian nama gagal, sampai seluruh HMAC dihitung ulang dari data terdekripsi. Ganti hanya bila bocor, dan tulis skrip hitung-ulang lebih dulu.
+
+**Bila kunci diduga bocor:** rotasi seperti di atas, lalu minta semua petugas keluar-masuk (sesi lama tetap sah sampai habis) dan periksa audit log (`audit_logs`) untuk reveal NIK/dokumen yang tidak dikenal.
