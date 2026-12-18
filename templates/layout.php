@@ -77,8 +77,41 @@ $sprite = (string) file_get_contents(dirname(__DIR__) . '/public/assets/icons/sp
 </header>
 <?php } ?>
 <?= $content ?>
+<?php if (!$bare) { ?>
+<dialog class="dialog" data-reauth aria-labelledby="reauth-title">
+  <form class="form" method="dialog">
+    <h2 id="reauth-title">Konfirmasi ulang</h2>
+    <p class="muted">Data identitas dan penghapusan hanya bisa dilakukan setelah akun dipastikan masih Anda.</p>
+    <p class="notice notice--danger" data-reauth-error hidden role="alert"></p>
+    <label class="field"><span class="field__label">Kata sandi</span>
+      <input class="input" type="password" name="password" autocomplete="current-password" required></label>
+    <label class="field"><span class="field__label">Kode MFA (bila akun memakai MFA)</span>
+      <input class="input input--mono" name="mfa_code" inputmode="numeric" autocomplete="one-time-code"></label>
+    <div class="btn-row">
+      <button class="btn btn--primary" type="submit">Lanjutkan</button>
+      <button class="btn btn--text" type="button" data-reauth-cancel>Batal</button>
+    </div>
+  </form>
+</dialog>
+<dialog class="dialog dialog--wide" data-bulk-dialog aria-labelledby="bulk-title">
+  <form class="form" method="dialog" novalidate>
+    <h2 id="bulk-title" data-bulk-title></h2>
+    <p class="muted" data-bulk-note></p>
+    <ul class="bulk-list" data-bulk-list></ul>
+    <label class="field" data-bulk-confirm-field hidden><span class="field__label">Ketik HAPUS untuk melanjutkan</span>
+      <input class="input input--mono" name="confirm" autocomplete="off" autocapitalize="characters" spellcheck="false">
+      <span class="field__error" data-error-for="confirm" hidden></span></label>
+    <p class="notice notice--danger" data-bulk-error hidden role="alert"></p>
+    <div class="btn-row" data-bulk-buttons>
+      <button class="btn btn--primary" type="submit" data-bulk-go></button>
+      <button class="btn btn--text" type="button" data-bulk-cancel>Batal</button>
+    </div>
+  </form>
+</dialog>
+<?php } ?>
 <div class="toasts" data-toasts role="status" aria-live="polite"></div>
 <script type="module" src="<?= e(asset('/assets/js/app.js')) ?>"></script>
+<?php if (!$bare) { ?><script type="module" src="<?= e(asset('/assets/js/bulk.js')) ?>"></script><?php } ?>
 <?php foreach ($scripts as $src) { ?>
 <script type="module" src="<?= e(asset($src)) ?>"></script>
 <?php } ?>

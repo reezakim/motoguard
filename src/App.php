@@ -145,6 +145,7 @@ final class App
         $staffPost = [$lazy($staff), $lazy($csrf)];
         $staffReauthPost = [$lazy($staff), $lazy($csrf), $lazy($reauth)];
         $adminPost = [$lazy($adminOnly), $lazy($csrf)];
+        $adminReauthPost = [$lazy($adminOnly), $lazy($csrf), $lazy($reauth)];
         $locGet = [$lazy($locationPerm)];
         $locPost = [$lazy($locationPerm), $lazy($csrf)];
         $docGet = [$lazy($docPerm)];
@@ -189,6 +190,8 @@ final class App
         $r->post('/api/account/password', [AccountController::class, 'password'], $staffPost);
         $r->post('/api/alerts', [ApiAlertController::class, 'create'], $staffPost);
         $r->post('/api/alerts/{id:\d+}/ack', [ApiAlertController::class, 'ack'], $staffPost);
+        $r->post('/api/alerts/bulk-ack', [ApiAlertController::class, 'bulkAck'], $staffPost);
+        $r->post('/api/alerts/bulk-delete', [ApiAlertController::class, 'bulkDelete'], $adminReauthPost);
         $r->post('/api/alerts/{id:\d+}/escalate', [ApiAlertController::class, 'escalate'], $staffPost);
         $r->post('/api/alerts/{id:\d+}/log', [ApiAlertController::class, 'note'], $staffPost);
         $r->get('/api/alerts', [ApiAlertController::class, 'index'], $staffGet);
@@ -200,6 +203,7 @@ final class App
         $r->add('PUT', '/api/units/{id:\d+}', [ArmadaController::class, 'update'], $staffPost);
         $r->add('DELETE', '/api/units/{id:\d+}', [ArmadaController::class, 'delete'], $staffPost);
         $r->post('/api/units/{id:\d+}/delete', [ArmadaController::class, 'delete'], $staffPost);
+        $r->post('/api/units/bulk-delete', [ArmadaController::class, 'bulkDelete'], $staffPost);
         $r->get('/api/units/{id:\d+}/photo', [ArmadaController::class, 'photo'], $staffGet);
         $r->post('/api/units/{id:\d+}/photo', [ArmadaController::class, 'photoUpload'], $staffPost);
         $r->post('/api/units/{id:\d+}/photo/delete', [ArmadaController::class, 'photoDelete'], $staffPost);
@@ -214,6 +218,8 @@ final class App
         $r->post('/api/rentals', [RentalController::class, 'create'], $staffPost);
         $r->post('/api/rentals/{id:\d+}/activate', [RentalController::class, 'activate'], $staffPost);
         $r->post('/api/rentals/{id:\d+}/cancel', [RentalController::class, 'cancel'], $staffPost);
+        $r->post('/api/rentals/{id:\d+}/delete', [RentalController::class, 'delete'], $adminReauthPost);
+        $r->post('/api/rentals/bulk-delete', [RentalController::class, 'bulkDelete'], $adminReauthPost);
         $r->get('/api/rentals/{id:\d+}/return-preview', [RentalController::class, 'returnPreview'], $staffGet);
         $r->post('/api/rentals/{id:\d+}/return', [RentalController::class, 'return'], $staffPost);
         $r->get('/ketersediaan', [AvailabilityController::class, 'page'], $staffGet);
@@ -228,7 +234,8 @@ final class App
         $r->post('/api/renters/{id:\d+}/approve', [RenterController::class, 'approve'], $staffPost);
         $r->post('/api/renters/{id:\d+}/verify', [RenterController::class, 'verify'], $staffPost);
         $r->post('/api/renters/{id:\d+}/blacklist', [RenterController::class, 'blacklist'], $blacklistPost);
-        $r->post('/api/renters/{id:\d+}/delete', [RenterController::class, 'delete'], [$lazy($adminOnly), $lazy($csrf), $lazy($reauth)]);
+        $r->post('/api/renters/{id:\d+}/delete', [RenterController::class, 'delete'], $adminReauthPost);
+        $r->post('/api/renters/bulk-delete', [RenterController::class, 'bulkDelete'], $adminReauthPost);
         $r->get('/api/admin/renters', [RenterController::class, 'indexApi'], $staffGet);
         $r->get('/api/admin/renters/{id:\d+}', [RenterController::class, 'showApi'], $staffGet);
         $r->post('/api/admin/renters/{id:\d+}/verify', [RenterController::class, 'verify'], $staffPost);

@@ -163,3 +163,14 @@ a.chip:hover { border-color: var(--line-strong); color: var(--ink); }
 .skeleton-line { display: block; height: 12px; margin-block: var(--sp-3); border-radius: 2px; background: var(--surface-sunk); }
 .skeleton-line:nth-child(2) { width: 80%; }
 .skeleton-line:nth-child(3) { width: 60%; }
+
+/* Pilih banyak di tabel (bulk.js) */
+.table .sel { width: 40px; padding-right: 0; }
+.table .sel input { width: 18px; height: 18px; margin: 0; vertical-align: middle; accent-color: var(--accent); }
+.table tbody tr.is-picked td { background: var(--surface-select); }
+.bulkbar { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); padding: var(--sp-2) var(--sp-3); background: var(--accent-soft); border-bottom: 1px solid var(--line); }
+.bulkbar[hidden] { display: none; }
+.bulkbar__count { margin-right: auto; color: var(--accent-ink); font-variant-numeric: tabular-nums; }
+.dialog--wide { width: min(520px, calc(100vw - 2 * var(--sp-4))); }
+.bulk-list { max-height: 40vh; overflow: auto; margin: 0; padding-left: var(--sp-5); display: grid; gap: var(--sp-1); }
+.bulk-list:empty { display: none; }

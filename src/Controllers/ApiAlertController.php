@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MotoGuard\Controllers;
 
 use MotoGuard\App;
+use MotoGuard\Http\Bulk;
 use MotoGuard\Http\HttpException;
 use MotoGuard\Http\Page;
 use MotoGuard\Http\Request;
@@ -246,6 +247,56 @@ final class ApiAlertController
         }
 
         return Response::json(['ok' => true, 'id' => (int) $a['id']]);
+    }
+
+    /** POST /api/alerts/bulk-ack: tandai banyak alert ditangani sekaligus. */
+    public function bulkAck(Request $req): Response
+    {
+        $ids = Bulk::ids($req);
+        $user = $this->userId($req);
+        $now = $this->app->clock()->now()->format('Y-m-d H:i:s.v');
+        $note = $req->str('note');
+
+        return Bulk::run(
+            $ids,
+            function (int $id) use ($user, $now, $note): array {
+                $a = $this->find($id) ?? throw HttpException::notFound('Sudah tidak ada.');
+                if ($a['ack_at'] !== null) {
+                    throw HttpException::conflict('Sudah ditangani.');
+                }
+                $this->app->db()->prepare('UPDATE alerts SET ack_at = ?, ack_by = ? WHERE id = ? AND ack_at IS NULL')->execute([$now, $user, $id]);
+                $this->log($id, $user, 'ack', $note);
+
+                return ['label' => $this->label($a), 'result' => 'ditangani'];
+            },
+            fn(int $id): string => $this->label($this->find($id)),
+        );
+    }
+
+    /** POST /api/alerts/bulk-delete: hapus alert (admin), mis. alert uji atau duplikat lama. */
+    public function bulkDelete(Request $req): Response
+    {
+        $ids = Bulk::ids($req);
+        Bulk::confirmDelete($req);
+        $user = $this->userId($req);
+
+        return Bulk::run(
+            $ids,
+            function (int $id) use ($user): array {
+                $a = $this->find($id) ?? throw HttpException::notFound('Sudah tidak ada.');
+                $this->app->db()->prepare('DELETE FROM alerts WHERE id = ?')->execute([$id]);
+                $this->app->audit()->record($user, 'alert_deleted', 'alert', $id, 'success', sprintf('type=%s;plate=%s', $a['type'], $a['plate']));
+
+                return ['label' => $this->label($a), 'result' => 'dihapus'];
+            },
+            fn(int $id): string => $this->label($this->find($id)),
+        );
+    }
+
+    /** @param array<string, mixed>|null $a */
+    private function label(?array $a): string
+    {
+        return $a === null ? 'Alert' : sprintf('%s · %s', $a['plate'], self::TYPES[$a['type']] ?? $a['type']);
     }
 
     /** POST /api/alerts/{id}/escalate — eskalasi manual ke pemilik. */

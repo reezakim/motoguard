@@ -78,12 +78,20 @@ $dur = static function (DateTimeImmutable $a, DateTimeImmutable $b): string {
       <?php if ($rentals === []) { ?>
         <div class="empty"><?= icon('receipt') ?><?= $q !== '' || $filter !== 'semua' || ($from ?? '') !== '' || ($to ?? '') !== '' ? 'Tidak ada transaksi yang cocok dengan filter ini.' : 'Belum ada transaksi sewa.' ?></div>
       <?php } else { ?>
-      <table class="table">
-        <thead><tr><th>Kode</th><th>Unit</th><th>Penyewa</th><th>Mulai</th><th>Kembali</th><th>Status</th><th class="r hide-split">Total</th><th class="hide-split">Bayar</th><th></th></tr></thead>
+      <?php if (($user['role'] ?? '') === 'admin') {
+          $bulkId = 'bulk-sewa';
+          $bulkNoun = 'sewa';
+          $bulkActions = [['label' => 'Hapus', 'url' => '/api/rentals/bulk-delete', 'icon' => 'trash', 'danger' => true, 'title' => 'Hapus {n} transaksi sewa?',
+              'note' => 'Transaksi, posisi HP, dan alertnya ikut terhapus permanen, termasuk catatan biayanya. Skor risiko penyewa tidak berubah. Sewa yang masih berjalan dilewati.']];
+          include dirname(__DIR__) . '/partials/bulk-bar.php';
+      } ?>
+      <table class="table"<?= ($user['role'] ?? '') === 'admin' ? ' data-bulk="bulk-sewa"' : '' ?>>
+        <thead><tr><?php if (($user['role'] ?? '') === 'admin') { ?><th class="sel"><input type="checkbox" data-bulk-all aria-label="Pilih semua di halaman ini"></th><?php } ?><th>Kode</th><th>Unit</th><th>Penyewa</th><th>Mulai</th><th>Kembali</th><th>Status</th><th class="r hide-split">Total</th><th class="hide-split">Bayar</th><th></th></tr></thead>
         <tbody>
         <?php foreach ($rentals as $r) {
             $late = $r['status'] === 'aktif' && $utc($r['end_at']) < $now; ?>
           <tr<?= $detail !== null && (int) $detail['id'] === (int) $r['id'] ? ' aria-current="true"' : '' ?>>
+            <?php if (($user['role'] ?? '') === 'admin') { ?><td class="sel"><input type="checkbox" data-bulk-id="<?= (int) $r['id'] ?>" data-bulk-label="<?= e($r['code']) ?>" aria-label="Pilih <?= e($r['code']) ?>"></td><?php } ?>
             <td class="mono"><?= e($r['code']) ?></td>
             <td><span class="plate"><?= e($r['plate']) ?></span></td>
             <td><?= e($r['renter_name']) ?></td>

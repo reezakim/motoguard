@@ -71,6 +71,42 @@ export function toast(msg, kind = '') {
   setTimeout(() => el.remove(), 4500);
 }
 
+/** Dialog konfirmasi ulang (di layout). true setelah server menerima, false bila dibatalkan. */
+export const askReauth = () => new Promise((resolve) => {
+  const dialog = document.querySelector('[data-reauth]');
+  if (!dialog) { resolve(false); return; }
+  const f = dialog.querySelector('form');
+  const error = dialog.querySelector('[data-reauth-error]');
+  let ok = false;
+  f.reset();
+  error.hidden = true;
+  f.onsubmit = async (ev) => {
+    ev.preventDefault();
+    try {
+      const data = await api('/api/auth/reauth', { method: 'POST', body: { password: f.elements.password.value, mfa_code: f.elements.mfa_code.value } });
+      document.querySelector('meta[name="csrf-token"]').content = data.csrf;
+      ok = true;
+      dialog.close();
+    } catch (err) {
+      error.textContent = Object.values(err.fields ?? {})[0] ?? err.message;
+      error.hidden = false;
+    }
+  };
+  dialog.querySelector('[data-reauth-cancel]').onclick = () => dialog.close();
+  dialog.onclose = () => resolve(ok);
+  dialog.showModal();
+});
+
+/** Jalankan aksi; bila server minta konfirmasi ulang, tanyakan lalu ulangi sekali. */
+export const guarded = async (action) => {
+  try {
+    return await action();
+  } catch (err) {
+    if (err.code !== 'REAUTH_REQUIRED' && err.code !== 'MFA_REQUIRED') throw err;
+    return (await askReauth()) ? action() : null;
+  }
+};
+
 /** Pill status unit/live. */
 export const STATE = {
   tersedia: ['ok', 'Tersedia', 'circle-check'],
