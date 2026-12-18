@@ -62,7 +62,7 @@ final class LocationPrivacyTest extends DbTestCase
         self::assertCount(1, $body['points']);
         self::assertSame('home', $body['points'][0]['location_type']);
         self::assertSame('map_pin', $body['points'][0]['source']);
-        self::assertStringContainsString('bukan pelacakan motor real-time', strtolower((string) $body['notice']));
+        self::assertStringContainsString('hp, bukan motornya', strtolower((string) $body['notice']));
 
         // Audit log memuat aksi view_locations_map tanpa koordinat / alamat mentah.
         $auditRows = self::pdo()->query("SELECT action, reason FROM audit_logs WHERE action = 'view_locations_map'")->fetchAll();

@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 /**
- * Halaman Admin: Peta Lokasi Penyewa (statis: cabang rental, lokasi pendaftaran, titik rumah).
- * BUKAN pelacakan kendaraan real-time.
+ * Halaman Admin: Peta Lokasi Penyewa: cabang rental, lokasi pendaftaran, titik rumah, dan posisi
+ * terakhir HP penyewa (Traccar Client) untuk sewa aktif yang dilacak.
  *
  * @var array<string, mixed> $boot
  */
@@ -13,7 +13,7 @@ declare(strict_types=1);
     <div class="rail__head">
       <h1 class="rail__title">Peta Lokasi Penyewa</h1>
       <p class="notice rail__note">
-        Peta ini menampilkan lokasi yang dicatat saat pendaftaran dan alamat rumah yang dipilih penyewa. <b>Peta bukan pelacakan motor real-time.</b>
+        Lokasi pendaftaran, titik rumah, dan posisi terakhir <b>HP penyewa</b> yang sewanya aktif dan setuju dilacak. Yang terlacak HP, bukan motornya.
       </p>
       <label class="rail__search">
         <span class="sr-only">Cari nama atau kode penyewa</span>
@@ -28,6 +28,7 @@ declare(strict_types=1);
         <button type="button" class="chip" aria-pressed="true" data-type="semua">Semua titik</button>
         <button type="button" class="chip" aria-pressed="false" data-type="registration">Lokasi pendaftaran</button>
         <button type="button" class="chip" aria-pressed="false" data-type="home">Titik rumah</button>
+        <button type="button" class="chip" aria-pressed="false" data-type="phone">Posisi HP</button>
       </div>
     </div>
     <ol class="fleet" data-loc-list></ol>

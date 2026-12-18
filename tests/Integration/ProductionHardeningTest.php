@@ -101,7 +101,7 @@ final class ProductionHardeningTest extends DbTestCase
 
         $lokasi = $this->app()->kernel()->handle(new Request('GET', '/lokasi'));
         self::assertSame(200, $lokasi->status);
-        self::assertStringContainsString('bukan pelacakan motor real-time', strtolower($lokasi->body));
+        self::assertStringContainsString('hp, bukan motornya', strtolower($lokasi->body));
         self::assertSame('private, no-store', $lokasi->headers['Cache-Control']);
     }
 }

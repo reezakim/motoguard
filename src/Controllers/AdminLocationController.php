@@ -51,14 +51,15 @@ final class AdminLocationController
             $status = 'semua';
         }
         $type = $req->str('type', 'semua');
-        if (!in_array($type, ['semua', 'registration', 'home'], true)) {
+        if (!in_array($type, ['semua', 'registration', 'home', 'phone'], true)) {
             $type = 'semua';
         }
         $q = trim($req->str('q'));
         $limit = max(1, min(200, (int) $req->input('limit', 100)));
 
         $repo = new LocationRepo($this->app->db(), $this->app->clock());
-        $points = $repo->listForAdmin($status, $type, $q, $limit);
+        $points = $type === 'phone' ? [] : $repo->listForAdmin($status, $type, $q, $limit);
+        $phones = in_array($type, ['semua', 'phone'], true) && $status !== 'menunggu' ? $this->phones($q) : [];
         $branch = $repo->branch();
 
         $actorId = (int) ($req->attrs['user']['id'] ?? 0) ?: null;
@@ -68,14 +69,58 @@ final class AdminLocationController
             'renter_location',
             null,
             'success',
-            sprintf('status=%s;type=%s;count=%d', $status, $type, count($points)),
+            sprintf('status=%s;type=%s;count=%d;phones=%d', $status, $type, count($points), count($phones)),
         );
 
         return Response::json([
-            'notice' => 'Peta ini menampilkan lokasi yang dicatat saat pendaftaran dan alamat rumah yang dipilih penyewa. Peta bukan pelacakan motor real-time.',
+            'notice' => 'Lokasi pendaftaran, titik rumah, dan posisi terakhir HP penyewa yang sewanya aktif dan setuju dilacak. Yang terlacak HP, bukan motornya.',
             'branch' => $branch,
             'points' => $points,
+            'phones' => $phones,
         ])->withHeader('Cache-Control', 'private, no-store')->withHeader('Pragma', 'no-cache');
+    }
+
+    /**
+     * Posisi terakhir HP penyewa (Traccar Client) untuk sewa aktif yang dilacak.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function phones(string $q): array
+    {
+        $rows = $this->app->db()->query(
+            "SELECT x.id AS rental_id, x.code AS rental_code, x.end_at, r.id AS renter_id, r.code AS renter_code, r.name,
+                    u.plate, u.model, l.lat, l.lng, l.recorded_at, l.battery, l.speed_kmh, l.live_state
+             FROM rentals x
+             JOIN devices d ON d.rental_id = x.id AND d.kind = 'phone' AND d.revoked_at IS NULL
+             JOIN renters r ON r.id = x.renter_id
+             JOIN units u ON u.id = x.unit_id
+             LEFT JOIN unit_live l ON l.unit_id = x.unit_id
+             WHERE x.status = 'aktif'
+             ORDER BY x.end_at",
+        )->fetchAll();
+        $needle = mb_strtolower($q);
+        $out = [];
+        foreach ($rows as $r) {
+            $priv = $this->app->privateData()->find((int) $r['renter_id']);
+            $name = is_string($priv['full_name'] ?? null) ? $priv['full_name'] : (string) ($r['name'] ?? $r['renter_code']);
+            $hay = mb_strtolower($name . ' ' . $r['renter_code'] . ' ' . $r['plate'] . ' ' . $r['rental_code']);
+            if ($needle !== '' && !str_contains($hay, $needle)) {
+                continue;
+            }
+            $out[] = [
+                'rental_id' => (int) $r['rental_id'], 'rental_code' => (string) $r['rental_code'],
+                'renter_code' => (string) $r['renter_code'], 'renter_name' => $name,
+                'plate' => (string) $r['plate'], 'model' => (string) $r['model'],
+                'lat' => $r['lat'] !== null ? (float) $r['lat'] : null, 'lng' => $r['lng'] !== null ? (float) $r['lng'] : null,
+                'recorded_at' => $r['recorded_at'] !== null ? wib((string) $r['recorded_at'], 'd/m H:i') : null,
+                'battery' => $r['battery'] !== null ? (int) $r['battery'] : null,
+                'speed_kmh' => (int) ($r['speed_kmh'] ?? 0),
+                'signal_lost' => ($r['live_state'] ?? null) === 'sinyal_hilang',
+                'end_at' => wib((string) $r['end_at'], 'd/m H:i'),
+            ];
+        }
+
+        return $out;
     }
 
     /** PATCH /api/admin/renters/{id}/home-location — koreksi / verifikasi titik rumah oleh petugas berwenang. */

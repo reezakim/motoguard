@@ -1,5 +1,5 @@
-// Peta Lokasi Penyewa (Admin): hanya cabang rental, lokasi pendaftaran (biru), dan titik rumah (hijau).
-// Tidak menyimpan koordinat ke localStorage/sessionStorage dan tidak menampilkan lokasi motor berjalan.
+// Peta Lokasi Penyewa (Admin): cabang rental, lokasi pendaftaran (biru), titik rumah (hijau), dan posisi
+// terakhir HP penyewa (cincin) untuk sewa aktif yang dilacak. Koordinat tidak disimpan di localStorage/sessionStorage.
 import { api, esc, showRetry } from './app.js';
 
 const bootEl = document.getElementById('loc-boot');
@@ -71,9 +71,33 @@ if (bootEl && mapEl && window.L) {
     detailEl.querySelector('[data-close-detail]')?.addEventListener('click', () => { detailEl.hidden = true; });
   }
 
+  function showPhone(h) {
+    if (!detailEl) return;
+    detailEl.innerHTML = `
+      <div class="panel__head">
+        <h2>${esc(h.renter_code)} · ${esc(h.renter_name)}</h2>
+        <button type="button" class="btn btn--text btn--sm" data-close-detail>Tutup</button>
+      </div>
+      <div class="panel__body">
+        <dl class="dl">
+          <dt>Kategori titik</dt><dd>Posisi terakhir HP penyewa</dd>
+          <dt>Sewa</dt><dd><span class="mono">${esc(h.rental_code)}</span> · <span class="plate">${esc(h.plate)}</span> ${esc(h.model)}</dd>
+          <dt>Diterima</dt><dd class="mono">${h.recorded_at ? `${esc(h.recorded_at)} WIB` : 'Belum ada posisi'}</dd>
+          <dt>Baterai HP</dt><dd class="mono">${h.battery !== null ? `${esc(String(h.battery))}%` : '-'}</dd>
+          <dt>Jadwal kembali</dt><dd class="mono">${esc(h.end_at)} WIB</dd>
+        </dl>
+        ${h.signal_lost ? '<p class="notice notice--warn">HP sedang tidak mengirim sinyal. Ini posisi terakhir yang diketahui.</p>' : ''}
+        <p class="muted">Yang terlacak HP penyewa, bukan motornya.</p>
+        <a class="btn" href="/sewa?id=${Number(h.rental_id)}">Buka detail sewa</a>
+      </div>`;
+    detailEl.hidden = false;
+    detailEl.querySelector('[data-close-detail]')?.addEventListener('click', () => { detailEl.hidden = true; });
+  }
+
   function render(data) {
     layer.clearLayers();
     points = data.points || [];
+    const phones = data.phones || [];
 
     // 1. Pin cabang rental
     const b = data.branch || boot.branch;
@@ -82,7 +106,26 @@ if (bootEl && mapEl && window.L) {
       .addTo(layer);
 
     listEl.innerHTML = '';
-    emptyEl.hidden = points.length > 0;
+    emptyEl.hidden = points.length + phones.length > 0;
+
+    for (const h of phones) {
+      const li = document.createElement('li');
+      li.className = 'fleet__row';
+      li.innerHTML = `
+        <button type="button" class="btn btn--text loc-row">
+          <span><b>${esc(h.renter_code)}</b> ${esc(h.renter_name)} <span class="muted">· ${h.recorded_at ? esc(h.recorded_at) : 'belum ada posisi'}</span></span>
+          <span class="pill pill--${h.signal_lost ? 'warn' : 'move'}">${h.signal_lost ? 'HP senyap' : 'HP'}</span>
+        </button>`;
+      if (h.lat !== null && h.lng !== null) {
+        const marker = L.marker([h.lat, h.lng], { icon: pinIcon('pin--phone') }).addTo(layer);
+        marker.on('click', () => showPhone(h));
+      }
+      li.querySelector('button').addEventListener('click', () => {
+        if (h.lat !== null && h.lng !== null) map.setView([h.lat, h.lng], 16);
+        showPhone(h);
+      });
+      listEl.appendChild(li);
+    }
 
     for (const p of points) {
       if (p.lat === null || p.lng === null) continue;

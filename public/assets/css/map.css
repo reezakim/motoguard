@@ -164,6 +164,7 @@ body.is-map { height: 100vh; overflow: hidden; }
 .pin { display: block; width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--surface); box-shadow: var(--shadow-float); background: var(--st-move); }
 .pin--home { background: var(--st-ok); }
 .pin--base { background: var(--ink); }
+.pin--phone { background: var(--surface); border: 4px solid var(--st-move); width: 18px; height: 18px; }
 .rail__title { font-size: 17px; }
 .rail__note { font-size: var(--fs-xs); padding: var(--sp-2) var(--sp-3); }
 .loc-row { width: 100%; height: auto; min-height: 44px; justify-content: space-between; text-align: left; white-space: normal; }
