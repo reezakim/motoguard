@@ -118,13 +118,20 @@ final class PacketRulesTest extends DbTestCase
         self::assertSame([], $this->alertTypes());
     }
 
-    public function testSignalBack(): void
+    public function testSignalBackClosesTheSignalLostAlertInsteadOfAddingOne(): void
     {
         $this->rent();
         $this->send(-6.90, 107.60, 30);
+        $rental = (int) self::pdo()->query('SELECT id FROM rentals LIMIT 1')->fetchColumn();
+        $alerts = new \MotoGuard\Repo\AlertRepo(self::pdo());
+        $alerts->signalLost(1, $rental, 'D 1001 AB tidak mengirim sinyal 10 mnt.', [], $this->clock->now());
         self::pdo()->exec("UPDATE unit_live SET live_state = 'sinyal_hilang'");
+
         $this->send(-6.90, 107.601, 30);
-        self::assertSame(['signal_back'], $this->alertTypes());
+
+        self::assertSame(['signal_lost'], $this->alertTypes());
+        self::assertNotNull(self::pdo()->query('SELECT ack_at FROM alerts')->fetchColumn(), 'ditutup sistem');
+        self::assertStringStartsWith('Sinyal kembali', (string) self::pdo()->query("SELECT note FROM alert_actions WHERE action = 'sinyal_kembali'")->fetchColumn());
         self::assertSame('bergerak', $this->state());
     }
 }

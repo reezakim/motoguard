@@ -133,14 +133,14 @@ final class RentalController
             . "1. Pasang aplikasi Traccar Client.\n"
             . "2. Server URL: {$url}\n"
             . "3. Device identifier: {$phone['id']}\n"
-            . '4. Akurasi High, interval 30 detik, izin lokasi "Selalu", matikan optimasi baterai.';
+            . '4. Akurasi High, interval 30 detik, heartbeat 300 detik, izin lokasi "Selalu", matikan optimasi baterai.';
 
         return [
             'phone' => $phone,
             'position' => (new UnitLiveRepo($this->app->db()))->find((int) $r['unit_id']),
             'setup' => [
                 'url' => $url,
-                'qr' => Qr::svg($url . '?' . http_build_query(['id' => $phone['id'], 'interval' => 30, 'accuracy' => 'high']), 'Kode QR pengaturan Traccar Client'),
+                'qr' => Qr::svg($url . '?' . http_build_query(['id' => $phone['id'], 'interval' => 30, 'accuracy' => 'high', 'heartbeat' => 300]), 'Kode QR pengaturan Traccar Client'),
                 'whatsapp' => 'https://wa.me/?text=' . rawurlencode($text),
             ],
         ];

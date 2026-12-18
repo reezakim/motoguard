@@ -32,7 +32,8 @@ final class ApiAlertController
         'engine_cut' => 'Mesin dimatikan (legacy)', 'engine_restore' => 'Mesin dihidupkan (legacy)',
     ];
     public const SEVERITIES = ['kritis' => 'Kritis', 'bahaya' => 'Bahaya', 'peringatan' => 'Peringatan', 'info' => 'Info'];
-    public const ACTIONS = ['ack' => 'Ditandai ditangani', 'eskalasi' => 'Eskalasi', 'wa' => 'Kirim WhatsApp', 'catatan' => 'Catatan'];
+    public const ACTIONS = ['ack' => 'Ditandai ditangani', 'eskalasi' => 'Eskalasi', 'wa' => 'Kirim WhatsApp', 'catatan' => 'Catatan',
+        'sinyal_kembali' => 'Sinyal kembali (otomatis)', 'dibuka_lagi' => 'Dibuka lagi (otomatis)'];
     /** Nomor demo (fiktif) bila penyewa tidak punya nomor yang bisa dipakai — no HP asli disimpan tersamar. */
     public const WA_DEMO = '6281200000000';
 

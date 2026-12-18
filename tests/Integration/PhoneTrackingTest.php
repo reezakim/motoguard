@@ -271,6 +271,26 @@ final class PhoneTrackingTest extends DbTestCase
         self::assertStringContainsString('HP penyewa', (string) self::pdo()->query("SELECT message FROM alerts WHERE type = 'signal_lost'")->fetchColumn());
     }
 
+    public function testRepeatedSignalLossKeepsOneAlertPerRental(): void
+    {
+        $this->rent();
+        $id = $this->phoneId();
+        $worker = fn(): array => (new \MotoGuard\Worker\Worker(self::pdo(), $this->clock, 600, 3600, true))->tick();
+        for ($i = 0; $i < 3; ++$i) {
+            $this->ping($id);
+            $this->clock->advance('+11 minutes');
+            self::assertSame(1, $worker()['signal_lost']);
+        }
+        $this->ping($id);
+
+        self::assertSame(1, $this->scalar("SELECT COUNT(*) FROM alerts WHERE type IN ('signal_lost', 'signal_back')"));
+        $a = self::pdo()->query("SELECT message, ack_at FROM alerts WHERE type = 'signal_lost'")->fetch();
+        self::assertStringContainsString('Sudah 3× selama sewa ini.', (string) $a['message']);
+        self::assertNotNull($a['ack_at'], 'sinyal kembali menutup alert');
+        self::assertSame(2, $this->scalar("SELECT COUNT(*) FROM alert_actions WHERE action = 'dibuka_lagi'"));
+        self::assertSame(3, $this->scalar("SELECT COUNT(*) FROM alert_actions WHERE action = 'sinyal_kembali'"));
+    }
+
     public function testWorkerStillFlagsOverdueForUntrackedRentalWhenGpsOn(): void
     {
         $this->rent(false);

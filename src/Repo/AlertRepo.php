@@ -58,4 +58,56 @@ final class AlertRepo
 
         return is_string($v) ? new \DateTimeImmutable($v, new \DateTimeZone('UTC')) : null;
     }
+
+    /**
+     * Satu alert "sinyal hilang" per sewa. Kejadian berikutnya membuka lagi alert yang sama
+     * (hitungan naik, waktu & eskalasi diulang) alih-alih menambah baris seperti log.
+     *
+     * @param array<string, mixed> $data
+     */
+    public function signalLost(int $unitId, int $rentalId, string $message, array $data, \DateTimeImmutable $at): int
+    {
+        $st = $this->db->prepare("SELECT id, data FROM alerts WHERE rental_id = ? AND type = 'signal_lost' ORDER BY id DESC LIMIT 1");
+        $st->execute([$rentalId]);
+        $row = $st->fetch();
+        if (!is_array($row)) {
+            return $this->create($unitId, $rentalId, 'signal_lost', 'bahaya', $message, $data + ['count' => 1], $at);
+        }
+        $old = is_string($row['data']) ? json_decode($row['data'], true) : null;
+        $count = (is_array($old) ? (int) ($old['count'] ?? 1) : 1) + 1;
+        $ts = $at->format('Y-m-d H:i:s.v');
+        $this->db->prepare(
+            "UPDATE alerts SET message = ?, data = ?, severity = 'bahaya', escalation_level = 1, created_at = ?, ack_at = NULL, ack_by = NULL
+             WHERE id = ?",
+        )->execute([
+            mb_substr($message . " Sudah {$count}× selama sewa ini.", 0, 500),
+            json_encode($data + ['count' => $count], JSON_THROW_ON_ERROR),
+            $ts,
+            $row['id'],
+        ]);
+        $this->action((int) $row['id'], 'dibuka_lagi', "Sinyal hilang lagi ({$count}×).", $ts);
+
+        return (int) $row['id'];
+    }
+
+    /** Sinyal kembali: alert sinyal hilang sewa ini ditutup sistem dengan catatan, tanpa alert baru. */
+    public function signalBack(int $rentalId, string $note, \DateTimeImmutable $at): bool
+    {
+        $ts = $at->format('Y-m-d H:i:s.v');
+        $st = $this->db->prepare("SELECT id FROM alerts WHERE rental_id = ? AND type = 'signal_lost' AND ack_at IS NULL");
+        $st->execute([$rentalId]);
+        $ids = $st->fetchAll(PDO::FETCH_COLUMN);
+        foreach ($ids as $id) {
+            $this->db->prepare('UPDATE alerts SET ack_at = ?, ack_by = NULL WHERE id = ?')->execute([$ts, $id]);
+            $this->action((int) $id, 'sinyal_kembali', $note, $ts);
+        }
+
+        return $ids !== [];
+    }
+
+    private function action(int $alertId, string $action, string $note, string $ts): void
+    {
+        $this->db->prepare('INSERT INTO alert_actions (alert_id, user_id, action, note, created_at) VALUES (?, NULL, ?, ?, ?)')
+            ->execute([$alertId, $action, mb_substr($note, 0, 500), $ts]);
+    }
 }

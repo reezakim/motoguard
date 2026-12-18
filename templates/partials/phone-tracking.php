@@ -48,7 +48,7 @@ use MotoGuard\Domain\Places;
       <ol class="steps">
         <li>Pasang aplikasi <b>Traccar Client</b> dari Play Store atau App Store.</li>
         <li>Isi <b>Device identifier</b> dan <b>Server URL</b> persis seperti di atas.</li>
-        <li>Akurasi <b>High</b>, interval <b>30</b> detik, lalu nyalakan layanan.</li>
+        <li>Akurasi <b>High</b>, interval <b>30</b> detik, heartbeat <b>300</b> detik (agar tetap melapor saat HP diam), lalu nyalakan layanan.</li>
         <li>Izinkan lokasi <b>Selalu</b> (Allow all the time).</li>
         <li>Matikan optimasi baterai untuk Traccar Client.</li>
       </ol>
