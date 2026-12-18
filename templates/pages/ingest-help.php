@@ -21,6 +21,6 @@ declare(strict_types=1);
       <dt>Server URL</dt><dd class="mono"><?= e($serverUrl) ?></dd>
       <?php if ($deviceId !== '') { ?><dt>Device identifier</dt><dd class="mono"><?= e($deviceId) ?></dd><?php } ?>
     </dl>
-    <p class="field__hint">Akurasi High, interval 30 detik, izin lokasi "Selalu", lalu nyalakan layanan.</p>
+    <p class="field__hint">Akurasi High, interval 30 detik, heartbeat 300 detik, izin lokasi "Selalu", lalu nyalakan layanan.</p>
   </div>
 </main>

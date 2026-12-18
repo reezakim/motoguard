@@ -81,11 +81,9 @@ final class Worker
             if ($rentalId !== null) {
                 if ($lost && $r['live_state'] !== 'sinyal_hilang') {
                     $sec = $now->getTimestamp() - ($last?->getTimestamp() ?? $now->getTimestamp());
-                    $this->alerts->create(
+                    $this->alerts->signalLost(
                         $unitId,
                         $rentalId,
-                        'signal_lost',
-                        'bahaya',
                         sprintf('%s tidak mengirim sinyal %s. Posisi terakhir %s.', $plate, self::dur($sec), $where),
                         $pos,
                         $now,

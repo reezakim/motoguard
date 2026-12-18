@@ -73,7 +73,7 @@ final class PacketRules
         $late = false;
 
         if (($current['live_state'] ?? null) === 'sinyal_hilang' && $rentalId !== null) {
-            $this->alerts->create($unitId, $rentalId, 'signal_back', 'info', "{$plate} mengirim sinyal lagi {$where}.", $pos, $now);
+            $this->alerts->signalBack($rentalId, "Sinyal kembali {$where}.", $now);
         }
 
         if ($rentalId !== null) {
