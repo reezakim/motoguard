@@ -38,7 +38,7 @@ if (strlen($pass) < 10) {
 }
 $db = Db::connect();
 $db->prepare(
-    'INSERT INTO users (email, name, password_hash, role) VALUES (?, ?, ?, ?) AS n
-     ON DUPLICATE KEY UPDATE name = n.name, password_hash = n.password_hash, role = n.role',
+    'INSERT INTO users (email, name, password_hash, role) VALUES (?, ?, ?, ?)
+     ON DUPLICATE KEY UPDATE name = VALUES(name), password_hash = VALUES(password_hash), role = VALUES(role)',
 )->execute([$email, $name, Auth::hash($pass), $role]);
 fwrite(STDOUT, "User {$email} ({$role}) tersimpan.\n");

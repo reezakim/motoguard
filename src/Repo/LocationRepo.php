@@ -170,9 +170,11 @@ final class LocationRepo
                        ax.code AS active_rental_code, u.code AS active_unit_code, u.plate AS active_unit_plate, u.model AS active_unit_model
                 FROM renter_locations loc
                 JOIN renters r ON r.id = loc.renter_id
-                LEFT JOIN rentals ax ON ax.id = (
-                    SELECT x2.id FROM rentals x2 WHERE x2.renter_id = r.id AND x2.status = 'aktif' ORDER BY x2.start_at DESC LIMIT 1
-                )
+                LEFT JOIN (
+                    SELECT code, unit_id, renter_id,
+                           ROW_NUMBER() OVER (PARTITION BY renter_id ORDER BY start_at DESC, id DESC) AS rn
+                    FROM rentals WHERE status = 'aktif'
+                ) ax ON ax.renter_id = r.id AND ax.rn = 1
                 LEFT JOIN units u ON u.id = ax.unit_id
                 WHERE " . implode(' AND ', $where) . "
                 ORDER BY loc.updated_at DESC

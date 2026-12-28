@@ -105,8 +105,8 @@ final class UnitRepo
             return;
         }
         $this->db->prepare(
-            'INSERT INTO devices (id, unit_id, kind, label) VALUES (?, ?, ?, ?) AS n
-             ON DUPLICATE KEY UPDATE unit_id = n.unit_id',
+            'INSERT INTO devices (id, unit_id, kind, label) VALUES (?, ?, ?, ?)
+             ON DUPLICATE KEY UPDATE unit_id = VALUES(unit_id)',
         )->execute([$deviceId, $unitId, $kind, 'Perangkat ' . $deviceId]);
     }
 }

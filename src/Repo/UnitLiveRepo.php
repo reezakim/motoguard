@@ -26,11 +26,11 @@ final class UnitLiveRepo
     {
         $this->db->prepare(
             'INSERT INTO unit_live (unit_id, lat, lng, speed_kmh, heading, battery, ignition, recorded_at, in_zone, out_since, overspeed_count, live_state, updated_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) AS n
-             ON DUPLICATE KEY UPDATE lat = n.lat, lng = n.lng, speed_kmh = n.speed_kmh, heading = n.heading,
-               battery = COALESCE(n.battery, unit_live.battery), ignition = COALESCE(n.ignition, unit_live.ignition),
-               recorded_at = n.recorded_at, in_zone = n.in_zone, out_since = n.out_since, overspeed_count = n.overspeed_count,
-               live_state = n.live_state, updated_at = n.updated_at',
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+             ON DUPLICATE KEY UPDATE lat = VALUES(lat), lng = VALUES(lng), speed_kmh = VALUES(speed_kmh), heading = VALUES(heading),
+               battery = COALESCE(VALUES(battery), unit_live.battery), ignition = COALESCE(VALUES(ignition), unit_live.ignition),
+               recorded_at = VALUES(recorded_at), in_zone = VALUES(in_zone), out_since = VALUES(out_since), overspeed_count = VALUES(overspeed_count),
+               live_state = VALUES(live_state), updated_at = VALUES(updated_at)',
         )->execute([
             $unitId, $p->lat, $p->lng, $p->speedKmh, $p->heading, $p->battery,
             $p->ignition === null ? null : (int) $p->ignition,
