@@ -18,12 +18,19 @@ final class Db
             Env::int('DB_PORT', 3306),
             $dbName ?? Env::require('DB_NAME'),
         );
-        $pdo = new PDO($dsn, Env::require('DB_USER'), Env::get('DB_PASS', ''), [
+        $options = [
             PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
             PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
             PDO::ATTR_EMULATE_PREPARES => false,
             PDO::ATTR_STRINGIFY_FETCHES => false,
-        ]);
+        ];
+
+        $ca = Env::get('DB_SSL_CA', '');
+        if ($ca !== '') {
+            $options[\Pdo\Mysql::ATTR_SSL_CA] = $ca;
+        }
+
+        $pdo = new PDO($dsn, Env::require('DB_USER'), Env::get('DB_PASS', ''), $options);
         $pdo->exec("SET time_zone = '+00:00'");
 
         return $pdo;
